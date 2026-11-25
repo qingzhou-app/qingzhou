@@ -106,7 +106,7 @@ sudo sh "/Library/Application Support/qingzhou-guard/off.sh"
 ## 已知限制与待验项（如实列出）
 
 1. **本地已验证，root 部署与实机 E2E 待验收**：`QingzhouGuardRelayCoreTests`（含 ThreadSanitizer）、`GuardRelayCredentialsTests`、`ControlClientTests` 与脚本自检均已在本地通过；`sudo install.sh` / `enable.sh` / 实机时区切换与 `pf` 实网验收需由用户按 `docs/ACCEPTANCE-CHECKLIST-teamwork.md` 与 `Tools/verify-guard-e2e.sh` 执行。
-2. **UDP 转发缺口**：当前中继只处理 TCP（SOCKS5 `CONNECT`），`CMD=3`（`UDP ASSOCIATE`）直接拒绝。分流 + 中继模式下国内 UDP（语音/游戏/部分 QUIC）不通，属已知产品待定项（`UDP ASSOCIATE` vs xray `uot`）。
+2. **UDP 转发支持（已补齐 `CMD=0x03 UDP ASSOCIATE`）**：中继现已实现 RFC 1928 `UDP ASSOCIATE`（绑定物理出口网卡 `IP_BOUND_IF` / `IPV6_BOUND_IF`，并经 `RelayDNS` 解析域名），支持开启断网开关时将 **Hysteria2（QUIC/UDP）** 用作跳板节点以及放行国内直连 UDP 流量；国内 DNS 查询在 `relay != nil` 时仍继续使用 `tcp://`。
 3. **IPv6 局域网放行边界**：规则里对 `fe80::/10`、`ff00::/8` 放行（局域网/Bonjour 必需），故意**不放行** `fc00::/7`（防止其它 `utun` 的 ULA 网关成为侧信道），启用时仍建议按 `diagnose.sh` 核对本机 `utun` 路由。
 4. **`block out quick all` 会拦掉 `_mdnsresponder` 等系统用户的非局域网流量**：局域网（`224.0.0.0/4`、`fe80::/10`、`ff00::/8`）已放行，AirDrop / Bonjour 不受影响；但其它依赖外网的系统服务会被挡。这是"不漏"的代价。
 5. **锚点级 `pf` 清理已落地**：`off.sh` 与 `uninstall.sh` 已改为只清空 `com.apple/qingzhou_guard` 并以 `pfctl -X "$TOKEN"` 释放轻舟自身引用，不再执行全局 `pfctl -d`，不会误伤其它依赖 `pf` 的程序。

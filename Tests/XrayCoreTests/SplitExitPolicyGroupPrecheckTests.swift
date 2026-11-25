@@ -113,6 +113,30 @@ final class SplitExitPolicyGroupPrecheckTests: XCTestCase {
         let splitWithMetricsJSON = try plan.composeJSON(accessLogPath: nil, tunInterfaceName: "utun9", metricsPort: 18888)
         XCTAssertNoThrow(try XrayCore.testConfig(configJSON: splitWithMetricsJSON, datDir: datDir))
 
+        // 1b. Hysteria2 hop (with port hopping + salamander + relay + QUIC keepalive) passes XrayCore.testConfig
+        let hy2Hop = Node(
+            name: "HY2 Hop",
+            protocolType: .hysteria2,
+            host: "hy.example.com",
+            port: 443,
+            password: "pw",
+            parameters: [
+                "sni": "hy.example.com",
+                "mport": "40000-50000",
+                "hopInterval": "30",
+                "obfs": "salamander",
+                "obfs-password": "obpw"
+            ]
+        )
+        let hy2Plan = SplitExitPlan(
+            exitNode: exit,
+            hopNode: hy2Hop,
+            relay: SplitExitPlan.RelayEndpoint(port: 10808, username: "fwd_u", password: "fwd_p"),
+            policyGroups: [SplitExitPolicyGroup(name: "Hop Stream", target: .hop, domains: ["googleapis.com"])]
+        )
+        let hy2JSON = try hy2Plan.composeJSON(accessLogPath: nil, tunInterfaceName: "utun9", metricsPort: 18888)
+        XCTAssertNoThrow(try XrayCore.testConfig(configJSON: hy2JSON, datDir: datDir))
+
         // 2. splitExit == true with hopEqualsExit fails before XrayCore.testConfig
         let sameUpper = Node(name: "Dup", protocolType: .socks5, host: "EXIT.EXAMPLE.COM", port: 1080, password: "p")
         let sameLower = Node(name: "Dup2", protocolType: .socks5, host: "exit.example.com", port: 1080, password: "p")

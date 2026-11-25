@@ -95,19 +95,33 @@ final class Tier2BoundaryCornerTests: XCTestCase {
         let ports = try server.start()
         defer { server.stop() }
 
-        // 1. UDP ASSOCIATE (CMD=0x03) rejected with REP=0x07 (command not supported)
+        // 1. BIND (CMD=0x02) rejected with REP=0x07 (command not supported), while
+        // UDP ASSOCIATE (CMD=0x03) succeeds with REP=0x00.
         let fd1 = try LoopbackIO.connectLoopback(port: ports.forwardPort)
         defer { Darwin.close(fd1) }
         let (auth1, rep1) = try LoopbackIO.socks5Handshake(
             fd: fd1,
             user: "fwd_u",
             pass: "fwd_p",
-            cmd: 0x03,
+            cmd: 0x02,
             targetHost: "127.0.0.1",
             targetPort: 443
         )
         XCTAssertEqual(auth1, 0x00)
         XCTAssertEqual(rep1, 0x07)
+
+        let fdUDP = try LoopbackIO.connectLoopback(port: ports.forwardPort)
+        defer { Darwin.close(fdUDP) }
+        let (authUDP, repUDP) = try LoopbackIO.socks5Handshake(
+            fd: fdUDP,
+            user: "fwd_u",
+            pass: "fwd_p",
+            cmd: 0x03,
+            targetHost: "0.0.0.0",
+            targetPort: 0
+        )
+        XCTAssertEqual(authUDP, 0x00)
+        XCTAssertEqual(repUDP, 0x00)
 
         // 2. Oversized handshake (>16 KiB) closes connection cleanly without crashing server
         let fd2 = try LoopbackIO.connectLoopback(port: ports.forwardPort)

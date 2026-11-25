@@ -16,7 +16,7 @@ App → TUN → xray
 - 没有 url-test、没有 fallback、没有自动换节点：出口是手选的，挂了就是断。
 - 住宅代理自身地址也经跳板（`dialerProxy` 覆盖该出站的所有连接），否则国内连不上住宅入口，而且会把本机真实 IP 暴露给住宅服务商。
 - 开启「经 root 中继出网」（`relay != nil`）时，`hop` 与 `direct` 都会挂载 `dialerProxy: "relay"`（`127.0.0.1:10808`），链路为 `exit → hop → relay`、`hop → relay` 与 `direct → relay`，满足 `pf` 只放行 `root` 出站时不切断代理与国内直连。
-- **全链路长连接保活**：`exit` / `hop` / `relay` / `direct` 均默认附加 `sockopt` TCP Keepalive（`tcpKeepAliveIdle = 15`、`tcpKeepAliveInterval = 15`），`policy.levels["0"]` 显式放宽空闲超时（`connIdle = 600`、`handshake = 10`、`uplinkOnly = 5`、`downlinkOnly = 10`），且 `qingzhou-relay` 的监听器与上游拨号开启 `NWProtocolTCP.Options` Keepalive（15s/15s/4 次 + `TCP_NODELAY`），避免 60 秒以上静默 SSE/长连接被中继或 NAT 状态表静默丢弃。
+- **全链路长连接保活**：`exit` / `hop` / `relay` / `direct` 均默认附加长连接保活——TCP 出站附加 `sockopt` TCP Keepalive（`tcpKeepAliveIdle = 15`、`tcpKeepAliveInterval = 15`），Hysteria2 出站附加 `finalmask.quicParams`（`keepAlivePeriod = 15`、`maxIdleTimeout = 120`）；`policy.levels["0"]` 显式放宽空闲超时（`connIdle = 600`、`handshake = 10`、`uplinkOnly = 5`、`downlinkOnly = 10`），且 `qingzhou-relay` 的监听器与上游拨号开启 `NWProtocolTCP.Options` Keepalive（15s/15s/4 次 + `TCP_NODELAY`），并实现 RFC 1928 `CMD=0x03`（`UDP ASSOCIATE`）以兼容 Hysteria2 跳板与国内 UDP。
 
 ## 规则顺序（first-match，上→下即优先级）
 
@@ -44,7 +44,7 @@ App → TUN → xray
   与普通模式 `XrayConfigComposer`（build 38 引入双栈 `UseIP` + `198.18.0.0/15` + `fc00::/18` + `ForceIP` + `happyEyeballs`）刻意区分，原因如下：
   1. 启用 root 中继（`relay != nil`）时，`direct` 出站**必须去掉 `ForceIP` 和 `happyEyeballs`**（`settings.domainStrategy: "AsIs"`），把原始域名交给 `127.0.0.1:10808` 的 `qingzhou-relay`；后者 `RelayDNS` 仅解析 IPv4 `A` 记录。若在 `direct` 开 `ForceIP`，xray 会先拿到 FakeDNS 假 IP 再交给中继拨号，导致从物理网卡拨向仅存在于 TUN 内的假地址，形成死循环。
   2. 静态住宅 SOCKS5 `exit` 普遍没有 IPv6 且拒绝 UDP（`rejectOverseasUDP = true`），若 `SplitExitPlan` 改用 `UseIP` 返回 `AAAA` 记录，会在没有 Happy Eyeballs 回退的 SOCKS5/中继链路上导致连接卡死。
-  3. 当 `relay != nil` 时，国内 DNS 解析器自动改写为 **`tcp://<ip>`**（如 `tcp://223.5.5.5`），因为 `qingzhou-relay` 仅转发 TCP（SOCKS5 `CONNECT`），不支持 UDP。
+  3. 当 `relay != nil` 时，国内 DNS 解析器仍保留 **`tcp://<ip>`**（如 `tcp://223.5.5.5`）经 SOCKS5 `CONNECT` 稳定转发；`qingzhou-relay` 同时实现 RFC 1928 `CMD=0x03`（`UDP ASSOCIATE`，绑定物理接口并经 `RelayDNS` 解析域名），因此 **Hysteria2 跳板** 与国内直连 UDP 流量在开启 `guard` 时亦可正常穿透物理网卡出站。
 - **国内域名、跳板域名、住宅域名、以及启用的 `.direct` 策略组域名** → 注入国内解析器 `domains` 匹配列表（走直连，拿到国内边缘 IP；节点自身域名若走出口解析会自指成环）。
 - **其余域名** → 海外 DoH（`https://1.1.1.1/dns-query`、`https://8.8.8.8/dns-query`）。这些查询按第 1 条规则走 `exit`，出口挂了海外解析就失败，**不会**退回国内 DNS 拿到国内 IP。
 - **TUN IPv6 防漏**：`PacketTunnelProvider.swift` 仍声明 `NEIPv6Settings`（`fd00:c0de::1`，捕获 IPv6 默认路由），防止系统绕过隧道直连物理网卡泄漏 IPv6；见 `docs/IPV6.md` 与 `docs/DNS.md`。
@@ -97,7 +97,7 @@ xray 遇到 routing 里引用了不存在的 geosite 分类会**直接启动失�
 - 上述规则顺序、DNS 结构、假 IP 结构、出口组结构的完整配置构造
 - **接入 App（`#if os(macOS)` 平台隔离 + 4 语本地化）**：设置页 `SettingsSplitExitSection` / `SettingsGuardSection` 仅在 macOS 编译暴露，iOS 不会暴露 root/`sudo`/系统时区界面；`AppState.startTunnel` / `performReapply` 传参至扩展
 - **国内名单每日更新与去重**：`SplitExitListsUpdater` + `GeoSiteCNMatcher` 前置去重 + 抽样写入 App Group，`PacketTunnelProvider+SplitExit` 启动读取
-- **断网开关（`Tools/qingzhou-guard` + `Sources/QingzhouGuardRelayCore`）**：中继并发隔离、DNS/日志轮转加固、分离 `forward:`/`control:` 凭据、TCP `10809` 时区控制、`guard-run.sh` fail-closed 1s 轮询、锚点级 `off.sh`、5 步 `enable.sh`、`uninstall.sh` 时区还原均已完成并在本地通过非 root 单测 / TSan
+- **断网开关（`Tools/qingzhou-guard` + `Sources/QingzhouGuardRelayCore`）**：中继并发隔离、RFC 1928 `CONNECT` + `UDP ASSOCIATE`（`IP_BOUND_IF` 物理网卡绑定 + Hysteria2 跳板兼容）、DNS/日志轮转加固、分离 `forward:`/`control:` 凭据、TCP `10809` 时区控制、`guard-run.sh` fail-closed 1s 轮询、锚点级 `off.sh`、5 步 `enable.sh`、`uninstall.sh` 时区还原均已完成并在本地通过非 root 单测 / TSan / `XrayCore` 联调
 
 接入时的几条硬约束（都有测试或显式分支）：
 
@@ -110,7 +110,6 @@ xray 遇到 routing 里引用了不存在的 geosite 分类会**直接启动失�
 
 待真机 / 特权环境验收（见 `docs/ACCEPTANCE-CHECKLIST-teamwork.md`）：
 
-1. **断网开关实机 E2E（需 `sudo`）**：`install.sh` / `enable.sh` / `guard-run.sh` 1s `utun` 切换与断网不漏 / TCP `10809` `SET-TZ` & `RESTORE` 调 `systemsetup` / `off.sh` 锚点清理 / `uninstall.sh` 卸载还原，使用 `sudo sh Tools/verify-guard-e2e.sh --yes-i-know` 在目标机执行。
-2. **UDP `CMD=3` 产品决策**：当前中继仅支持 TCP `CONNECT`，分流 + 中继下国内 UDP 应用不通，待决定是实现 `UDP ASSOCIATE` 还是走 `uot`。
-3. **Xcode 签名构建与真机隧道回归**：`Qingzhou-iOS`（Simulator）与 `Qingzhou-macOS` 的无签名构建（`CODE_SIGNING_ALLOWED=NO`，含 Tunnel 扩展）已在 M2/M3 及 `Tools/verify-local.sh` 验证通过；真机签名构建、安装及隧道启停仍需人工验收。
-4. **NE 50 MiB 真机内存实测**：`SplitExitListsLimits`（`30,000` 域名 / `2,000` 关键字 / `8,000` 网段，经 `geosite:cn` 去重后）已在单元测试中校验内存/条目契约，需在真机运行中通过设置页「诊断」观察扩展 `phys_footprint` 是否安全低于 50 MiB jetsam 上限。
+1. **断网开关实机 E2E（需 `sudo`）**：`install.sh` / `enable.sh` / `guard-run.sh` 1s `utun` 切换与断网不漏 / `Hysteria2` 跳板 `UDP ASSOCIATE` 实网转发 / TCP `10809` `SET-TZ` & `RESTORE` 调 `systemsetup` / `off.sh` 锚点清理 / `uninstall.sh` 卸载还原，使用 `sudo sh Tools/verify-guard-e2e.sh --yes-i-know` 在目标机执行。
+2. **Xcode 签名构建与真机隧道回归**：`Qingzhou-iOS`（Simulator）与 `Qingzhou-macOS` 的无签名构建（`CODE_SIGNING_ALLOWED=NO`，含 Tunnel 扩展）已在 M2/M3 及 `Tools/verify-local.sh` 验证通过；真机签名构建、安装及隧道启停仍需人工验收。
+3. **NE 50 MiB 真机内存实测**：`SplitExitListsLimits`（`30,000` 域名 / `2,000` 关键字 / `8,000` 网段，经 `geosite:cn` 去重后）已在单元测试中校验内存/条目契约，需在真机运行中通过设置页「诊断」观察扩展 `phys_footprint` 是否安全低于 50 MiB jetsam 上限。

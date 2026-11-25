@@ -49,6 +49,7 @@ public final class ClientSession: @unchecked Sendable {
     private var buffer = Data()
     private var stage: Stage = .greeting
     private var upstream: NWConnection?
+    private var udpRelay: UDPRelaySession?
     private var authed = false
     private var clientToUpstreamEOF = false
     private var upstreamToClientEOF = false
@@ -58,7 +59,7 @@ public final class ClientSession: @unchecked Sendable {
     private var upstreamFailed = false
     private let drainTimeout: TimeInterval
 
-    private enum Stage { case greeting, auth, request, connecting, piping, draining, closed }
+    private enum Stage { case greeting, auth, request, connecting, piping, udpRelaying, draining, closed }
 
     public init(
         _ connection: NWConnection,
@@ -102,7 +103,7 @@ public final class ClientSession: @unchecked Sendable {
     }
 
     private func pumpOnQueue() {
-        guard stage != .piping && stage != .connecting && stage != .draining && stage != .closed else { return }
+        guard stage != .piping && stage != .connecting && stage != .udpRelaying && stage != .draining && stage != .closed else { return }
         connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, isComplete, error in
             guard let self else { return }
             guard self.stage != .closed else { return }
@@ -117,18 +118,18 @@ public final class ClientSession: @unchecked Sendable {
             if error != nil {
                 if self.stage == .draining {
                     self.handleClientTerminatedOnQueue()
-                } else if self.stage != .connecting && self.stage != .piping {
+                } else if self.stage != .connecting && self.stage != .piping && self.stage != .udpRelaying {
                     self.closeOnQueue()
                 }
                 return
             }
             if isComplete {
-                if self.stage != .connecting && self.stage != .piping && self.stage != .draining {
+                if self.stage != .connecting && self.stage != .piping && self.stage != .udpRelaying && self.stage != .draining {
                     self.closeOnQueue()
                 }
                 return
             }
-            if self.stage != .piping && self.stage != .connecting && self.stage != .draining && self.stage != .closed {
+            if self.stage != .piping && self.stage != .connecting && self.stage != .udpRelaying && self.stage != .draining && self.stage != .closed {
                 self.pumpOnQueue()
             }
         }
@@ -187,8 +188,9 @@ public final class ClientSession: @unchecked Sendable {
                     replyFailureOnQueue(0x01)
                     return
                 }
-                guard bytes[1] == 0x01 else {
-                    logger?.log("拒绝：不支持的 CMD=\(bytes[1])（只做 CONNECT）")
+                let cmd = bytes[1]
+                guard cmd == 0x01 || cmd == 0x03 else {
+                    logger?.log("拒绝：不支持的 CMD=\(cmd)（支持 CONNECT / UDP ASSOCIATE）")
                     replyFailureOnQueue(0x07)
                     return
                 }
@@ -198,13 +200,19 @@ public final class ClientSession: @unchecked Sendable {
                 }
                 switch parseAddress(buffer) {
                 case .parsed(let host, let port, let consumed):
-                    guard port > 0 else {
-                        replyFailureOnQueue(0x01)
-                        return
+                    if cmd == 0x01 {
+                        guard port > 0 else {
+                            replyFailureOnQueue(0x01)
+                            return
+                        }
+                        buffer.removeFirst(consumed)
+                        stage = .connecting
+                        connectOnQueue(host: host, port: port)
+                    } else {
+                        buffer.removeFirst(consumed)
+                        stage = .udpRelaying
+                        startUDPAssociateOnQueue()
                     }
-                    buffer.removeFirst(consumed)
-                    stage = .connecting
-                    connectOnQueue(host: host, port: port)
                     return
                 case .incomplete:
                     return
@@ -213,7 +221,7 @@ public final class ClientSession: @unchecked Sendable {
                     return
                 }
 
-            case .connecting, .piping, .draining, .closed:
+            case .connecting, .piping, .udpRelaying, .draining, .closed:
                 return
             }
         }
@@ -488,10 +496,54 @@ public final class ClientSession: @unchecked Sendable {
         sendFinalReplyAndDrainOnQueue([0x05, code, 0x00, 0x01, 0, 0, 0, 0, 0, 0])
     }
 
+    private func startUDPAssociateOnQueue() {
+        let iface = egressProvider()
+        if requirePhysicalInterface && iface == nil {
+            logger?.log("无物理出口接口，拒绝 UDP ASSOCIATE")
+            replyFailureOnQueue(0x01)
+            return
+        }
+        do {
+            let relay = try UDPRelaySession(
+                interface: iface,
+                requirePhysicalInterface: requirePhysicalInterface,
+                dns: dns,
+                logger: logger
+            )
+            udpRelay = relay
+            let port = relay.localPort
+            let reply: [UInt8] = [
+                0x05, 0x00, 0x00, 0x01,
+                127, 0, 0, 1,
+                UInt8(port >> 8), UInt8(port & 0xFF)
+            ]
+            sendOnQueue(reply)
+            logger?.log("UDP ASSOCIATE 127.0.0.1:\(port)（物理接口 \(iface?.name ?? "default")）")
+            watchControlConnectionDuringUDPOnQueue()
+        } catch {
+            logger?.log("UDP ASSOCIATE 初始化失败：\(error)")
+            replyFailureOnQueue(0x01)
+        }
+    }
+
+    private func watchControlConnectionDuringUDPOnQueue() {
+        guard stage == .udpRelaying else { return }
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 1024) { [weak self] _, _, isComplete, error in
+            guard let self, self.stage == .udpRelaying else { return }
+            if isComplete || error != nil {
+                self.closeOnQueue()
+                return
+            }
+            self.watchControlConnectionDuringUDPOnQueue()
+        }
+    }
+
     private func closeOnQueue() {
         guard stage != .closed else { return }
         stage = .closed
         buffer.removeAll()
+        udpRelay?.close()
+        udpRelay = nil
         upstream?.cancel()
         upstream = nil
         connection.cancel()

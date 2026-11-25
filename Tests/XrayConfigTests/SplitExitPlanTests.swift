@@ -693,4 +693,25 @@ final class SplitExitPlanTests: XCTestCase {
         let level0Metrics = try XCTUnwrap((policyWithMetrics["levels"] as? [String: Any])?["0"] as? [String: Any])
         XCTAssertEqual(level0Metrics["connIdle"] as? Int, 600)
     }
+
+    func testHysteria2HopWithRelayKeepsDialerProxyAndAddsQUICKeepalive() throws {
+        let exit = node("住宅", .socks5, host: "203.0.113.9", port: 1080, password: "p", params: ["username": "u"])
+        let hy2Hop = node("HY2-01", .hysteria2, host: "hy.example.com", port: 443, password: "pw",
+                          params: ["mport": "40000-50000", "hopInterval": "30"])
+        let plan = SplitExitPlan(
+            exitNode: exit,
+            hopNode: hy2Hop,
+            relay: .init(port: 10808, username: "relayuser", password: "relaypass")
+        )
+        let outbounds = try plan.outbounds()
+        let hop = try XCTUnwrap(outbounds.first { $0["tag"] as? String == SplitExitPlan.Tag.hop })
+        let stream = try XCTUnwrap(hop["streamSettings"] as? [String: Any])
+        let sockopt = try XCTUnwrap(stream["sockopt"] as? [String: Any])
+        XCTAssertEqual(sockopt["dialerProxy"] as? String, SplitExitPlan.Tag.relay)
+        XCTAssertNil(sockopt["tcpKeepAliveIdle"], "Hysteria2 should use QUIC keepalive, not TCP keepalive")
+        let quic = try XCTUnwrap((stream["finalmask"] as? [String: Any])?["quicParams"] as? [String: Any])
+        XCTAssertEqual(quic["keepAlivePeriod"] as? Int, 15)
+        XCTAssertEqual(quic["maxIdleTimeout"] as? Int, 120)
+        XCTAssertEqual((quic["udpHop"] as? [String: Any])?["ports"] as? String, "40000-50000")
+    }
 }

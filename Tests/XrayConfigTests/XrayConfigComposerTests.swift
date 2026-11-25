@@ -511,6 +511,9 @@ final class XrayConfigComposerTests: XCTestCase {
         let hyProxy = try XCTUnwrap(hyOutbounds.first { $0["tag"] as? String == "proxy" })
         let hyStream = try XCTUnwrap(hyProxy["streamSettings"] as? [String: Any])
         XCTAssertNil(hyStream["sockopt"], "UDP/QUIC Hysteria outbound should not gain TCP keepalive sockopt")
+        let quicParams = try XCTUnwrap((hyStream["finalmask"] as? [String: Any])?["quicParams"] as? [String: Any])
+        XCTAssertEqual(quicParams["keepAlivePeriod"] as? Int, 15)
+        XCTAssertEqual(quicParams["maxIdleTimeout"] as? Int, 120)
     }
 
     // MARK: - 错误路径

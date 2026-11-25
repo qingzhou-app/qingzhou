@@ -234,14 +234,14 @@ public struct SplitExitPlan {
         // xray 会用指定 tag 的出站去拨号，而不是从本机直接连住宅 IP（国内连不上，
         // 而且直连会把真实 IP 暴露给住宅服务商）。
         exit = Self.attachDialerProxy(Tag.hop, to: exit)
-        exit = XrayLongConnectionOptions.attachTCPKeepalive(to: exit)
+        exit = XrayLongConnectionOptions.attachKeepalive(to: exit)
 
         var hop = try NodeConverter.toOutboundDict(hopNode)
         hop["tag"] = Tag.hop
-        if let relay {
+        if relay != nil {
             hop = Self.attachDialerProxy(Tag.relay, to: hop)
         }
-        hop = XrayLongConnectionOptions.attachTCPKeepalive(to: hop)
+        hop = XrayLongConnectionOptions.attachKeepalive(to: hop)
 
         var outbounds: [[String: Any]] = [exit, hop]
 
@@ -257,7 +257,7 @@ public struct SplitExitPlan {
                     "users": [["user": relay.username, "pass": relay.password]]
                 ] as [String: Any]]] as [String: Any]
             ]
-            relayOutbound = XrayLongConnectionOptions.attachTCPKeepalive(to: relayOutbound)
+            relayOutbound = XrayLongConnectionOptions.attachKeepalive(to: relayOutbound)
             outbounds.append(relayOutbound)
         }
 
@@ -276,7 +276,7 @@ public struct SplitExitPlan {
             directSockopt["happyEyeballs"] = ["prioritizeIPv6": true, "tryDelayMs": 250,
                                               "interleave": 1, "maxConcurrentTry": 4]
         }
-        let direct = XrayLongConnectionOptions.attachTCPKeepalive(to: [
+        let direct = XrayLongConnectionOptions.attachKeepalive(to: [
             "tag": Tag.direct,
             "protocol": "freedom",
             "settings": ["domainStrategy": "AsIs"] as [String: Any],

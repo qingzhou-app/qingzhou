@@ -73,7 +73,7 @@ sudo sh "/Library/Application Support/qingzhou-guard/enable.sh"
   sudo sh "/Library/Application Support/qingzhou-guard/off.sh"
   ```
   执行后普通流量立刻恢复，且正在连接的 VPN 不断线。
-- [ ] （已知产品待决项，非阻塞当前代码）：确认是否需要在后续版本为中继补充 `UDP ASSOCIATE`（`CMD=3`）或 `uot` 以支持分流 + 中继下的国内 UDP 应用。
+- [ ] **Hysteria2 + `guard` 实网回归**：在开启「经 root 中继出网」及 `enable.sh` 启用 `pf` 拦截后，选择 Hysteria2 节点作为跳板，验证 `/var/log/qingzhou-relay.log` 出现 `UDP ASSOCIATE` 且代理与住宅出口长连接正常。
 
 ---
 
