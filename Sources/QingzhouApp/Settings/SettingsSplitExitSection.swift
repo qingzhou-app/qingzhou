@@ -15,6 +15,7 @@ struct SettingsSplitExitSection: View {
     @State private var showListsSheet = false
     /// 点了「查看名单内容」但磁盘上还没有文件 —— 显示原因，而不是把按钮藏起来。
     @State private var listsMissingHint = false
+    @State private var showPolicyGroupsSheet = false
 
     var body: some View {
         Section("分流方案") {
@@ -86,6 +87,25 @@ struct SettingsSplitExitSection: View {
                     Text("需要先安装 guard：sudo sh Tools/qingzhou-guard/install.sh。没装时打开此项会拒绝连接并提示。")
                         .font(.caption2).foregroundStyle(.secondary)
                 }
+
+                Divider()
+
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("自定义分流策略组")
+                        Text(policyGroupsSummaryText)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("管理策略组") {
+                        showPolicyGroupsSheet = true
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                }
+                Text("支持按域名/关键字/网段设置「仅走跳板」绕过住宅 SOCKS5 出口（仍经中继与断网开关保护）。")
+                    .font(.caption2).foregroundStyle(.secondary)
             }
             // 国内名单：每天自动更新一次；这里给当前状态 + 手动更新入口。
             // 没拉到名单也能用（退回内置 geosite:cn / geoip:cn），所以不做成阻断项。
@@ -128,6 +148,15 @@ struct SettingsSplitExitSection: View {
                 SplitExitListsView(lists: lists)
             }
         }
+        .sheet(isPresented: $showPolicyGroupsSheet) {
+            SplitExitPolicyGroupsView(state: state)
+        }
+    }
+
+    private var policyGroupsSummaryText: String {
+        let total = state.settings.splitExitPolicyGroups.count
+        let enabled = state.settings.splitExitPolicyGroups.filter(\.isEnabled).count
+        return L("已启用 \(enabled) / 共 \(total) 组")
     }
 
     private var splitExitListsText: String {

@@ -436,9 +436,15 @@ final class XrayConfigComposerTests: XCTestCase {
 
         XCTAssertNotNil(json["stats"])
         XCTAssertEqual((json["metrics"] as? [String: Any])?["tag"] as? String, "metrics")
-        let policy = (json["policy"] as? [String: Any])?["system"] as? [String: Any]
-        XCTAssertEqual(policy?["statsOutboundUplink"] as? Bool, true)
-        XCTAssertEqual(policy?["statsOutboundDownlink"] as? Bool, true)
+        let policy = try XCTUnwrap(json["policy"] as? [String: Any])
+        let system = try XCTUnwrap(policy["system"] as? [String: Any])
+        XCTAssertEqual(system["statsOutboundUplink"] as? Bool, true)
+        XCTAssertEqual(system["statsOutboundDownlink"] as? Bool, true)
+        let level0 = try XCTUnwrap((policy["levels"] as? [String: Any])?["0"] as? [String: Any])
+        XCTAssertEqual(level0["connIdle"] as? Int, 600)
+        XCTAssertEqual(level0["handshake"] as? Int, 10)
+        XCTAssertEqual(level0["uplinkOnly"] as? Int, 5)
+        XCTAssertEqual(level0["downlinkOnly"] as? Int, 10)
 
         let inbounds = json["inbounds"] as! [[String: Any]]
         let metricsIn = inbounds.first(where: { $0["tag"] as? String == "metrics-in" })
@@ -453,17 +459,58 @@ final class XrayConfigComposerTests: XCTestCase {
         XCTAssertEqual(first["outboundTag"] as? String, "metrics")
     }
 
-    /// 默认（nil）：配置与旧版完全一致 —— 不带 stats/policy/metrics，也没有第二个 inbound。
+    /// 默认（nil）：不带 stats/metrics/policy.system，也没有第二个 inbound，仅保留长连接超时策略。
     func testComposeWithoutMetricsPortKeepsLegacyShape() throws {
         let json = try parse(try XrayConfigComposer.compose(
             outboundsJSON: fakeTrojanOutbounds, mode: .global))
         XCTAssertNil(json["stats"])
-        XCTAssertNil(json["policy"])
         XCTAssertNil(json["metrics"])
+        let policy = try XCTUnwrap(json["policy"] as? [String: Any])
+        XCTAssertNil(policy["system"])
+        let level0 = try XCTUnwrap((policy["levels"] as? [String: Any])?["0"] as? [String: Any])
+        XCTAssertEqual(level0["connIdle"] as? Int, 600)
+        XCTAssertEqual(level0["handshake"] as? Int, 10)
+        XCTAssertEqual(level0["uplinkOnly"] as? Int, 5)
+        XCTAssertEqual(level0["downlinkOnly"] as? Int, 10)
         let inbounds = json["inbounds"] as! [[String: Any]]
         XCTAssertEqual(inbounds.count, 1)
         let rules = (json["routing"] as! [String: Any])["rules"] as! [[String: Any]]
         XCTAssertFalse(rules.contains { ($0["inboundTag"] as? [String])?.contains("metrics-in") == true }, "没开 metrics 时不应有 metrics 入口规则")
+    }
+
+    func testComposeAttachesTCPKeepaliveToTCPProxyAndDirectButNotHysteria() throws {
+        let trojanConfig = try parse(try XrayConfigComposer.compose(
+            outboundsJSON: fakeTrojanOutbounds, mode: .rule))
+        let trojanOutbounds = try XCTUnwrap(trojanConfig["outbounds"] as? [[String: Any]])
+        for tag in ["proxy", "direct"] {
+            let ob = try XCTUnwrap(trojanOutbounds.first { $0["tag"] as? String == tag })
+            let sockopt = try XCTUnwrap((ob["streamSettings"] as? [String: Any])?["sockopt"] as? [String: Any])
+            XCTAssertEqual(sockopt["tcpKeepAliveIdle"] as? Int, 15, "\(tag) missing tcpKeepAliveIdle")
+            XCTAssertEqual(sockopt["tcpKeepAliveInterval"] as? Int, 15, "\(tag) missing tcpKeepAliveInterval")
+        }
+
+        let hysteriaOutboundsJSON = #"""
+        {
+          "outbounds": [
+            {
+              "protocol": "hysteria",
+              "settings": {"version": 2, "address": "jp.example.com", "port": 443},
+              "streamSettings": {
+                "network": "hysteria",
+                "security": "tls",
+                "tlsSettings": {"serverName": "jp.example.com", "alpn": ["h3"]},
+                "hysteriaSettings": {"version": 2, "auth": "pw"}
+              }
+            }
+          ]
+        }
+        """#
+        let hyConfig = try parse(try XrayConfigComposer.compose(
+            outboundsJSON: hysteriaOutboundsJSON, mode: .global))
+        let hyOutbounds = try XCTUnwrap(hyConfig["outbounds"] as? [[String: Any]])
+        let hyProxy = try XCTUnwrap(hyOutbounds.first { $0["tag"] as? String == "proxy" })
+        let hyStream = try XCTUnwrap(hyProxy["streamSettings"] as? [String: Any])
+        XCTAssertNil(hyStream["sockopt"], "UDP/QUIC Hysteria outbound should not gain TCP keepalive sockopt")
     }
 
     // MARK: - 错误路径

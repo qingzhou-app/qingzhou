@@ -38,6 +38,13 @@ final class SplitExitPolicyGroupPrecheckTests: XCTestCase {
                 cidrs: ["192.0.2.0/24"]
             ),
             SplitExitPolicyGroup(
+                name: "Hop Custom",
+                target: .hop,
+                domains: ["googleapis.com"],
+                fullDomains: ["daily-cloudcode-pa.googleapis.com"],
+                cidrs: ["198.51.100.64/26"]
+            ),
+            SplitExitPolicyGroup(
                 name: "Reject Custom",
                 target: .reject,
                 geoSites: ["category-ads-all"],
@@ -89,10 +96,11 @@ final class SplitExitPolicyGroupPrecheckTests: XCTestCase {
         let hopJSON = String(data: try encoder.encode(hop), encoding: .utf8)!
         let relayJSON = GuardRelayCredentials(port: 10808, username: "fwd_u", password: "fwd_p").jsonString
         let groupsJSON = String(data: try JSONEncoder().encode([
-            SplitExitPolicyGroup(name: "Test", target: .exit, domains: ["service.example.com"])
+            SplitExitPolicyGroup(name: "Test", target: .exit, domains: ["service.example.com"]),
+            SplitExitPolicyGroup(name: "Hop Stream", target: .hop, domains: ["googleapis.com"])
         ]), encoding: .utf8)!
 
-        // 1. splitExit == true valid payload passes XrayCore.testConfig
+        // 1. splitExit == true valid payload (with & without metricsPort) passes XrayCore.testConfig
         let plan = try SplitExitPlan.fromPayload(
             exitNodeJSON: exitJSON,
             hopNodeJSON: hopJSON,
@@ -102,6 +110,8 @@ final class SplitExitPolicyGroupPrecheckTests: XCTestCase {
         )
         let splitJSON = try plan.composeJSON(accessLogPath: nil, tunInterfaceName: "utun9")
         XCTAssertNoThrow(try XrayCore.testConfig(configJSON: splitJSON, datDir: datDir))
+        let splitWithMetricsJSON = try plan.composeJSON(accessLogPath: nil, tunInterfaceName: "utun9", metricsPort: 18888)
+        XCTAssertNoThrow(try XrayCore.testConfig(configJSON: splitWithMetricsJSON, datDir: datDir))
 
         // 2. splitExit == true with hopEqualsExit fails before XrayCore.testConfig
         let sameUpper = Node(name: "Dup", protocolType: .socks5, host: "EXIT.EXAMPLE.COM", port: 1080, password: "p")

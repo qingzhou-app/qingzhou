@@ -300,7 +300,7 @@ public final class ClientSession: @unchecked Sendable {
             return
         }
         let endpoint = NWEndpoint.hostPort(host: NWEndpoint.Host(dialTarget), port: nwPort)
-        let params = NWParameters.tcp
+        let params = RelayTCPParameters.make()
         if requirePhysicalInterface {
             guard let iface = interface ?? egressProvider() else {
                 logger?.log("无物理出口接口，拒绝拨号 \(originalHost):\(port)")

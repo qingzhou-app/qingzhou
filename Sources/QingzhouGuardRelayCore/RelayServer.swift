@@ -46,7 +46,7 @@ public final class RelayServer: @unchecked Sendable {
         let fPort: NWEndpoint.Port = config.port == 0
             ? .any
             : (NWEndpoint.Port(rawValue: config.port) ?? .any)
-        let fParams = NWParameters.tcp
+        let fParams = RelayTCPParameters.make()
         fParams.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: fPort)
         fParams.allowLocalEndpointReuse = true
 
@@ -118,7 +118,7 @@ public final class RelayServer: @unchecked Sendable {
         let cPort: NWEndpoint.Port = config.controlPort == 0
             ? .any
             : (NWEndpoint.Port(rawValue: config.controlPort) ?? .any)
-        let cParams = NWParameters.tcp
+        let cParams = RelayTCPParameters.make()
         cParams.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: cPort)
         cParams.allowLocalEndpointReuse = true
 

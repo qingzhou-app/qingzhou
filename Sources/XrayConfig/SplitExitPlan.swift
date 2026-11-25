@@ -11,7 +11,7 @@
 //   「手选、挂了就断」。语义不同就得是独立的配置构造路径，不能靠关开关去近似。
 //
 // 规则顺序（first-match，从上到下即优先级）：
-//   1. 用户启用的分流策略组（`policyGroups`，按配置顺序：`.exit` / `.direct` / `.reject`）
+//   1. 用户启用的分流策略组（`policyGroups`，按配置顺序：`.exit` / `.hop` / `.direct` / `.reject`）
 //   2. 局域网与保留地址（含 100.64.0.0/10）→ 直连
 //   3. GEOSITE geolocation-!cn（海外域名分类）→ 海外出口
 //      ⚠️ 必须排在国内名单之前：国内名单里混着 googletagmanager / doubleclick 这类
@@ -219,9 +219,9 @@ public struct SplitExitPlan {
 
     // MARK: - Outbounds
 
-    /// 出口组只有住宅代理一个成员；`hop` 只作为 dialerProxy 的跳板存在，
-    /// 不作为任何路由规则的 outboundTag —— 所以「海外出口里没有 DIRECT」是结构性的，
-    /// 不依赖某条规则写对。
+    /// 出口组只有住宅代理一个成员；内置规则里 `hop` 只作为 dialerProxy 的跳板存在，
+    /// 不作为内置路由规则的 outboundTag（仅当用户显式启用 `.hop` 策略组时才直接命中 `hop`）
+    /// —— 所以「海外出口里没有 DIRECT」是结构性的，不依赖某条规则写对。
     ///
     /// 带 root 中继时链路是：
     ///   exit(住宅 SOCKS5) ──dialerProxy──▶ hop(跳板) ──dialerProxy──▶ relay(root) ──▶ 外网
@@ -234,20 +234,21 @@ public struct SplitExitPlan {
         // xray 会用指定 tag 的出站去拨号，而不是从本机直接连住宅 IP（国内连不上，
         // 而且直连会把真实 IP 暴露给住宅服务商）。
         exit = Self.attachDialerProxy(Tag.hop, to: exit)
+        exit = XrayLongConnectionOptions.attachTCPKeepalive(to: exit)
 
         var hop = try NodeConverter.toOutboundDict(hopNode)
         hop["tag"] = Tag.hop
+        if let relay {
+            hop = Self.attachDialerProxy(Tag.relay, to: hop)
+        }
+        hop = XrayLongConnectionOptions.attachTCPKeepalive(to: hop)
 
         var outbounds: [[String: Any]] = [exit, hop]
 
         // 中继放在 hop 之后：hop 的拨号也要走它，否则 uid 501 的出站仍会直连外网，
         // 断网开关一旦启用就会把这条链路拦掉。
         if let relay {
-            var hopWithRelay = hop
-            hopWithRelay = Self.attachDialerProxy(Tag.relay, to: hopWithRelay)
-            outbounds[1] = hopWithRelay
-
-            let relayOutbound: [String: Any] = [
+            var relayOutbound: [String: Any] = [
                 "tag": Tag.relay,
                 "protocol": "socks",
                 "settings": ["servers": [[
@@ -256,6 +257,7 @@ public struct SplitExitPlan {
                     "users": [["user": relay.username, "pass": relay.password]]
                 ] as [String: Any]]] as [String: Any]
             ]
+            relayOutbound = XrayLongConnectionOptions.attachTCPKeepalive(to: relayOutbound)
             outbounds.append(relayOutbound)
         }
 
@@ -274,12 +276,12 @@ public struct SplitExitPlan {
             directSockopt["happyEyeballs"] = ["prioritizeIPv6": true, "tryDelayMs": 250,
                                               "interleave": 1, "maxConcurrentTry": 4]
         }
-        let direct: [String: Any] = [
+        let direct = XrayLongConnectionOptions.attachTCPKeepalive(to: [
             "tag": Tag.direct,
             "protocol": "freedom",
             "settings": ["domainStrategy": "AsIs"] as [String: Any],
             "streamSettings": ["sockopt": directSockopt] as [String: Any]
-        ]
+        ])
         outbounds.append(direct)
 
         outbounds.append(["tag": Tag.reject, "protocol": "blackhole", "settings": [:] as [String: Any]])
@@ -348,6 +350,13 @@ public struct SplitExitPlan {
                     } else {
                         rules.append(["type": "field", "ip": resolved.cidrs, "outboundTag": Tag.exit])
                     }
+                }
+            case .hop:
+                if !resolved.domains.isEmpty {
+                    rules.append(["type": "field", "domain": resolved.domains, "outboundTag": Tag.hop])
+                }
+                if !resolved.cidrs.isEmpty {
+                    rules.append(["type": "field", "ip": resolved.cidrs, "outboundTag": Tag.hop])
                 }
             case .direct:
                 if !resolved.domains.isEmpty {
@@ -512,14 +521,12 @@ public struct SplitExitPlan {
             "outbounds": try outbounds(),
             "routing": routing,
             "dns": dns(),
-            "fakedns": fakeDNS()
+            "fakedns": fakeDNS(),
+            "policy": XrayLongConnectionOptions.policy(includeSystemStats: metricsPort != nil)
         ]
 
         if metricsPort != nil {
             config["stats"] = [:] as [String: Any]
-            config["policy"] = ["system": [
-                "statsOutboundUplink": true, "statsOutboundDownlink": true
-            ] as [String: Any]]
             config["metrics"] = ["tag": "metrics"]
         }
         return config

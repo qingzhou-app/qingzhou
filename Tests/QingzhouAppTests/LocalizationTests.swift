@@ -169,6 +169,7 @@ final class LocalizationTests: XCTestCase {
             .map { "Sources/QingzhouApp/Settings/\($0)" } ?? []
         let scannedFiles = [
             "Sources/QingzhouApp/SplitExitListsView.swift",
+            "Sources/QingzhouApp/SplitExitPolicyGroupsView.swift",
             "Sources/QingzhouApp/RulesView.swift",
             "Sources/QingzhouApp/SettingsView.swift",
             "Sources/QingzhouApp/SplitExitListsUpdater.swift",

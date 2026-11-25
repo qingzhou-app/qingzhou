@@ -620,4 +620,77 @@ final class SplitExitPlanTests: XCTestCase {
             policyGroupsJSON: "{bad"
         ))
     }
+
+    // MARK: - .hop 策略组与长连接保活
+
+    func testPolicyGroupHopTargetRoutesBeforeReservedCIDRsAndKeepsOverseasDNS() throws {
+        let hopGroup = SplitExitPolicyGroup(
+            name: "Hop Stream",
+            target: .hop,
+            domains: ["googleapis.com"],
+            fullDomains: ["daily-cloudcode-pa.googleapis.com"],
+            cidrs: ["198.51.100.64/26"]
+        )
+        let plan = makePlan(policyGroups: [hopGroup])
+        let rules = try XCTUnwrap(plan.routing()["rules"] as? [[String: Any]])
+
+        let hopDomainIdx = try XCTUnwrap(ruleIndex(rules) {
+            ($0["domain"] as? [String]) == ["full:daily-cloudcode-pa.googleapis.com", "domain:googleapis.com"]
+                && ($0["outboundTag"] as? String) == SplitExitPlan.Tag.hop
+        })
+        let hopIPIdx = try XCTUnwrap(ruleIndex(rules) {
+            ($0["ip"] as? [String]) == ["198.51.100.64/26"]
+                && ($0["outboundTag"] as? String) == SplitExitPlan.Tag.hop
+        })
+        let lanIdx = try XCTUnwrap(ruleIndex(rules) {
+            ($0["ip"] as? [String])?.contains("100.64.0.0/10") == true
+        })
+        XCTAssertLessThan(hopDomainIdx, hopIPIdx)
+        XCTAssertLessThan(hopIPIdx, lanIdx)
+
+        // .hop 目标为海外服务，绝不能注入国内 DNS 列表
+        let servers = try XCTUnwrap(plan.dns()["servers"] as? [Any])
+        let domestic = try XCTUnwrap(servers.dropFirst().first as? [String: Any])
+        let domesticDomains = try XCTUnwrap(domestic["domains"] as? [String])
+        XCTAssertFalse(domesticDomains.contains("domain:googleapis.com"))
+        XCTAssertFalse(domesticDomains.contains("full:daily-cloudcode-pa.googleapis.com"))
+
+        // 绝不回 fallback 到 direct
+        let directRules = rules.filter { $0["outboundTag"] as? String == SplitExitPlan.Tag.direct }
+        XCTAssertEqual(directRules.count, 4)
+    }
+
+    func testOutboundsCarryTCPKeepaliveWithAndWithoutRelay() throws {
+        for plan in [makePlan(), planWithRelay()] {
+            let outbounds = try plan.outbounds()
+            let expectedTags = plan.relay == nil
+                ? [SplitExitPlan.Tag.exit, SplitExitPlan.Tag.hop, SplitExitPlan.Tag.direct]
+                : [SplitExitPlan.Tag.exit, SplitExitPlan.Tag.hop, SplitExitPlan.Tag.relay, SplitExitPlan.Tag.direct]
+            for tag in expectedTags {
+                let ob = try XCTUnwrap(outbounds.first { $0["tag"] as? String == tag }, "missing outbound \(tag)")
+                let sockopt = try XCTUnwrap((ob["streamSettings"] as? [String: Any])?["sockopt"] as? [String: Any])
+                XCTAssertEqual(sockopt["tcpKeepAliveIdle"] as? Int, 15, "\(tag) missing tcpKeepAliveIdle")
+                XCTAssertEqual(sockopt["tcpKeepAliveInterval"] as? Int, 15, "\(tag) missing tcpKeepAliveInterval")
+            }
+        }
+    }
+
+    func testComposeIncludesLongConnectionPolicyWithAndWithoutMetricsPort() throws {
+        let withoutMetrics = try makePlan().compose()
+        let policyNoMetrics = try XCTUnwrap(withoutMetrics["policy"] as? [String: Any])
+        XCTAssertNil(policyNoMetrics["system"])
+        let level0 = try XCTUnwrap((policyNoMetrics["levels"] as? [String: Any])?["0"] as? [String: Any])
+        XCTAssertEqual(level0["connIdle"] as? Int, 600)
+        XCTAssertEqual(level0["handshake"] as? Int, 10)
+        XCTAssertEqual(level0["uplinkOnly"] as? Int, 5)
+        XCTAssertEqual(level0["downlinkOnly"] as? Int, 10)
+
+        let withMetrics = try makePlan().compose(metricsPort: 18888)
+        let policyWithMetrics = try XCTUnwrap(withMetrics["policy"] as? [String: Any])
+        let system = try XCTUnwrap(policyWithMetrics["system"] as? [String: Any])
+        XCTAssertEqual(system["statsOutboundUplink"] as? Bool, true)
+        XCTAssertEqual(system["statsOutboundDownlink"] as? Bool, true)
+        let level0Metrics = try XCTUnwrap((policyWithMetrics["levels"] as? [String: Any])?["0"] as? [String: Any])
+        XCTAssertEqual(level0Metrics["connIdle"] as? Int, 600)
+    }
 }

@@ -290,11 +290,32 @@ final class SettingsMigrationTests: XCTestCase {
             cidrs: ["203.0.113.0/24"],
             isEnabled: true
         )
+        let g4 = SplitExitPolicyGroup(
+            name: "Direct Via Hop",
+            target: .hop,
+            domains: ["googleapis.com"],
+            fullDomains: ["daily-cloudcode-pa.googleapis.com"],
+            isEnabled: true
+        )
         var s = Settings()
-        s.splitExitPolicyGroups = [g1, g2, g3]
+        s.splitExitPolicyGroups = [g1, g2, g3, g4]
         let data = try JSONEncoder().encode(s)
         let reloaded = try JSONDecoder().decode(Settings.self, from: data)
-        XCTAssertEqual(reloaded.splitExitPolicyGroups, [g1, g2, g3])
+        XCTAssertEqual(reloaded.splitExitPolicyGroups, [g1, g2, g3, g4])
+    }
+
+    func testDecodeSplitExitPolicyGroupHopTargetFromJSON() throws {
+        let json = """
+        {
+          "splitExitPolicyGroups": [
+            { "name": "Hop Stream", "target": "hop", "domains": ["googleapis.com"] }
+          ]
+        }
+        """
+        let s = try decode(json)
+        XCTAssertEqual(s.splitExitPolicyGroups.count, 1)
+        XCTAssertEqual(s.splitExitPolicyGroups[0].target, .hop)
+        XCTAssertEqual(s.splitExitPolicyGroups[0].domains, ["googleapis.com"])
     }
 
     func testDecodeSplitExitPolicyGroupWithMissingOptionalArraysDefaultsToEmpty() throws {

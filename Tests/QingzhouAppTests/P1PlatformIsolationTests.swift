@@ -175,10 +175,15 @@ final class P1PlatformIsolationTests: XCTestCase {
     }
 
     func testSplitExitListsViewIsGuardedForMacOS() throws {
-        let path = repoRoot.appendingPathComponent("Sources/QingzhouApp/SplitExitListsView.swift")
-        let source = try String(contentsOf: path, encoding: .utf8)
-        XCTAssertTrue(source.contains("#if os(macOS)"))
-        XCTAssertFalse(source.contains("#if os(iOS)"))
+        for rel in [
+            "Sources/QingzhouApp/SplitExitListsView.swift",
+            "Sources/QingzhouApp/SplitExitPolicyGroupsView.swift",
+        ] {
+            let path = repoRoot.appendingPathComponent(rel)
+            let source = try String(contentsOf: path, encoding: .utf8)
+            XCTAssertTrue(source.contains("#if os(macOS)"), "\(rel) 必须包含 #if os(macOS)")
+            XCTAssertFalse(source.contains("#if os(iOS)"), "\(rel) 不得包含 #if os(iOS)")
+        }
     }
 
     func testPacketTunnelProviderSplitExitPassesBlockQUICAndDropsRedundantPrefix() throws {

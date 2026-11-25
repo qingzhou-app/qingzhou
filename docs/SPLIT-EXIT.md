@@ -12,10 +12,11 @@ App → TUN → xray
 ```
 
 - `exit` 是**唯一**的海外出口，协议是 `socks`，不可能落成 `freedom`。所以「海外出口组里没有 DIRECT」是结构性的，不靠某条规则写对。
-- `hop` 只作为 `streamSettings.sockopt.dialerProxy` 的引用存在，**不作为任何路由规则的 outboundTag**。跳板坏了，海外整体不通，不会退化成直连。
+- 内置规则里 `hop` 只作为 `streamSettings.sockopt.dialerProxy` 的引用存在，**不作为内置路由规则的 outboundTag**；仅当用户在 `policyGroups` 中显式配置并启用 `.hop`（「仅走跳板」）策略组时，对应域名/网段才直接经 `hop`（绕过住宅 SOCKS5 `exit`），且跳板坏了或未启用时仍不会退化成直连。
 - 没有 url-test、没有 fallback、没有自动换节点：出口是手选的，挂了就是断。
 - 住宅代理自身地址也经跳板（`dialerProxy` 覆盖该出站的所有连接），否则国内连不上住宅入口，而且会把本机真实 IP 暴露给住宅服务商。
-- 开启「经 root 中继出网」（`relay != nil`）时，`hop` 与 `direct` 都会挂载 `dialerProxy: "relay"`（`127.0.0.1:10808`），链路为 `exit → hop → relay` 与 `direct → relay`，满足 `pf` 只放行 `root` 出站时不切断代理与国内直连。
+- 开启「经 root 中继出网」（`relay != nil`）时，`hop` 与 `direct` 都会挂载 `dialerProxy: "relay"`（`127.0.0.1:10808`），链路为 `exit → hop → relay`、`hop → relay` 与 `direct → relay`，满足 `pf` 只放行 `root` 出站时不切断代理与国内直连。
+- **全链路长连接保活**：`exit` / `hop` / `relay` / `direct` 均默认附加 `sockopt` TCP Keepalive（`tcpKeepAliveIdle = 15`、`tcpKeepAliveInterval = 15`），`policy.levels["0"]` 显式放宽空闲超时（`connIdle = 600`、`handshake = 10`、`uplinkOnly = 5`、`downlinkOnly = 10`），且 `qingzhou-relay` 的监听器与上游拨号开启 `NWProtocolTCP.Options` Keepalive（15s/15s/4 次 + `TCP_NODELAY`），避免 60 秒以上静默 SSE/长连接被中继或 NAT 状态表静默丢弃。
 
 ## 规则顺序（first-match，上→下即优先级）
 
@@ -27,7 +28,7 @@ App → TUN → xray
 | 1 | `inboundTag: ["dns-module"]`（其余，即海外 DoH） | `exit` | 海外域名必须由海外 DNS 经海外出口解析 |
 | 2 | `inboundTag: ["tun-in"]`, `port: 53`, `network: "tcp,udp"` | `dns-out` | fake-ip 在这里分配假地址 |
 | 3 | `network: "udp"`, `port: 443`（受 `blockQUIC` 控制） | `reject` | `PacketTunnelProvider+SplitExit.swift` 已透传 `self.blockQUIC`；经 SOCKS5 出口的 QUIC 基本不通，默认强制回退 TCP |
-| 4 | 用户启用的 `policyGroups`（`SplitExitPolicyGroup`，按配置顺序） | `.exit` / `.direct` / `.reject` | 替代旧版硬编码站点规则；按 `fullDomains` / `domains` / `keywords` / `geoSites`（白名单校验） / `cidrs` 评估，其中 `.exit` 遵守 `rejectOverseasUDP`（TCP 走 `exit`，UDP 走 `reject`） |
+| 4 | 用户启用的 `policyGroups`（`SplitExitPolicyGroup`，按配置顺序） | `.exit` / `.hop` / `.direct` / `.reject` | 替代旧版硬编码站点规则；按 `fullDomains` / `domains` / `keywords` / `geoSites`（白名单校验） / `cidrs` 评估；`.exit` 遵守 `rejectOverseasUDP`（TCP 走 `exit`，UDP 走 `reject`），`.hop` 直接走 `hop` 跳板（绕过住宅 SOCKS5 `exit`，仍受中继/断网开关保护、不回退直连，且 DNS 仍走海外 DoH） |
 | 5 | 局域网与保留地址 `reservedCIDRs`（含 `100.64.0.0/10`） | `direct` | 内网、CGNAT/Tailscale 与保留网段固定直连 |
 | 6 | `geosite:geolocation-!cn`（`tcp` → `exit`，`udp` → `reject`） | `exit` / `reject` | **必须排在国内名单之前**；出口无可用 UDP 时明确拒绝，不回退直连 |
 | 7 | `geosite:cn` + 注入的国内域名/关键字；`geoip:cn` + 注入的国内 IP 段 | `direct` | `domainStrategy: AsIs` 保证不为 IP 匹配做本地 DNS 解析 |

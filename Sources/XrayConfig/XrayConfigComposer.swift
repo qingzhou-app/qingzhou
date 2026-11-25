@@ -90,19 +90,25 @@ public enum XrayConfigComposer {
             outbounds[i] = Self.stripAllowInsecure(outbounds[i])
         }
 
-        // libXray 给的第一个 outbound 就是用户那条链接对应的协议。打 "proxy" tag。
-        if !outbounds.isEmpty { outbounds[0]["tag"] = "proxy" }
+        // libXray 给的第一个 outbound 就是用户那条链接对应的协议。打 "proxy" tag，并附带长连接 TCP keepalive。
+        if !outbounds.isEmpty {
+            outbounds[0]["tag"] = "proxy"
+            outbounds[0] = XrayLongConnectionOptions.attachTCPKeepalive(to: outbounds[0])
+        }
         // 之后所有规则 / 全局走 "proxy"，直连走 "direct"，拒绝走 "reject"。
         // Resolve real A + AAAA at the socket dialer, independently of the FakeDNS address.
         // Resolving in freedom.settings first would collapse the list to one IP and disable
         // Happy Eyeballs. Prefer IPv6, then race IPv4 after 250 ms; IPv4-only still works.
-        outbounds.append(["tag": "direct", "protocol": "freedom",
-                          "settings": ["domainStrategy": "AsIs"] as [String: Any],
-                          "streamSettings": ["sockopt": [
-                            "domainStrategy": "ForceIP",
-                            "happyEyeballs": ["prioritizeIPv6": true, "tryDelayMs": 250,
-                                               "interleave": 1, "maxConcurrentTry": 4]
-                          ]] as [String: Any]])
+        outbounds.append(XrayLongConnectionOptions.attachTCPKeepalive(to: [
+            "tag": "direct",
+            "protocol": "freedom",
+            "settings": ["domainStrategy": "AsIs"] as [String: Any],
+            "streamSettings": ["sockopt": [
+                "domainStrategy": "ForceIP",
+                "happyEyeballs": ["prioritizeIPv6": true, "tryDelayMs": 250,
+                                   "interleave": 1, "maxConcurrentTry": 4]
+            ]] as [String: Any]
+        ]))
         outbounds.append(["tag": "reject", "protocol": "blackhole", "settings": [:] as [String: Any]])
         // dns outbound：DNS 查询被路由到这里，交给 xray 的 dns 段（含 fakedns）处理，
         // 而不是当普通流量转发到真实 DNS。**没有它 fakedns 永远不会触发**。
@@ -183,20 +189,15 @@ public enum XrayConfigComposer {
             "fakedns": [
                 ["ipPool": "198.18.0.0/15", "poolSize": 65535] as [String: Any],
                 ["ipPool": "fc00::/18", "poolSize": 65535] as [String: Any]
-            ]
+            ],
+            "policy": XrayLongConnectionOptions.policy(includeSystemStats: metricsPort != nil)
         ]
 
         if metricsPort != nil {
-            // stats + policy：让 xray 给每个 outbound 记 uplink/downlink 计数器。
+            // stats + policy.system：让 xray 给每个 outbound 记 uplink/downlink 计数器。
             // 只开 outbound 侧（proxy/direct/reject 拆分要的就是它），inbound 侧
             // TUN 层已有权威计数（traffic-stats.json），不重复记省一份计数器开销。
             config["stats"] = [:] as [String: Any]
-            config["policy"] = [
-                "system": [
-                    "statsOutboundUplink": true,
-                    "statsOutboundDownlink": true
-                ] as [String: Any]
-            ]
             config["metrics"] = ["tag": "metrics"]
         }
 
