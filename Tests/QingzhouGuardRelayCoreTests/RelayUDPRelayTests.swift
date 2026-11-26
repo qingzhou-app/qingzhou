@@ -280,6 +280,89 @@ final class RelayUDPRelayTests: XCTestCase {
         XCTAssertTrue(logText.contains("0.0.0.0:443"), "Expected relay log to record dropped 0.0.0.0:443 UDP packet, got:\n\(logText)")
     }
 
+    func testUDPAssociateForwardsToMultipleDistinctEndpointsThroughConnectedSockets() throws {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("udp-multi-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        func startEcho(prefix: String) throws -> (fd: Int32, port: UInt16) {
+            let (fd, port) = try bindLoopbackUDP()
+            let t = Thread {
+                var buf = [UInt8](repeating: 0, count: 2048)
+                var peer = sockaddr_storage()
+                var peerLen = socklen_t(MemoryLayout<sockaddr_storage>.size)
+                let n = withUnsafeMutablePointer(to: &peer) { ptr in
+                    ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sap in
+                        Darwin.recvfrom(fd, &buf, buf.count, 0, sap, &peerLen)
+                    }
+                }
+                if n > 0 {
+                    let reply = Data(prefix.utf8) + Data(buf[0..<n])
+                    reply.withUnsafeBytes { raw in
+                        _ = withUnsafePointer(to: &peer) { ptr in
+                            ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sap in
+                                Darwin.sendto(fd, raw.baseAddress, raw.count, 0, sap, peerLen)
+                            }
+                        }
+                    }
+                }
+            }
+            t.start()
+            return (fd, port)
+        }
+
+        let echoA = try startEcho(prefix: "A:")
+        defer { Darwin.close(echoA.fd) }
+        let echoB = try startEcho(prefix: "B:")
+        defer { Darwin.close(echoB.fd) }
+
+        let creds = try XCTUnwrap(RelayAuthCredentials(
+            forwarding: CredentialPair(user: "fwd_u", pass: "fwd_p"),
+            control: CredentialPair(user: "ctrl_u", pass: "ctrl_p")
+        ))
+        let cfg = RelayConfig(
+            port: 0,
+            controlPort: 0,
+            authFile: tempDir.appendingPathComponent("auth").path,
+            logPath: tempDir.appendingPathComponent("relay.log").path,
+            tzOrigPath: tempDir.appendingPathComponent("tz-orig").path
+        )
+        let server = RelayServer(
+            config: cfg,
+            creds: creds,
+            logger: RelayLogger(logPath: cfg.logPath),
+            dns: RelayDNS(servers: [RelayDNS.Server(host: "127.0.0.1", port: 53)], timeoutSeconds: 1),
+            requirePhysicalInterface: false
+        )
+        let ports = try server.start()
+        defer { server.stop() }
+
+        let ctrlFD = try connectLoopbackTCP(port: ports.forwardPort)
+        defer { Darwin.close(ctrlFD) }
+        let assoc = try socks5Request(fd: ctrlFD, user: "fwd_u", pass: "fwd_p", cmd: 0x03)
+        XCTAssertEqual(assoc.rep, 0x00)
+
+        let (clientUDP, _) = try bindLoopbackUDP()
+        defer { Darwin.close(clientUDP) }
+        var tv = timeval(tv_sec: 2, tv_usec: 0)
+        setsockopt(clientUDP, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
+
+        var dstAddr = in_addr()
+        inet_pton(AF_INET, "127.0.0.1", &dstAddr)
+
+        let reqA = SOCKS5UDPPacket.encodeIPv4(dstAddr, port: echoA.port, payload: Data("one".utf8))
+        try sendUDP(fd: clientUDP, port: assoc.boundPort, data: reqA)
+        let replyA = try XCTUnwrap(SOCKS5UDPPacket.decode(try recvUDP(fd: clientUDP)))
+        XCTAssertEqual(replyA.port, echoA.port)
+        XCTAssertEqual(String(data: replyA.payload, encoding: .utf8), "A:one")
+
+        let reqB = SOCKS5UDPPacket.encodeIPv4(dstAddr, port: echoB.port, payload: Data("two".utf8))
+        try sendUDP(fd: clientUDP, port: assoc.boundPort, data: reqB)
+        let replyB = try XCTUnwrap(SOCKS5UDPPacket.decode(try recvUDP(fd: clientUDP)))
+        XCTAssertEqual(replyB.port, echoB.port)
+        XCTAssertEqual(String(data: replyB.payload, encoding: .utf8), "B:two")
+    }
+
     // MARK: - Helpers
 
     private func bindLoopbackUDP() throws -> (Int32, UInt16) {

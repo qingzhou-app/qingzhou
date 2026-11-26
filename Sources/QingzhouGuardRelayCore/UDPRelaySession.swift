@@ -5,8 +5,10 @@ import Network
 /// Handles one RFC 1928 SOCKS5 `UDP ASSOCIATE` session.
 ///
 /// - `localFD` listens on `127.0.0.1:localPort` for SOCKS5-framed UDP packets from xray.
-/// - `upstreamFD` (and lazily `upstreamFD6` when IPv6 destinations appear) sends raw UDP payloads
-///   bound to the physical egress interface (`IP_BOUND_IF` / `IPV6_BOUND_IF`), avoiding `utun` loops.
+/// - Each upstream destination gets a per-endpoint `connect()`ed UDP socket bound to the physical
+///   egress interface (`IP_BOUND_IF` / `IPV6_BOUND_IF`), avoiding `utun` loops and giving XNU's `pf`
+///   (`pf_socket_lookup` for `pass out quick user root`) an exact 4-tuple PCB instead of an
+///   unconnected `0.0.0.0:0` wildcard socket.
 /// - Lifetime is strictly bound to the parent `ClientSession` TCP control connection.
 final class UDPRelaySession: @unchecked Sendable {
     enum InitError: Error {
@@ -17,8 +19,26 @@ final class UDPRelaySession: @unchecked Sendable {
         case getsocknameFailed(Int32)
     }
 
+    private enum EndpointKey: Hashable {
+        case ipv4(UInt32, UInt16)
+        case ipv6(Data, UInt16)
+    }
+
+    private final class UpstreamFlow {
+        let fd: Int32
+        let source: DispatchSourceRead
+        var lastUsedSeq: UInt64
+
+        init(fd: Int32, source: DispatchSourceRead, lastUsedSeq: UInt64) {
+            self.fd = fd
+            self.source = source
+            self.lastUsedSeq = lastUsedSeq
+        }
+    }
+
     private static let maxDatagramBytes = 65535
     private static let maxPendingDomainPackets = 64
+    private static let maxUpstreamFlows = 64
 
     public let localPort: UInt16
 
@@ -29,17 +49,15 @@ final class UDPRelaySession: @unchecked Sendable {
     private let logger: RelayLogger?
 
     private let localFD: Int32
-    private let upstreamFD: Int32
-    private var upstreamFD6: Int32 = -1
-
     private var localSource: DispatchSourceRead?
-    private var upstreamSource: DispatchSourceRead?
-    private var upstream6Source: DispatchSourceRead?
 
     private var clientEndpoint: sockaddr_in?
     private var resolvedDomainIPv4: [String: in_addr] = [:]
     private var pendingByDomain: [String: [(port: UInt16, payload: Data)]] = [:]
     private var resolvingDomains: Set<String> = []
+    private var upstreamFlows: [EndpointKey: UpstreamFlow] = [:]
+    private var flowUseSeq: UInt64 = 0
+    private var sendErrorLogged = false
     private var closed = false
 
     init(
@@ -61,16 +79,15 @@ final class UDPRelaySession: @unchecked Sendable {
         let lfd = socket(AF_INET, SOCK_DGRAM, 0)
         guard lfd >= 0 else { throw InitError.socketCreationFailed(errno) }
 
-        let ufd = socket(AF_INET, SOCK_DGRAM, 0)
-        guard ufd >= 0 else {
-            let err = errno
-            Darwin.close(lfd)
-            throw InitError.socketCreationFailed(err)
-        }
-
         do {
             try Self.configureNonBlocking(lfd)
-            try Self.configureNonBlocking(ufd)
+
+            if let iface = interface {
+                let idx = if_nametoindex(iface.name)
+                guard idx > 0 else {
+                    throw InitError.interfaceBindFailed(iface.name, errno)
+                }
+            }
 
             // Local relay socket listens strictly on 127.0.0.1:0.
             var laddr = sockaddr_in()
@@ -96,49 +113,23 @@ final class UDPRelaySession: @unchecked Sendable {
             let port = UInt16(bigEndian: boundAddr.sin_port)
             guard port > 0 else { throw InitError.getsocknameFailed(EINVAL) }
 
-            // Upstream UDP socket binds to physical interface (when present) and 0.0.0.0:0.
-            if let iface = interface {
-                let idx = if_nametoindex(iface.name)
-                guard idx > 0 else {
-                    throw InitError.interfaceBindFailed(iface.name, errno)
-                }
-                var ifIndex = idx
-                let r = setsockopt(ufd, IPPROTO_IP, IP_BOUND_IF, &ifIndex, socklen_t(MemoryLayout<UInt32>.size))
-                guard r == 0 else {
-                    throw InitError.interfaceBindFailed(iface.name, errno)
-                }
-            }
-
-            var uaddr = sockaddr_in()
-            uaddr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-            uaddr.sin_family = sa_family_t(AF_INET)
-            uaddr.sin_port = 0
-            uaddr.sin_addr = in_addr(s_addr: INADDR_ANY.bigEndian)
-            let ubind = withUnsafePointer(to: &uaddr) { ptr in
-                ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sap in
-                    Darwin.bind(ufd, sap, socklen_t(MemoryLayout<sockaddr_in>.size))
-                }
-            }
-            guard ubind == 0 else { throw InitError.bindFailed(errno) }
-
             self.localFD = lfd
-            self.upstreamFD = ufd
             self.localPort = port
         } catch {
             Darwin.close(lfd)
-            Darwin.close(ufd)
             throw error
         }
 
-        startReadSources()
+        startLocalReadSource()
     }
 
     deinit {
         // Fallback cleanup if closed was never called explicitly.
         if !closed {
             localSource?.cancel()
-            upstreamSource?.cancel()
-            upstream6Source?.cancel()
+            for flow in upstreamFlows.values {
+                flow.source.cancel()
+            }
         }
     }
 
@@ -157,7 +148,7 @@ final class UDPRelaySession: @unchecked Sendable {
         }
     }
 
-    private func startReadSources() {
+    private func startLocalReadSource() {
         let lSrc = DispatchSource.makeReadSource(fileDescriptor: localFD, queue: queue)
         let lfd = localFD
         lSrc.setEventHandler { [weak self] in
@@ -167,19 +158,7 @@ final class UDPRelaySession: @unchecked Sendable {
             Darwin.close(lfd)
         }
         self.localSource = lSrc
-
-        let uSrc = DispatchSource.makeReadSource(fileDescriptor: upstreamFD, queue: queue)
-        let ufd = upstreamFD
-        uSrc.setEventHandler { [weak self] in
-            self?.drainUpstreamIPv4OnQueue()
-        }
-        uSrc.setCancelHandler {
-            Darwin.close(ufd)
-        }
-        self.upstreamSource = uSrc
-
         lSrc.resume()
-        uSrc.resume()
     }
 
     private func closeOnQueue() {
@@ -189,11 +168,10 @@ final class UDPRelaySession: @unchecked Sendable {
         resolvingDomains.removeAll()
         localSource?.cancel()
         localSource = nil
-        upstreamSource?.cancel()
-        upstreamSource = nil
-        upstream6Source?.cancel()
-        upstream6Source = nil
-        upstreamFD6 = -1
+        for flow in upstreamFlows.values {
+            flow.source.cancel()
+        }
+        upstreamFlows.removeAll()
     }
 
     // MARK: - Local -> Upstream
@@ -233,11 +211,11 @@ final class UDPRelaySession: @unchecked Sendable {
                 logger?.log("丢弃目标为 0.0.0.0:\(packet.port) 的 UDP 包")
                 return
             }
-            sendUpstreamIPv4OnQueue(addr, port: packet.port, payload: packet.payload)
+            sendUpstreamOnQueue(for: .ipv4(addr.s_addr, packet.port), payload: packet.payload)
 
         case .domain(let host):
             if let cached = resolvedDomainIPv4[host] {
-                sendUpstreamIPv4OnQueue(cached, port: packet.port, payload: packet.payload)
+                sendUpstreamOnQueue(for: .ipv4(cached.s_addr, packet.port), payload: packet.payload)
                 return
             }
             var queueList = pendingByDomain[host] ?? []
@@ -264,179 +242,164 @@ final class UDPRelaySession: @unchecked Sendable {
                 }
                 self.resolvedDomainIPv4[host] = addr
                 for item in pending {
-                    self.sendUpstreamIPv4OnQueue(addr, port: item.port, payload: item.payload)
+                    self.sendUpstreamOnQueue(for: .ipv4(addr.s_addr, item.port), payload: item.payload)
                 }
             }
 
         case .ipv6(let addr, _):
-            let isUnspecified = withUnsafeBytes(of: addr) { $0.allSatisfy { $0 == 0 } }
-            if isUnspecified {
+            let addrBytes = withUnsafeBytes(of: addr) { Data($0) }
+            if addrBytes.allSatisfy({ $0 == 0 }) {
                 logger?.log("丢弃目标为 [::]:\(packet.port) 的 UDP 包")
                 return
             }
-            sendUpstreamIPv6OnQueue(addr, port: packet.port, payload: packet.payload)
+            sendUpstreamOnQueue(for: .ipv6(addrBytes, packet.port), payload: packet.payload)
         }
     }
 
-    private var sendErrorLogged = false
-
-    private func sendtoUpstreamOnQueue(
-        fd: Int32,
-        addrPointer: UnsafePointer<sockaddr>,
-        addrLength: socklen_t,
-        payload: Data
-    ) {
-        payload.withUnsafeBytes { raw in
-            guard let base = raw.baseAddress else { return }
-            let sent = Darwin.sendto(fd, base, raw.count, 0, addrPointer, addrLength)
-            if sent < 0, errno != EAGAIN && errno != EWOULDBLOCK && !sendErrorLogged {
-                sendErrorLogged = true
-                logger?.log("UDP 上游发送失败：errno=\(errno) (\(String(cString: strerror(errno))))")
-            }
-        }
+    private func nextFlowSequence() -> UInt64 {
+        flowUseSeq &+= 1
+        return flowUseSeq
     }
 
-    private func sendUpstreamIPv4OnQueue(_ ip: in_addr, port: UInt16, payload: Data) {
-        guard !closed else { return }
-        var dst = sockaddr_in()
-        dst.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-        dst.sin_family = sa_family_t(AF_INET)
-        dst.sin_port = port.bigEndian
-        dst.sin_addr = ip
-        withUnsafePointer(to: &dst) { ptr in
-            ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sap in
-                sendtoUpstreamOnQueue(
-                    fd: upstreamFD,
-                    addrPointer: sap,
-                    addrLength: socklen_t(MemoryLayout<sockaddr_in>.size),
-                    payload: payload
-                )
-            }
-        }
+    private func logUpstreamSendErrorOnce(_ err: Int32) {
+        guard !sendErrorLogged else { return }
+        sendErrorLogged = true
+        logger?.log("UDP 上游发送失败：errno=\(err) (\(String(cString: strerror(err))))")
     }
 
-    private func ensureUpstreamIPv6OnQueue() -> Int32? {
-        if upstreamFD6 >= 0 { return upstreamFD6 }
-        let fd = socket(AF_INET6, SOCK_DGRAM, 0)
-        guard fd >= 0 else { return nil }
+    private func ensureUpstreamFlowOnQueue(for key: EndpointKey) -> UpstreamFlow? {
+        if let existing = upstreamFlows[key] {
+            existing.lastUsedSeq = nextFlowSequence()
+            return existing
+        }
+        if upstreamFlows.count >= Self.maxUpstreamFlows,
+           let oldestKey = upstreamFlows.min(by: { $0.value.lastUsedSeq < $1.value.lastUsedSeq })?.key,
+           let evicted = upstreamFlows.removeValue(forKey: oldestKey) {
+            evicted.source.cancel()
+        }
+
+        let family: Int32
+        switch key {
+        case .ipv4: family = AF_INET
+        case .ipv6: family = AF_INET6
+        }
+
+        let fd = socket(family, SOCK_DGRAM, 0)
+        guard fd >= 0 else {
+            logUpstreamSendErrorOnce(errno)
+            return nil
+        }
+
         do {
             try Self.configureNonBlocking(fd)
             if let iface = interface {
                 let idx = if_nametoindex(iface.name)
                 guard idx > 0 else {
+                    logUpstreamSendErrorOnce(errno)
                     Darwin.close(fd)
                     return nil
                 }
                 var ifIndex = idx
-                let r = setsockopt(fd, IPPROTO_IPV6, IPV6_BOUND_IF, &ifIndex, socklen_t(MemoryLayout<UInt32>.size))
-                guard r == 0 else {
+                let (level, opt) = family == AF_INET
+                    ? (IPPROTO_IP, IP_BOUND_IF)
+                    : (IPPROTO_IPV6, IPV6_BOUND_IF)
+                if setsockopt(fd, level, opt, &ifIndex, socklen_t(MemoryLayout<UInt32>.size)) != 0 {
+                    logUpstreamSendErrorOnce(errno)
                     Darwin.close(fd)
                     return nil
                 }
             }
-            var uaddr = sockaddr_in6()
-            uaddr.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
-            uaddr.sin6_family = sa_family_t(AF_INET6)
-            uaddr.sin6_port = 0
-            uaddr.sin6_addr = in6addr_any
-            let ubind = withUnsafePointer(to: &uaddr) { ptr in
-                ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sap in
-                    Darwin.bind(fd, sap, socklen_t(MemoryLayout<sockaddr_in6>.size))
+
+            let connRC: Int32
+            switch key {
+            case .ipv4(let rawAddr, let port):
+                var dst = sockaddr_in()
+                dst.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+                dst.sin_family = sa_family_t(AF_INET)
+                dst.sin_port = port.bigEndian
+                dst.sin_addr = in_addr(s_addr: rawAddr)
+                connRC = withUnsafePointer(to: &dst) { ptr in
+                    ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sap in
+                        Darwin.connect(fd, sap, socklen_t(MemoryLayout<sockaddr_in>.size))
+                    }
+                }
+            case .ipv6(let addrBytes, let port):
+                var dst = sockaddr_in6()
+                dst.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
+                dst.sin6_family = sa_family_t(AF_INET6)
+                dst.sin6_port = port.bigEndian
+                _ = withUnsafeMutableBytes(of: &dst.sin6_addr) { target in
+                    addrBytes.copyBytes(to: target)
+                }
+                connRC = withUnsafePointer(to: &dst) { ptr in
+                    ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sap in
+                        Darwin.connect(fd, sap, socklen_t(MemoryLayout<sockaddr_in6>.size))
+                    }
                 }
             }
-            guard ubind == 0 else {
+            guard connRC == 0 else {
+                logUpstreamSendErrorOnce(errno)
                 Darwin.close(fd)
                 return nil
             }
+
             let src = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
             src.setEventHandler { [weak self] in
-                self?.drainUpstreamIPv6OnQueue()
+                self?.drainUpstreamFlowOnQueue(for: key)
             }
             src.setCancelHandler {
                 Darwin.close(fd)
             }
-            self.upstreamFD6 = fd
-            self.upstream6Source = src
+            let flow = UpstreamFlow(fd: fd, source: src, lastUsedSeq: nextFlowSequence())
+            upstreamFlows[key] = flow
             src.resume()
-            return fd
+            return flow
         } catch {
             Darwin.close(fd)
             return nil
         }
     }
 
-    private func sendUpstreamIPv6OnQueue(_ ip: in6_addr, port: UInt16, payload: Data) {
-        guard !closed, let fd = ensureUpstreamIPv6OnQueue() else { return }
-        var dst = sockaddr_in6()
-        dst.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
-        dst.sin6_family = sa_family_t(AF_INET6)
-        dst.sin6_port = port.bigEndian
-        dst.sin6_addr = ip
-        withUnsafePointer(to: &dst) { ptr in
-            ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sap in
-                sendtoUpstreamOnQueue(
-                    fd: fd,
-                    addrPointer: sap,
-                    addrLength: socklen_t(MemoryLayout<sockaddr_in6>.size),
-                    payload: payload
-                )
+    private func sendUpstreamOnQueue(for key: EndpointKey, payload: Data) {
+        guard !closed, let flow = ensureUpstreamFlowOnQueue(for: key) else { return }
+        payload.withUnsafeBytes { raw in
+            guard let base = raw.baseAddress else { return }
+            let sent = Darwin.send(flow.fd, base, raw.count, 0)
+            if sent < 0, errno != EAGAIN && errno != EWOULDBLOCK {
+                logUpstreamSendErrorOnce(errno)
             }
         }
     }
 
     // MARK: - Upstream -> Local
 
-    private func drainUpstreamIPv4OnQueue() {
-        guard !closed else { return }
+    private func drainUpstreamFlowOnQueue(for key: EndpointKey) {
+        guard !closed, let flow = upstreamFlows[key] else { return }
         var buf = [UInt8](repeating: 0, count: Self.maxDatagramBytes)
-        while !closed {
-            var src = sockaddr_in()
-            var srcLen = socklen_t(MemoryLayout<sockaddr_in>.size)
+        while !closed && upstreamFlows[key] === flow {
             let n = buf.withUnsafeMutableBufferPointer { ptr in
-                withUnsafeMutablePointer(to: &src) { sptr in
-                    sptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sap in
-                        Darwin.recvfrom(upstreamFD, ptr.baseAddress, ptr.count, 0, sap, &srcLen)
-                    }
-                }
+                Darwin.recv(flow.fd, ptr.baseAddress, ptr.count, 0)
             }
             if n < 0 {
-                if errno == EINTR { continue }
+                if errno == EINTR || errno == ECONNREFUSED || errno == EHOSTUNREACH || errno == ENETUNREACH {
+                    continue
+                }
                 break
             }
             guard n > 0, var client = clientEndpoint else { continue }
-            let port = UInt16(bigEndian: src.sin_port)
-            let wrapped = SOCKS5UDPPacket.encodeIPv4(src.sin_addr, port: port, payload: Data(buf[0..<n]))
-            wrapped.withUnsafeBytes { raw in
-                guard let base = raw.baseAddress else { return }
-                _ = withUnsafePointer(to: &client) { ptr in
-                    ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sap in
-                        Darwin.sendto(localFD, base, raw.count, 0, sap, socklen_t(MemoryLayout<sockaddr_in>.size))
-                    }
+            flow.lastUsedSeq = nextFlowSequence()
+            let payload = Data(buf[0..<n])
+            let wrapped: Data
+            switch key {
+            case .ipv4(let rawAddr, let port):
+                wrapped = SOCKS5UDPPacket.encodeIPv4(in_addr(s_addr: rawAddr), port: port, payload: payload)
+            case .ipv6(let addrBytes, let port):
+                var addr = in6_addr()
+                _ = withUnsafeMutableBytes(of: &addr) { dst in
+                    addrBytes.copyBytes(to: dst)
                 }
+                wrapped = SOCKS5UDPPacket.encodeIPv6(addr, port: port, payload: payload)
             }
-        }
-    }
-
-    private func drainUpstreamIPv6OnQueue() {
-        guard !closed, upstreamFD6 >= 0 else { return }
-        var buf = [UInt8](repeating: 0, count: Self.maxDatagramBytes)
-        while !closed && upstreamFD6 >= 0 {
-            var src = sockaddr_in6()
-            var srcLen = socklen_t(MemoryLayout<sockaddr_in6>.size)
-            let n = buf.withUnsafeMutableBufferPointer { ptr in
-                withUnsafeMutablePointer(to: &src) { sptr in
-                    sptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sap in
-                        Darwin.recvfrom(upstreamFD6, ptr.baseAddress, ptr.count, 0, sap, &srcLen)
-                    }
-                }
-            }
-            if n < 0 {
-                if errno == EINTR { continue }
-                break
-            }
-            guard n > 0, var client = clientEndpoint else { continue }
-            let port = UInt16(bigEndian: src.sin6_port)
-            let wrapped = SOCKS5UDPPacket.encodeIPv6(src.sin6_addr, port: port, payload: Data(buf[0..<n]))
             wrapped.withUnsafeBytes { raw in
                 guard let base = raw.baseAddress else { return }
                 _ = withUnsafePointer(to: &client) { ptr in
