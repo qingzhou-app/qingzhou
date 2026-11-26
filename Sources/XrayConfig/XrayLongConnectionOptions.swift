@@ -1,19 +1,17 @@
 import Foundation
 
-/// Shared long-connection policy and transport keepalive settings for xray-core configs
-/// (`XrayConfigComposer` and `SplitExitPlan`), preventing NAT / proxy / QUIC idle drops on
+/// Shared long-connection policy and TCP socket keepalive settings for xray-core configs
+/// (`XrayConfigComposer` and `SplitExitPlan`), preventing 60-second NAT/xray idle drops on
 /// streaming connections.
 enum XrayLongConnectionOptions {
     static let tcpKeepAliveIdle = 15
     static let tcpKeepAliveInterval = 15
-    static let quicKeepAlivePeriod = 15
-    static let quicMaxIdleTimeout = 120
     static let handshakeTimeout = 10
     static let connIdleTimeout = 600
     static let uplinkOnlyTimeout = 5
     static let downlinkOnlyTimeout = 10
 
-    private static let quicProtocols: Set<String> = ["hysteria", "hysteria2"]
+    private static let udpOnlyProtocols: Set<String> = ["hysteria", "hysteria2"]
 
     /// Builds xray-core's top-level `policy` section, always setting `levels["0"]`
     /// long-connection timeouts and optionally enabling outbound stats collection.
@@ -37,15 +35,12 @@ enum XrayLongConnectionOptions {
         return policy
     }
 
-    /// Attaches transport keepalive options to an outbound:
-    /// - For Hysteria2 (`hysteria` / `hysteria2`), populates `finalmask.quicParams`
-    ///   (`keepAlivePeriod = 15`, `maxIdleTimeout = 120`) without mutating TCP `sockopt`.
-    /// - For TCP-capable outbounds, merges `tcpKeepAliveIdle = 15` and
-    ///   `tcpKeepAliveInterval = 15` into `streamSettings.sockopt`, preserving existing keys.
-    static func attachKeepalive(to outbound: [String: Any]) -> [String: Any] {
+    /// Merges TCP keepalive fields into `streamSettings.sockopt` for TCP-capable outbounds,
+    /// preserving all existing sockopt keys (such as `dialerProxy` or `happyEyeballs`).
+    static func attachTCPKeepalive(to outbound: [String: Any]) -> [String: Any] {
         if let proto = outbound["protocol"] as? String,
-           quicProtocols.contains(proto.lowercased()) {
-            return attachQUICKeepalive(to: outbound)
+           udpOnlyProtocols.contains(proto.lowercased()) {
+            return outbound
         }
         var out = outbound
         var stream = (out["streamSettings"] as? [String: Any]) ?? [:]
@@ -57,23 +52,6 @@ enum XrayLongConnectionOptions {
             sockopt["tcpKeepAliveInterval"] = tcpKeepAliveInterval
         }
         stream["sockopt"] = sockopt
-        out["streamSettings"] = stream
-        return out
-    }
-
-    private static func attachQUICKeepalive(to outbound: [String: Any]) -> [String: Any] {
-        var out = outbound
-        var stream = (out["streamSettings"] as? [String: Any]) ?? [:]
-        var finalmask = (stream["finalmask"] as? [String: Any]) ?? [:]
-        var quicParams = (finalmask["quicParams"] as? [String: Any]) ?? [:]
-        if quicParams["keepAlivePeriod"] == nil {
-            quicParams["keepAlivePeriod"] = quicKeepAlivePeriod
-        }
-        if quicParams["maxIdleTimeout"] == nil {
-            quicParams["maxIdleTimeout"] = quicMaxIdleTimeout
-        }
-        finalmask["quicParams"] = quicParams
-        stream["finalmask"] = finalmask
         out["streamSettings"] = stream
         return out
     }

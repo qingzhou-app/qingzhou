@@ -234,14 +234,15 @@ public struct SplitExitPlan {
         // xray 会用指定 tag 的出站去拨号，而不是从本机直接连住宅 IP（国内连不上，
         // 而且直连会把真实 IP 暴露给住宅服务商）。
         exit = Self.attachDialerProxy(Tag.hop, to: exit)
-        exit = XrayLongConnectionOptions.attachKeepalive(to: exit)
+        exit = XrayLongConnectionOptions.attachTCPKeepalive(to: exit)
 
         var hop = try NodeConverter.toOutboundDict(hopNode)
         hop["tag"] = Tag.hop
         if relay != nil {
             hop = Self.attachDialerProxy(Tag.relay, to: hop)
+            hop = Self.stripUDPHop(from: hop)
         }
-        hop = XrayLongConnectionOptions.attachKeepalive(to: hop)
+        hop = XrayLongConnectionOptions.attachTCPKeepalive(to: hop)
 
         var outbounds: [[String: Any]] = [exit, hop]
 
@@ -257,7 +258,7 @@ public struct SplitExitPlan {
                     "users": [["user": relay.username, "pass": relay.password]]
                 ] as [String: Any]]] as [String: Any]
             ]
-            relayOutbound = XrayLongConnectionOptions.attachKeepalive(to: relayOutbound)
+            relayOutbound = XrayLongConnectionOptions.attachTCPKeepalive(to: relayOutbound)
             outbounds.append(relayOutbound)
         }
 
@@ -276,7 +277,7 @@ public struct SplitExitPlan {
             directSockopt["happyEyeballs"] = ["prioritizeIPv6": true, "tryDelayMs": 250,
                                               "interleave": 1, "maxConcurrentTry": 4]
         }
-        let direct = XrayLongConnectionOptions.attachKeepalive(to: [
+        let direct = XrayLongConnectionOptions.attachTCPKeepalive(to: [
             "tag": Tag.direct,
             "protocol": "freedom",
             "settings": ["domainStrategy": "AsIs"] as [String: Any],
@@ -296,6 +297,32 @@ public struct SplitExitPlan {
         var sockopt = (stream["sockopt"] as? [String: Any]) ?? [:]
         sockopt["dialerProxy"] = tag
         stream["sockopt"] = sockopt
+        out["streamSettings"] = stream
+        return out
+    }
+
+    /// 经由 SOCKS5 中继拨号（`dialerProxy == "relay"`）时移除 `finalmask.quicParams.udpHop`：
+    /// xray-core 的 `socks` UDP `PacketConnWrapper.RemoteAddr()` 返回 `0.0.0.0`，会导致
+    /// `udphop.hopLoop` 在首次跳端口后向 `0.0.0.0:<port>` 拨号并彻底中断 Hysteria2 隧道。
+    /// 移除后仍保留 `settings.port` 主端口稳定转发，并保留 `brutalUp`/`brutalDown`/`salamander` 等其余字段。
+    static func stripUDPHop(from outbound: [String: Any]) -> [String: Any] {
+        guard var stream = outbound["streamSettings"] as? [String: Any],
+              var finalmask = stream["finalmask"] as? [String: Any],
+              var quicParams = finalmask["quicParams"] as? [String: Any],
+              quicParams.removeValue(forKey: "udpHop") != nil else {
+            return outbound
+        }
+        if quicParams.isEmpty {
+            finalmask.removeValue(forKey: "quicParams")
+        } else {
+            finalmask["quicParams"] = quicParams
+        }
+        if finalmask.isEmpty {
+            stream.removeValue(forKey: "finalmask")
+        } else {
+            stream["finalmask"] = finalmask
+        }
+        var out = outbound
         out["streamSettings"] = stream
         return out
     }

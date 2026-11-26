@@ -113,7 +113,7 @@ final class SplitExitPolicyGroupPrecheckTests: XCTestCase {
         let splitWithMetricsJSON = try plan.composeJSON(accessLogPath: nil, tunInterfaceName: "utun9", metricsPort: 18888)
         XCTAssertNoThrow(try XrayCore.testConfig(configJSON: splitWithMetricsJSON, datDir: datDir))
 
-        // 1b. Hysteria2 hop (with port hopping + salamander + relay + QUIC keepalive) passes XrayCore.testConfig
+        // 1b. Hysteria2 hop (salamander + relay; udpHop stripped when relay is active) passes XrayCore.testConfig
         let hy2Hop = Node(
             name: "HY2 Hop",
             protocolType: .hysteria2,

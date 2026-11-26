@@ -202,6 +202,84 @@ final class RelayUDPRelayTests: XCTestCase {
         XCTAssertLessThan(afterClose, 0)
     }
 
+    func testUDPAssociateDropsUnspecifiedIPv4DestinationAndLogs() throws {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("udp-drop-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let (echoFD, echoPort) = try bindLoopbackUDP()
+        defer { Darwin.close(echoFD) }
+        let echoThread = Thread {
+            var buf = [UInt8](repeating: 0, count: 2048)
+            var peer = sockaddr_storage()
+            var peerLen = socklen_t(MemoryLayout<sockaddr_storage>.size)
+            let n = withUnsafeMutablePointer(to: &peer) { ptr in
+                ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sap in
+                    Darwin.recvfrom(echoFD, &buf, buf.count, 0, sap, &peerLen)
+                }
+            }
+            if n > 0 {
+                let reply = Data("ECHO:".utf8) + Data(buf[0..<n])
+                reply.withUnsafeBytes { raw in
+                    _ = withUnsafePointer(to: &peer) { ptr in
+                        ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sap in
+                            Darwin.sendto(echoFD, raw.baseAddress, raw.count, 0, sap, peerLen)
+                        }
+                    }
+                }
+            }
+        }
+        echoThread.start()
+
+        let creds = try XCTUnwrap(RelayAuthCredentials(
+            forwarding: CredentialPair(user: "fwd_u", pass: "fwd_p"),
+            control: CredentialPair(user: "ctrl_u", pass: "ctrl_p")
+        ))
+        let logPath = tempDir.appendingPathComponent("relay.log").path
+        let cfg = RelayConfig(
+            port: 0,
+            controlPort: 0,
+            authFile: tempDir.appendingPathComponent("auth").path,
+            logPath: logPath,
+            tzOrigPath: tempDir.appendingPathComponent("tz-orig").path
+        )
+        let server = RelayServer(
+            config: cfg,
+            creds: creds,
+            logger: RelayLogger(logPath: logPath),
+            dns: RelayDNS(servers: [RelayDNS.Server(host: "127.0.0.1", port: 53)], timeoutSeconds: 1),
+            requirePhysicalInterface: false
+        )
+        let ports = try server.start()
+        defer { server.stop() }
+
+        let ctrlFD = try connectLoopbackTCP(port: ports.forwardPort)
+        defer { Darwin.close(ctrlFD) }
+        let assoc = try socks5Request(fd: ctrlFD, user: "fwd_u", pass: "fwd_p", cmd: 0x03)
+        XCTAssertEqual(assoc.rep, 0x00)
+
+        let (clientUDP, _) = try bindLoopbackUDP()
+        defer { Darwin.close(clientUDP) }
+        var tv = timeval(tv_sec: 2, tv_usec: 0)
+        setsockopt(clientUDP, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
+
+        // 1. Send packet targeting 0.0.0.0:443 (should be dropped and logged)
+        let bogusReq = SOCKS5UDPPacket.encodeIPv4(in_addr(s_addr: 0), port: 443, payload: Data("bad".utf8))
+        try sendUDP(fd: clientUDP, port: assoc.boundPort, data: bogusReq)
+
+        // 2. Follow with a valid loopback target so we prove session stays healthy and relay queue drained
+        var dstAddr = in_addr()
+        inet_pton(AF_INET, "127.0.0.1", &dstAddr)
+        let validReq = SOCKS5UDPPacket.encodeIPv4(dstAddr, port: echoPort, payload: Data("ok".utf8))
+        try sendUDP(fd: clientUDP, port: assoc.boundPort, data: validReq)
+        let replyData = try recvUDP(fd: clientUDP)
+        let reply = try XCTUnwrap(SOCKS5UDPPacket.decode(replyData))
+        XCTAssertEqual(String(data: reply.payload, encoding: .utf8), "ECHO:ok")
+
+        let logText = try String(contentsOfFile: logPath, encoding: .utf8)
+        XCTAssertTrue(logText.contains("0.0.0.0:443"), "Expected relay log to record dropped 0.0.0.0:443 UDP packet, got:\n\(logText)")
+    }
+
     // MARK: - Helpers
 
     private func bindLoopbackUDP() throws -> (Int32, UInt16) {

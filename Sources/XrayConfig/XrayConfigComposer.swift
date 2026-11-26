@@ -90,16 +90,16 @@ public enum XrayConfigComposer {
             outbounds[i] = Self.stripAllowInsecure(outbounds[i])
         }
 
-        // libXray 给的第一个 outbound 就是用户那条链接对应的协议。打 "proxy" tag，并附带长连接保活。
+        // libXray 给的第一个 outbound 就是用户那条链接对应的协议。打 "proxy" tag，并附带长连接 TCP keepalive。
         if !outbounds.isEmpty {
             outbounds[0]["tag"] = "proxy"
-            outbounds[0] = XrayLongConnectionOptions.attachKeepalive(to: outbounds[0])
+            outbounds[0] = XrayLongConnectionOptions.attachTCPKeepalive(to: outbounds[0])
         }
         // 之后所有规则 / 全局走 "proxy"，直连走 "direct"，拒绝走 "reject"。
         // Resolve real A + AAAA at the socket dialer, independently of the FakeDNS address.
         // Resolving in freedom.settings first would collapse the list to one IP and disable
         // Happy Eyeballs. Prefer IPv6, then race IPv4 after 250 ms; IPv4-only still works.
-        outbounds.append(XrayLongConnectionOptions.attachKeepalive(to: [
+        outbounds.append(XrayLongConnectionOptions.attachTCPKeepalive(to: [
             "tag": "direct",
             "protocol": "freedom",
             "settings": ["domainStrategy": "AsIs"] as [String: Any],

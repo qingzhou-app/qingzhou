@@ -694,24 +694,44 @@ final class SplitExitPlanTests: XCTestCase {
         XCTAssertEqual(level0Metrics["connIdle"] as? Int, 600)
     }
 
-    func testHysteria2HopWithRelayKeepsDialerProxyAndAddsQUICKeepalive() throws {
+    func testHysteria2HopWithRelayKeepsDialerProxyAndStripsUDPHop() throws {
         let exit = node("住宅", .socks5, host: "203.0.113.9", port: 1080, password: "p", params: ["username": "u"])
-        let hy2Hop = node("HY2-01", .hysteria2, host: "hy.example.com", port: 443, password: "pw",
-                          params: ["mport": "40000-50000", "hopInterval": "30"])
-        let plan = SplitExitPlan(
+        let hy2Hop = node("HY2-01", .hysteria2, host: "hy.example.com", port: 28230, password: "pw",
+                          params: ["mport": "20000-30000", "hopInterval": "30", "up": "1000", "down": "1000"])
+        let planWithRelay = SplitExitPlan(
             exitNode: exit,
             hopNode: hy2Hop,
             relay: .init(port: 10808, username: "relayuser", password: "relaypass")
         )
-        let outbounds = try plan.outbounds()
-        let hop = try XCTUnwrap(outbounds.first { $0["tag"] as? String == SplitExitPlan.Tag.hop })
-        let stream = try XCTUnwrap(hop["streamSettings"] as? [String: Any])
-        let sockopt = try XCTUnwrap(stream["sockopt"] as? [String: Any])
-        XCTAssertEqual(sockopt["dialerProxy"] as? String, SplitExitPlan.Tag.relay)
-        XCTAssertNil(sockopt["tcpKeepAliveIdle"], "Hysteria2 should use QUIC keepalive, not TCP keepalive")
-        let quic = try XCTUnwrap((stream["finalmask"] as? [String: Any])?["quicParams"] as? [String: Any])
-        XCTAssertEqual(quic["keepAlivePeriod"] as? Int, 15)
-        XCTAssertEqual(quic["maxIdleTimeout"] as? Int, 120)
-        XCTAssertEqual((quic["udpHop"] as? [String: Any])?["ports"] as? String, "40000-50000")
+        let outboundsWithRelay = try planWithRelay.outbounds()
+        let hopWithRelay = try XCTUnwrap(outboundsWithRelay.first { $0["tag"] as? String == SplitExitPlan.Tag.hop })
+        let streamWithRelay = try XCTUnwrap(hopWithRelay["streamSettings"] as? [String: Any])
+        let sockoptWithRelay = try XCTUnwrap(streamWithRelay["sockopt"] as? [String: Any])
+        XCTAssertEqual(sockoptWithRelay["dialerProxy"] as? String, SplitExitPlan.Tag.relay)
+        XCTAssertNil(sockoptWithRelay["tcpKeepAliveIdle"], "Hysteria2 should not gain TCP keepalive")
+        let quicWithRelay = try XCTUnwrap((streamWithRelay["finalmask"] as? [String: Any])?["quicParams"] as? [String: Any])
+        XCTAssertNil(quicWithRelay["udpHop"], "relay dialerProxy must strip udpHop so xray never hops to 0.0.0.0")
+        XCTAssertEqual(quicWithRelay["brutalUp"] as? String, "1000 mbps")
+        XCTAssertEqual(quicWithRelay["brutalDown"] as? String, "1000 mbps")
+        XCTAssertNil(quicWithRelay["keepAlivePeriod"])
+        XCTAssertNil(quicWithRelay["maxIdleTimeout"])
+
+        // When udpHop is the only quicParams field, empty quicParams/finalmask containers are also pruned cleanly.
+        let hopOnlyMport = node("HY2-02", .hysteria2, host: "hy.example.com", port: 28230, password: "pw",
+                                params: ["mport": "20000-30000"])
+        let planOnlyMport = SplitExitPlan(
+            exitNode: exit,
+            hopNode: hopOnlyMport,
+            relay: .init(port: 10808, username: "relayuser", password: "relaypass")
+        )
+        let obOnlyMport = try XCTUnwrap(try planOnlyMport.outbounds().first { $0["tag"] as? String == SplitExitPlan.Tag.hop })
+        let streamOnlyMport = try XCTUnwrap(obOnlyMport["streamSettings"] as? [String: Any])
+        XCTAssertNil(streamOnlyMport["finalmask"])
+
+        // Without relay (direct physical UDP socket), udpHop is preserved.
+        let planNoRelay = SplitExitPlan(exitNode: exit, hopNode: hy2Hop, relay: nil)
+        let obNoRelay = try XCTUnwrap(try planNoRelay.outbounds().first { $0["tag"] as? String == SplitExitPlan.Tag.hop })
+        let quicNoRelay = try XCTUnwrap(((obNoRelay["streamSettings"] as? [String: Any])?["finalmask"] as? [String: Any])?["quicParams"] as? [String: Any])
+        XCTAssertEqual((quicNoRelay["udpHop"] as? [String: Any])?["ports"] as? String, "20000-30000")
     }
 }

@@ -229,6 +229,10 @@ final class UDPRelaySession: @unchecked Sendable {
     private func forwardOutboundOnQueue(_ packet: SOCKS5UDPPacket.Parsed) {
         switch packet.destination {
         case .ipv4(let addr, _):
+            if addr.s_addr == 0 {
+                logger?.log("丢弃目标为 0.0.0.0:\(packet.port) 的 UDP 包")
+                return
+            }
             sendUpstreamIPv4OnQueue(addr, port: packet.port, payload: packet.payload)
 
         case .domain(let host):
@@ -265,7 +269,30 @@ final class UDPRelaySession: @unchecked Sendable {
             }
 
         case .ipv6(let addr, _):
+            let isUnspecified = withUnsafeBytes(of: addr) { $0.allSatisfy { $0 == 0 } }
+            if isUnspecified {
+                logger?.log("丢弃目标为 [::]:\(packet.port) 的 UDP 包")
+                return
+            }
             sendUpstreamIPv6OnQueue(addr, port: packet.port, payload: packet.payload)
+        }
+    }
+
+    private var sendErrorLogged = false
+
+    private func sendtoUpstreamOnQueue(
+        fd: Int32,
+        addrPointer: UnsafePointer<sockaddr>,
+        addrLength: socklen_t,
+        payload: Data
+    ) {
+        payload.withUnsafeBytes { raw in
+            guard let base = raw.baseAddress else { return }
+            let sent = Darwin.sendto(fd, base, raw.count, 0, addrPointer, addrLength)
+            if sent < 0, errno != EAGAIN && errno != EWOULDBLOCK && !sendErrorLogged {
+                sendErrorLogged = true
+                logger?.log("UDP 上游发送失败：errno=\(errno) (\(String(cString: strerror(errno))))")
+            }
         }
     }
 
@@ -276,12 +303,14 @@ final class UDPRelaySession: @unchecked Sendable {
         dst.sin_family = sa_family_t(AF_INET)
         dst.sin_port = port.bigEndian
         dst.sin_addr = ip
-        payload.withUnsafeBytes { raw in
-            guard let base = raw.baseAddress else { return }
-            _ = withUnsafePointer(to: &dst) { ptr in
-                ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sap in
-                    Darwin.sendto(upstreamFD, base, raw.count, 0, sap, socklen_t(MemoryLayout<sockaddr_in>.size))
-                }
+        withUnsafePointer(to: &dst) { ptr in
+            ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sap in
+                sendtoUpstreamOnQueue(
+                    fd: upstreamFD,
+                    addrPointer: sap,
+                    addrLength: socklen_t(MemoryLayout<sockaddr_in>.size),
+                    payload: payload
+                )
             }
         }
     }
@@ -343,12 +372,14 @@ final class UDPRelaySession: @unchecked Sendable {
         dst.sin6_family = sa_family_t(AF_INET6)
         dst.sin6_port = port.bigEndian
         dst.sin6_addr = ip
-        payload.withUnsafeBytes { raw in
-            guard let base = raw.baseAddress else { return }
-            _ = withUnsafePointer(to: &dst) { ptr in
-                ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sap in
-                    Darwin.sendto(fd, base, raw.count, 0, sap, socklen_t(MemoryLayout<sockaddr_in6>.size))
-                }
+        withUnsafePointer(to: &dst) { ptr in
+            ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sap in
+                sendtoUpstreamOnQueue(
+                    fd: fd,
+                    addrPointer: sap,
+                    addrLength: socklen_t(MemoryLayout<sockaddr_in6>.size),
+                    payload: payload
+                )
             }
         }
     }
