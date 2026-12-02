@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - master/teamwork
+  pull_request:
+    branches:
+      - main
+      - master/teamwork
+  workflow_dispatch:
+
+jobs:
+  verify:
+    name: macOS Non-Privileged Verification
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check script variable boundaries
+        run: sh Tools/check-scripts.sh
+
+      - name: Check shell script syntax
+        run: |
+          for script in Tools/*.sh Tools/qingzhou-guard/*.sh scripts/*.sh; do
+            [ -f "$script" ] || continue
+            sh -n "$script"
+          done
+
+      - name: Validate PF anchor syntax
+        run: sed 's/__TUN_DEV__/lo0/g' Tools/qingzhou-guard/pf/qingzhou-guard.conf | pfctl -n -f -
+
+      - name: Verify geosite-cn list consistency
+        run: python3 scripts/extract-geosite-cn.py --check
+
+      - name: Verify Go patch formatting
+        run: |
+          if [ -n "$(gofmt -l scripts/patches/)" ]; then
+            gofmt -d scripts/patches/
+            exit 1
+          fi
+
+      - name: Build qingzhou-relay helper
+        run: sh Tools/qingzhou-guard/build-relay.sh /tmp/qingzhou-relay-ci
+
+      - name: Validate localization and privacy manifests
+        run: |
+          plutil -lint Apps/App-Shared/PrivacyInfo.xcprivacy
+          for catalog in Apps/App-Shared/Localizable.xcstrings Apps/App-Shared/InfoPlist.xcstrings Apps/App-Shared/AppShortcuts.xcstrings Apps/Tunnel-Shared/Localizable.xcstrings Apps/Widget-Shared/Localizable.xcstrings; do
+            python3 -m json.tool "$catalog" > /dev/null
+          done
+
+      - name: Ensure XcodeGen and regenerate Xcode project
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen generate --spec Apps/project.yml
+          TRACKED_META="$(git ls-files 'Apps/*.entitlements' 'Apps/*/*.entitlements' 'Apps/*/*/*.entitlements' 'Apps/*/Info.plist' 'Apps/*/*/Info.plist')"
+          if [ -n "$TRACKED_META" ]; then
+            # shellcheck disable=SC2086
+            git diff --exit-code -- $TRACKED_META
+          fi
+
+      - name: Run SwiftPM tests (when LibXray.xcframework is available)
+        run: |
+          if [ -d Frameworks/LibXray.xcframework ]; then
+            swift test
+          else
+            echo "Skipping swift test: Frameworks/LibXray.xcframework (~380MB gitignored) is not present in CI."
+          fi

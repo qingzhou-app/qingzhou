@@ -1,95 +1,84 @@
-# 轻舟 / Qingzhou — 关键约定（踩过的坑，别再踩）
+# 轻舟 / Qingzhou — 项目工程契约（AGENTS.md）
 
-iOS 17+ / macOS 14+ 的 VPN 客户端，基于 xray-core（经 libXray 的 Go binding）。
-逻辑放 SPM 包（`Sources/`，`swift test` 可测），App / 扩展 target 放 Xcode 工程
-（`Apps/`，XcodeGen 生成）。
+iOS 17+ / macOS 14+ 原生 SwiftUI VPN 客户端，基于 xray-core（经 `LibXray.xcframework` Go 绑定）。
+Swift 6.0 严格并发；业务逻辑位于 SPM 包（`Sources/`），App 与扩展 Target 位于 Xcode 工程（`Apps/project.yml`，XcodeGen 生成）。
 
-## 构建 / 测试速查
+---
+
+## 1. 命令速查（启动 / 构建 / 静态检查 / 单测）
 
 ```bash
-./scripts/build-libxray.sh       # 首次必跑：构建 Frameworks/LibXray.xcframework（~10 分钟，
-                                 # ~380MB，不入库）。没有它 XrayCore / Xcode 工程编不过
-swift test                       # 纯 Swift 包（QingzhouCore/QingzhouApp/XrayConfig...），编不到 appex
-swift test --filter XrayConfigTests           # 只跑一个测试 target
-swift test --filter NodeConverterTests/testVMess  # 只跑单个用例
-cd Apps && xcodegen generate     # 改了 project.yml / 加删源文件后重新生成工程
-open Apps/Qingzhou.xcodeproj     # ⌘R 跑 Qingzhou-iOS（真机）或 Qingzhou-macOS
+# 首次环境准备（约 10 分钟、~380MB、不入库；缺失时 XrayCore 与 Xcode 工程无法编译）
+./scripts/build-libxray.sh
+
+# 工程生成与启动（改动 Apps/project.yml 或增删文件后必跑）
+xcodegen generate --spec Apps/project.yml
+open Apps/Qingzhou.xcodeproj                      # ⌘R 跑 Qingzhou-iOS（真机）或 Qingzhou-macOS
+
+# SPM 编译类型检查与单元测试（覆盖 11 个测试 Target，不含 appex）
+swift build                                       # 编译与 Swift 6 类型/并发检查
+swift test                                        # 全量 SPM 单测与本地端到端套件
+swift test --filter XrayConfigTests               # 仅跑单个测试 Target
+swift test --filter NodeConverterTests/testVMess  # 仅跑单个测试用例
+# 受限沙箱内模块缓存不可写时，将缓存指向 /tmp：
+# CLANG_MODULE_CACHE_PATH=/tmp/qz-clang-cache SWIFTPM_MODULECACHE_OVERRIDE=/tmp/qz-swift-cache \
+#   swift test --disable-sandbox --cache-path /tmp/qz-spm-cache
+
+# 真实 Xcode Target 无签名构建（覆盖 Tunnel/Widget 扩展与更严格的并发检查）
+./scripts/verify.sh                               # 串联 xcodegen → swift test → iOS & macOS xcodebuild
+xcodebuild -project Apps/Qingzhou.xcodeproj -scheme Qingzhou-iOS -configuration Debug -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+xcodebuild -project Apps/Qingzhou.xcodeproj -scheme Qingzhou-macOS -configuration Debug -destination 'generic/platform=macOS' CODE_SIGNING_ALLOWED=NO build
+
+# 静态检查 / Lint（本机未装 swiftlint/swiftformat，以 CI 校验集为准）
+sh Tools/check-scripts.sh                         # 检查 shell 脚本中 $VAR 紧跟非 ASCII 字符
+python3 scripts/extract-geosite-cn.py --check     # 校验 geosite-cn.txt 与 geosite.dat 一致
+plutil -lint Apps/App-Shared/PrivacyInfo.xcprivacy # 校验隐私清单 plist 格式
+gofmt -l scripts/patches/                         # 检查 Go 补丁格式（输出须为空）
+sed 's/__TUN_DEV__/lo0/g' Tools/qingzhou-guard/pf/qingzhou-guard.conf | pfctl -n -f -  # 校验 pf 语法
 ```
 
-## ⚠️ 头号坑：改配置必须改 `project.yml`，不是改生成的文件
+---
 
-本项目用 [XcodeGen](https://github.com/yonaskolb/XcodeGen) 管理工程，`Apps/project.yml` 是**权威源**。
-每个 target 的 `entitlements.properties` 和 `info.properties` 会被 `xcodegen generate`
-**每次都用来重新生成** `.entitlements` 和 `Info.plist` 文件。
+## 2. SDD 与工程纪律（`superpowers` / `openspec` 管辖）
 
-**所以：直接改 `.entitlements` / `Info.plist` 文件，下一次 `xcodegen generate` 会把它覆盖掉，白改。**
-要改这些，**改 `project.yml` 的 properties**。
+- **先规范后编码**：任何非琐碎功能、跨模块修改或重构，必须先通过 `openspec` / `superpowers`（`brainstorming` + `writing-plans`）输出简短 Spec/Plan，经用户确认后再写业务代码。
+- **严格 TDD**：新增功能与缺陷修复必须先编写失败测试（Red），再做最小实现转绿（Green），最后重构（Refactor）；禁止跳过测试直接改核心逻辑。
+- **实跑证据验收**：完成前必须运行真实测试、静态检查及受影响 Target 的构建命令，以真实输出作为验收依据；禁止口头宣称「已完成 / 应该能过」。
 
-反复踩过的实例（都浪费了很多轮才定位）：
-- **App Group 每次 generate 后消失** → 因为只改了 4 个 `.entitlements` 文件，没写进 `project.yml` 的 `entitlements.properties`
-- **Launch screen 配置丢失** → 只改了 `Info.plist`，没改 `project.yml` 的 `info.properties`
+---
 
-## 架构：两层结构 + 5 个 Xcode target
+## 3. 外部依赖查证（`context7` 管辖）
 
-**SPM 包层**（`Sources/`，依赖只能自上而下，`QingzhouCore` 是唯一的公共底座）：
+- 涉及 Apple 平台框架（SwiftUI iOS 17+/macOS 14+、`NetworkExtension`、`WidgetKit`、`ActivityKit`、`AppIntents`、Swift 6 并发）、唯一三方 Swift 依赖 `Yams`（5.1+）或 `xray-core` 配置结构时，优先调用 `context7`（`resolve-library-id` → `query-docs`）核验最新文档。
+- 禁止凭记忆编写已弃用 API（如 `NavigationView`、`ObservableObject` 混用或旧版并发写法）。
 
-- `QingzhouCore` — 领域模型（`Node` / `Rule` / `Subscription` / `Connection` / `TrafficStats`），无 IO 无 UI
-- `QingzhouProtocols` — 分享链接 ↔ `Node` 互转，入口 `ProxyURLParser.parse`；Clash YAML 导入（Yams，唯一第三方依赖）
-- `QingzhouSubscription` / `QingzhouRules` / `QingzhouSpeedTest` / `QingzhouLogging` — 订阅拉取 / 规则引擎 / 测速 / 日志
-- `QingzhouApp` — SwiftUI 视图 + `AppState`（`@Observable` + `@MainActor`）协调器，iOS/macOS 共用，靠 `#if os(...)` 分歧
-- `XrayConfig` — `Node` → xray 完整配置 JSON（`XrayConfigComposer` + 各协议 Converter）。**纯 Swift、不依赖 LibXray**，所以主 App 和单测都能用
-- `XrayCore` — LibXray.xcframework 的 Swift 胶水层，只有隧道扩展依赖它
+---
 
-**关键取舍：`QingzhouApp` 故意不依赖 `XrayCore`** —— xcframework 里 85MB Go runtime 会让
-dyld 在 main() 前加载完，主 App 启动黑屏 1–3 秒。因此 share link → xray 配置的转换放在
-扩展进程里做（`Apps/Tunnel-Shared/PacketTunnelProvider.swift`）。加新依赖时别破坏这个隔离。
+## 4. UI 审美与人体工学交互（`ui-ux-pro-max` 管辖）
 
-**Xcode target 层**（`Apps/project.yml`）：
+- **唯一主力 UI Skill**：本项目仅采用 `ui-ux-pro-max`（使用 `--stack swiftui`），明确忽略其他 UI Skill（如 `design-mobile-apps`、`banner-design`）。
+- **严格遵守 `DESIGN.md`**：所有界面改动必须使用 `Sources/QingzhouApp/Theme/QingzhouTheme.swift` 中的「静海玻璃」Design Tokens（`JinghaiPalette` / `JinghaiCanvasBackground` / `.jinghaiGlassCard()` / `JinghaiPillBadge`）；禁止硬编码随意色值、紫蓝渐变模板与假大空占位文案。
+- **状态完备与人体工学**：所有视图必须覆盖空态（带明确指引或 `ContentUnavailableView`）、加载态、报错态与极值文本截断（`.lineLimit` + `.layoutPriority`）；支持 Dynamic Type（禁止新增 8–10pt 固定像素字号）、减弱动态效果（`accessibilityReduceMotion`）、浅/深色独立无障碍对比度（正文 ≥ 4.5:1，非文本控件 ≥ 3:1）及触控热区（iOS 交互控件 ≥ 44×44pt）；禁止用 `.onTapGesture` 替代原生 `Button`。
+- **平台 UI 红线**：
+  - Launch Screen 仅维护 `Apps/iOS/Resources/LaunchScreen.storyboard`，禁止改用 `Info.plist` 的 `UILaunchScreen` dict（会全屏拉伸）；修改后需删 App 并重启真机清缓存。
+  - Toolbar 内禁止放 `NavigationLink`（iOS 会出现双返回按钮），统一用 `.navigationDestination(isPresented:)`。
+  - `Form` 内 `.sheet` 必须挂在 `Form` 顶层且绑定稳定 `Bool`（挂进 `Section` 会在 cell 复用时打断弹窗）。
+  - 图标源文件位于 `docs/icon/*.svg`，用 AppKit（`NSImage`）渲染各尺寸 PNG。
 
-- `Qingzhou-iOS` / `Qingzhou-macOS` — 主 App，薄壳，UI 全在 QingzhouApp 包里
-- `Qingzhou-Tunnel-iOS` / `Qingzhou-Tunnel-macOS` — packet tunnel appex，共享源码在 `Apps/Tunnel-Shared/`
-- `Qingzhou-Filter-macOS` — **system extension**（不是 appex）形态的 content filter，只观测连接、
-  给连接标注来源 App，不阻断。iOS 没有（需 MDM 监督）。激活坑全记录在 `project.yml` 该 target 的注释里
-  （可执行名必须=bundle id、CFBundlePackageType=SYSX、用途说明主 App 和扩展都要写等）
+---
 
-主 App ↔ 隧道扩展的配置传递：`providerConfiguration["nodeJSON"]`（`VPNTunnelManager` → `PacketTunnelProvider`）。
+## 5. 确定性验证与安全门禁（Harness & HITL）
 
-## App Group —— appex ↔ 主 App 通信的地基
+- **UI 实跑渲染核验**：SwiftUI 界面改动完成后，必须调用 `XcodeBuildMCP`（`build_run_sim` / `screenshot` / `snapshot_ui`）在模拟器实际渲染截屏（核对浅/深色、不同尺寸、无障碍树与控制台报错）；若改动 `docs/` Web 静态页，则用 `playwright` 渲染截屏并核对控制台与响应式布局。
+- **扩展与真机验收**：`Apps/Tunnel-Shared/` 等扩展代码不在 `swift test` 覆盖内，改后必须用 `xcodebuild` 编译；VPN 隧道扩展无法在模拟器运行，须真机验证且装包后关开一次 VPN 替换旧扩展进程。
+- **HITL 人工确认门禁**：凡涉及 `git push`、创建/合并 PR、发版归档、改写 GitHub / Apple Developer / App Store Connect 等外部服务、或执行 `sudo`（如 `Tools/qingzhou-guard/` 安装与 pf 启停）等运维操作，一律先汇报完整方案待用户确认，禁止自行执行。
 
-- id：`group.com.sbraveyoung.qingzhou`
-- 配在 `project.yml` **4 个 target**（Qingzhou-iOS / Qingzhou-macOS / Qingzhou-Tunnel-iOS / Qingzhou-Tunnel-macOS）的 `entitlements.properties`
-- 用途：流量统计（`traffic-stats.json`）+ xray access log 都靠它在扩展进程和主 App 之间共享
-- **没配好 → 流量波形、连接列表、域名分析全部无数据**（appex 写不进、主 App 读不到，容器是 nil）
-- Apple 后台还要：两个 App ID 都 **Edit/关联** 到这个 group，再刷新 provisioning profile
-- 例外：**Filter-macOS 以 root 跑**，它的 App Group 容器和用户态主 App 不是同一个，
-  来源 App 标注必须走 XPC（mach service `group.com.sbraveyoung.qingzhou.filter`），不能用共享文件
+---
 
-## appex 代码（`Apps/Tunnel-Shared/`）`swift build` 编不到
+## 6. 仓库核心架构与必避工程红线
 
-- `PacketTunnelProvider.swift` 等在 Xcode target 里，`swift build` / `swift test` **覆盖不到**，改了只能 Xcode 编
-- **必须真机验证** —— VPN 扩展在模拟器跑不了
-- ⌘R 跑 **Qingzhou-iOS** 会自动连带编译内嵌的 Qingzhou-Tunnel-iOS（`embed: true`），不用单独 build tunnel
-- 装完要**关开一次 VPN**，运行中的旧扩展进程才会换成新代码
-- Xcode 的 Swift 6 strict concurrency 比命令行严，容易在这里才暴露：闭包捕获可变变量、
-  定时器和阻塞 read 循环共用一个串行队列被饿死（导致速率算错）等
-
-## UI / 资源
-
-- **Launch screen 用 `Apps/iOS/Resources/LaunchScreen.storyboard`**，别用 `Info.plist` 的
-  `UILaunchScreen` dict —— 它的 `UIImageName` 会把图全屏拉伸，不可控。改了要删 app + 重启手机清缓存
-- **toolbar 里别放 `NavigationLink`**（iOS 会渲染出双返回按钮），用 `.navigationDestination(isPresented:)`
-- 图标：源在 `docs/icon/*.svg`，用 AppKit（`NSImage` 支持 SVG）渲染成各尺寸 asset PNG
-
-## 数据来源（别再被示例数据坑）
-
-真隧道数据都经 App Group 传：
-- **流量统计**（波形 / 字节）：appex 在 TUN socketpair 层数字节 → `traffic-stats.json`
-- **连接列表 / 域名分析**：xray `log.access` → access log 文件 → 主 App `AccessLogParser` 解析
-- 早期的 `sampleConnectionsLoop` 示例数据（写死 google/baidu/github/...）**已删**
-
-## 文档索引
-
-架构细节 `docs/ARCHITECTURE.md`（含逐模块设计取舍表）、编译 / 签名 / 真机调试 `docs/BUILD.md`、
-真机日志抓取 `docs/IOS-LOGS.md`、路线图 `docs/ROADMAP.md`、IPv6 设计边界（全链路 IPv4 的
-取舍 / 调研 / 备用双栈方案，改 DNS/fakedns 前必读）`docs/IPV6.md`、阻断 QUIC（reject UDP 443
-默认开的症状 / 根因 / 安全边界，改路由或排查 YouTube 打不开前必读）`docs/QUIC.md`。
+- **头号红线 — 改配置必改 `Apps/project.yml`**：`xcodegen generate` 每次均按 `entitlements.properties` 与 `info.properties` 覆写 `.entitlements` 和 `Info.plist`；直接改生成文件会在下次生成时丢失。
+- **SPM 模块依赖隔离（自上而下）**：`QingzhouCore` 为无 IO/UI 公共底座；`XrayConfig` 纯 Swift 不依赖 `LibXray`；**`QingzhouApp` 严禁依赖 `XrayCore`**（85MB Go runtime 会拖慢主 App 冷启动 1–3 秒），分享链接转 xray 配置留在 `Apps/Tunnel-Shared/PacketTunnelProvider.swift`。
+- **7 个 Xcode Target**：`Qingzhou-iOS` / `Qingzhou-macOS`（薄壳主 App）、`Qingzhou-Tunnel-iOS` / `Qingzhou-Tunnel-macOS`（PacketTunnel appex，经 `providerConfiguration["nodeJSON"]` 传配置）、`Qingzhou-Widget-iOS` / `Qingzhou-Widget-macOS`（WidgetKit + 交互 Intent）、`Qingzhou-Filter-macOS`（已从发行包下线的 SYSX 内容过滤系统扩展，激活铁律见 `project.yml` 注释）。
+- **App Group 跨进程通信**：`group.com.sbraveyoung.qingzhou` 必须配在 `project.yml` 对应 Target 的 `entitlements.properties` 且在 Apple 后台关联 App ID；流量统计（`traffic-stats.json`）、域名载荷账本与 xray access log 均经此共享（假示例数据已删）。`Filter-macOS` 以 root 运行，必须走 XPC（`group.com.sbraveyoung.qingzhou.filter`）。
+- **文档索引**：架构 `docs/ARCHITECTURE.md`｜编译签名 `docs/BUILD.md`｜真机日志 `docs/IOS-LOGS.md`｜IPv6 边界（改 DNS/FakeDNS 前必读）`docs/IPV6.md`｜QUIC 阻断（改路由前必读）`docs/QUIC.md`｜分流方案 `docs/SPLIT-EXIT.md`｜视觉规范 `DESIGN.md`。
