@@ -283,4 +283,41 @@ final class ClashConfigParserTests: XCTestCase {
         let (nodes, _) = try ClashConfigParser.parse(yaml)
         XCTAssertEqual(nodes.first?.port, 443)
     }
+
+    func testParsesAlternativeSNIFingerprintCaseInsensitiveWSHostAndStringH2Host() throws {
+        let yaml = """
+        proxies:
+          - name: T-Servername
+            type: trojan
+            server: t.example
+            port: 443
+            password: pw
+            servername: t-alt.example
+            fingerprint: safari
+            network: ws
+            ws-opts:
+              path: /ws
+              headers:
+                host: ws-lower.example
+          - name: V-SNI-H2
+            type: vless
+            server: v.example
+            port: 443
+            uuid: 11111111-1111-1111-1111-111111111111
+            tls: true
+            sni: v-alt.example
+            network: h2
+            h2-opts:
+              path: /h2
+              host: h2-single.example
+        """
+        let (nodes, errors) = try ClashConfigParser.parse(yaml)
+        XCTAssertTrue(errors.isEmpty, "\(errors)")
+        XCTAssertEqual(nodes.count, 2)
+        XCTAssertEqual(nodes[0].parameters["sni"], "t-alt.example")
+        XCTAssertEqual(nodes[0].parameters["fp"], "safari")
+        XCTAssertEqual(nodes[0].parameters["host"], "ws-lower.example")
+        XCTAssertEqual(nodes[1].parameters["sni"], "v-alt.example")
+        XCTAssertEqual(nodes[1].parameters["host"], "h2-single.example")
+    }
 }

@@ -177,8 +177,8 @@ enum Hysteria2Converter {
               spec.allSatisfy({ $0.isNumber || $0 == "-" || $0 == "," }),
               first.isNumber, last.isNumber
         else { return false }
-        // 每个逗号段：单端口或 a-b 区间，端点合法
-        for segment in spec.split(separator: ",") {
+        // 每个逗号段：单端口或 a-b 区间，端点合法（拒绝 `100,,200` 等空段）
+        for segment in spec.split(separator: ",", omittingEmptySubsequences: false) {
             let bounds = segment.split(separator: "-", omittingEmptySubsequences: false)
             guard bounds.count == 1 || bounds.count == 2 else { return false }
             for b in bounds {
@@ -190,11 +190,13 @@ enum Hysteria2Converter {
         return true
     }
 
-    /// brutal 带宽归一化：nil/空 → nil；纯数字 → "N mbps"；带单位 → 小写透传。
+    /// brutal 带宽归一化：nil/空 → nil；纯数字 → "N mbps"（需有限且 > 0）；带单位 → 小写透传。
     private static func normalizeBandwidth(_ raw: String?) -> String? {
-        guard let raw, !raw.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        guard let raw else { return nil }
         let trimmed = raw.trimmingCharacters(in: .whitespaces)
-        if trimmed.allSatisfy({ $0.isNumber || $0 == "." }) {
+        guard !trimmed.isEmpty else { return nil }
+        if trimmed.allSatisfy({ $0.isASCII && ($0.isNumber || $0 == ".") }) {
+            guard let value = Double(trimmed), value.isFinite, value > 0 else { return nil }
             return "\(trimmed) mbps"
         }
         return trimmed.lowercased()

@@ -3,8 +3,10 @@ import QingzhouCore
 
 struct SettingsRegionSection: View {
     @Bindable var state: AppState
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let palette = JinghaiPalette(colorScheme: colorScheme)
         Section {
             let regions = state.regionCounts
             if regions.isEmpty {
@@ -12,14 +14,16 @@ struct SettingsRegionSection: View {
                     .font(.caption).foregroundStyle(.secondary)
             } else {
                 // 优先地区
-                Picker("优先地区", selection: state.setting(\.preferredRegion)) {
-                    Text("无（按综合评分）").tag(String?.none)
-                    ForEach(regions, id: \.region) { item in
-                        Text(L10n.lookup(item.region)).tag(String?.some(item.region))
+                VStack(alignment: .leading, spacing: 4) {
+                    Picker("优先地区", selection: state.setting(\.preferredRegion)) {
+                        Text("无（按综合评分）").tag(String?.none)
+                        ForEach(regions, id: \.region) { item in
+                            Text(L10n.lookup(item.region)).tag(String?.some(item.region))
+                        }
                     }
+                    Text("优先地区有符合条件的候选时，在该地区内按综合评分选择；否则在所有符合条件的候选中选择。")
+                        .font(.caption2).foregroundStyle(.secondary)
                 }
-                Text("优先地区有符合条件的候选时，在该地区内按综合评分选择；否则在所有符合条件的候选中选择。")
-                    .font(.caption2).foregroundStyle(.secondary)
 
                 // 地区排除列表
                 ForEach(regions, id: \.region) { item in
@@ -30,6 +34,7 @@ struct SettingsRegionSection: View {
                                 .font(.caption2).foregroundStyle(.secondary)
                         }
                     }
+                    .tint(palette.warning)
                     .accessibilityLabel(Text(L10n.lookup(item.region)))
                     .accessibilityHint(Text("\(item.count) 个节点；开启后排除此地区"))
                 }

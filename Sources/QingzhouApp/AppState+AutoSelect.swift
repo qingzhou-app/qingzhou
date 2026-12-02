@@ -17,6 +17,9 @@ extension AppState {
 
     /// 决策与实际VPN应用之间的窄IO边界；场景回放注入记录器，执行同一套择优流程。
     func autoSelectBestNode(origin: AutoSelectOrigin, applySelection: @MainActor () async -> Void) async {
+        #if os(macOS)
+        if origin == .scheduled, settings.splitExitEnabled { return }
+        #endif
         guard !nodes.isEmpty, directMeasurementID == nil, !Task.isCancelled else { return }
         let roundID = UUID()
         let networkAtStart = measurementNetworkID
@@ -161,7 +164,7 @@ extension AppState {
     }
 
     /// 直连延迟的「绿色」阈值（毫秒）—— 节点列表 chip 配色与经代理精选候选池共用同一口径。
-    static let directGreenThresholdMs = 200
+    nonisolated static let directGreenThresholdMs = 200
 
     /// 当轮成功才允许替换当前选择；代理探测不可用或中断时保留当前选择。
     private func refineWithProxiedLatency(initial: SelectionRanking?, evidence: SelectionMeasurementEvidence,

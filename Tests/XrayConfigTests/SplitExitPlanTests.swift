@@ -734,4 +734,39 @@ final class SplitExitPlanTests: XCTestCase {
         let quicNoRelay = try XCTUnwrap(((obNoRelay["streamSettings"] as? [String: Any])?["finalmask"] as? [String: Any])?["quicParams"] as? [String: Any])
         XCTAssertEqual((quicNoRelay["udpHop"] as? [String: Any])?["ports"] as? String, "20000-30000")
     }
+
+    func testGeolocationNotCNRoutesBothTCPAndUDPToExitWhenRejectOverseasUDPIsFalse() throws {
+        let plan = makePlan(rejectOverseasUDP: false)
+        let rules = try XCTUnwrap(plan.routing()["rules"] as? [[String: Any]])
+        let overseasRule = try XCTUnwrap(rules.first {
+            ($0["domain"] as? [String]) == ["geosite:geolocation-!cn"]
+        })
+        XCTAssertEqual(overseasRule["network"] as? String, "tcp,udp")
+        XCTAssertEqual(overseasRule["outboundTag"] as? String, SplitExitPlan.Tag.exit)
+    }
+
+    func testDNSDomesticMatchDeduplicatesPreservingOrder() throws {
+        let exit = node("住宅", .socks5, host: "same.example.cn", port: 1080, password: "p")
+        let hop = node("跳板", .trojan, host: "same.example.cn", port: 443, password: "pw")
+        let directGroup = SplitExitPolicyGroup(
+            name: "Direct",
+            target: .direct,
+            domains: ["qq.com"],
+            fullDomains: ["same.example.cn"],
+            geoSites: ["cn"]
+        )
+        let plan = SplitExitPlan(
+            exitNode: exit,
+            hopNode: hop,
+            lists: .init(cnDomains: ["qq.com", "qq.com", "taobao.com"]),
+            policyGroups: [directGroup]
+        )
+        let servers = try XCTUnwrap(plan.dns()["servers"] as? [Any])
+        let domestic = try XCTUnwrap(servers.dropFirst().first as? [String: Any])
+        let domains = try XCTUnwrap(domestic["domains"] as? [String])
+        XCTAssertEqual(
+            domains,
+            ["geosite:cn", "full:same.example.cn", "domain:qq.com", "domain:taobao.com"]
+        )
+    }
 }

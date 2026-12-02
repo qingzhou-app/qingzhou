@@ -27,6 +27,11 @@ extension AppState {
 
     func measureDirectNodes(origin: AutoSelectOrigin, roundID: UUID, networkID: UUID,
                             evidence: SelectionMeasurementEvidence) async {
+        if origin == .scheduled {
+            #if os(macOS)
+            if isVPNRunning && settings.guardRelayEnabled { return }
+            #endif
+        }
         synchronizeDirectAliases()
         var targets = nodes.filter { !isEffectivelyExcluded($0) && $0.protocolType.supportsTCPProbe }
         if origin == .scheduled {

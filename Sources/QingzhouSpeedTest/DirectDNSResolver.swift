@@ -12,8 +12,23 @@ final class DirectDNSResolver: @unchecked Sendable {
     private var finished: Result<[String], DirectProbeFailure>?
 
     static func isSynthetic(_ host: String) -> Bool {
-        let bytes = host.split(separator: ".").compactMap { UInt8($0) }
-        return bytes.count == 4 && bytes[0] == 198 && (bytes[1] == 18 || bytes[1] == 19)
+        let cleaned = host
+            .trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+            .split(separator: "%", maxSplits: 1, omittingEmptySubsequences: false)
+            .first
+            .map(String.init) ?? host
+        let bytes = cleaned.split(separator: ".").compactMap { UInt8($0) }
+        if bytes.count == 4 && bytes[0] == 198 && (bytes[1] == 18 || bytes[1] == 19) {
+            return true
+        }
+        var v6 = in6_addr()
+        if inet_pton(AF_INET6, cleaned, &v6) == 1 {
+            return withUnsafeBytes(of: &v6) { raw in
+                let b = raw.bindMemory(to: UInt8.self)
+                return b[0] == 0xfc && b[1] == 0x00 && (b[2] & 0xc0) == 0x00
+            }
+        }
+        return false
     }
 
     func resolve(_ host: String, interfaceIndex: UInt32, timeout: TimeInterval, ipv6: Bool = false) async -> Result<[String], DirectProbeFailure> {
@@ -21,7 +36,7 @@ final class DirectDNSResolver: @unchecked Sendable {
         if IPv4Address(host) != nil || IPv6Address(host) != nil { return .success([host]) }
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
-                queue.async {
+                queue.async { [self] in
                     if let finished = self.finished { continuation.resume(returning: finished); return }
                     self.continuation = continuation
                     let result = DNSServiceGetAddrInfo(&self.reference, 0, interfaceIndex,
@@ -35,7 +50,8 @@ final class DirectDNSResolver: @unchecked Sendable {
                                               socklen_t(buffer.count), nil, 0, NI_NUMERICHOST) == 0 else {
                                 request.finish(.failure(.dnsFailed)); return
                             }
-                            let ip = String(cString: buffer)
+                            let utf8 = buffer.prefix(while: { $0 != 0 }).map(UInt8.init(bitPattern:))
+                            let ip = String(decoding: utf8, as: UTF8.self)
                             if let result = request.batch.append(ip, moreComing: flags & DNSServiceFlags(kDNSServiceFlagsMoreComing) != 0) {
                                 request.finish(result)
                             }
@@ -44,7 +60,9 @@ final class DirectDNSResolver: @unchecked Sendable {
                     guard DNSServiceSetDispatchQueue(reference, self.queue) == 0 else {
                         self.finish(.failure(.dnsFailed)); return
                     }
-                    self.queue.asyncAfter(deadline: .now() + max(0.01, timeout)) { self.finish(.failure(.dnsFailed)) }
+                    self.queue.asyncAfter(deadline: .now() + max(0.01, timeout)) { [weak self] in
+                        self?.finish(.failure(.dnsFailed))
+                    }
                 }
             }
         } onCancel: {

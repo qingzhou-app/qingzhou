@@ -17,6 +17,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"runtime/debug"
+	"sync"
 
 	"github.com/xtls/xray-core/common"
 	"github.com/xtls/xray-core/core"
@@ -24,10 +25,14 @@ import (
 	"github.com/xtls/xray-core/infra/conf"
 )
 
+var switchOutboundMu sync.Mutex
+
 // SwitchOutbound 在运行中的实例上用 outboundJSON（xray 配置 outbounds 数组的
 // 单个元素，必须带 tag）替换同 tag 的 handler。失败时尽力把旧 handler 放回并
 // 返回错误 —— 调用方（主 App）收到错误会回退到全量重启，不会悬空。
 func SwitchOutbound(outboundJSON string) error {
+	switchOutboundMu.Lock()
+	defer switchOutboundMu.Unlock()
 	server := coreServer
 	if server == nil || !server.IsRunning() {
 		return fmt.Errorf("xray is not running")

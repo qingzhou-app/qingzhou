@@ -145,3 +145,36 @@ func TestQingzhouDomainTrafficRedispatchCountsOnce(t *testing.T) {
 		t.Fatal("redispatch miscounted")
 	}
 }
+
+func TestQingzhouDomainTrafficTracksSplitExitRoutes(t *testing.T) {
+	c := newQZDomainCollector(4)
+	for _, route := range []string{"exit", "hop"} {
+		link := &transport.Link{Reader: &qzTestReader{}, Writer: &qzTestWriter{}}
+		c.wrap(link, "tun-in", route, route+".example.com")
+		m, _ := link.Reader.ReadMultiBuffer()
+		buf.ReleaseMulti(m)
+		b := buf.New()
+		b.Write([]byte("down"))
+		if err := link.Writer.WriteMultiBuffer(buf.MultiBuffer{b}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, excluded := range []string{"reject", "dns-out"} {
+		r := &qzTestReader{}
+		link := &transport.Link{Reader: r, Writer: &qzTestWriter{}}
+		c.wrap(link, "tun-in", excluded, excluded+".example.com")
+		if link.Reader != r {
+			t.Fatalf("%s route should not be wrapped", excluded)
+		}
+	}
+	rows := c.snapshot().Entries
+	if len(rows) != 2 {
+		t.Fatalf("expected 2 tracked entries, got %+v", rows)
+	}
+	if rows[0].Domain != "exit.example.com" || rows[0].Route != "exit" || rows[0].Upload != 6 || rows[0].Download != 4 {
+		t.Fatalf("unexpected exit entry: %+v", rows[0])
+	}
+	if rows[1].Domain != "hop.example.com" || rows[1].Route != "hop" || rows[1].Upload != 6 || rows[1].Download != 4 {
+		t.Fatalf("unexpected hop entry: %+v", rows[1])
+	}
+}

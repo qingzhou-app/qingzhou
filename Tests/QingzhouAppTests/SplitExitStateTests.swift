@@ -255,6 +255,117 @@ final class SplitExitStateTests: XCTestCase {
             L("已开启「经 root 中继出网」，但读不到中继凭据。先安装 guard：sudo sh Tools/qingzhou-guard/install.sh")
         )
     }
+
+    func testPerformReapplyAbortsWhenSplitExitMissingOrEqualWithoutDisconnecting() async {
+        let state = makeState()
+        let exit = exitNode()
+        state.nodes = [exit]
+        state.settings.splitExitEnabled = true
+        state.settings.splitExitExitNodeID = exit.id
+        state.settings.splitExitHopNodeID = nil
+        state.settings.proxyMode = .rule
+        state.isVPNRunning = true
+
+        var testNodeCalls = 0
+        var configureCalls = 0
+        var startCalls = 0
+        state.tunnelManager.onTestNodeConfigAttempt = { testNodeCalls += 1 }
+        state.tunnelManager.onConfigureAttempt = { configureCalls += 1 }
+        state.tunnelManager.onStartAttempt = { startCalls += 1 }
+
+        await state.performReapply(scope: .full)
+
+        XCTAssertEqual(testNodeCalls, 0)
+        XCTAssertEqual(configureCalls, 0)
+        XCTAssertEqual(startCalls, 0)
+        XCTAssertTrue(state.isVPNRunning, "分流缺节点时不得把运行中隧道降级或断掉")
+        XCTAssertFalse(state.isSwitchingTunnel)
+        XCTAssertEqual(state.tunnelError, L("未选择「跳板」节点"))
+    }
+
+    func testSetProxyModeRejectsNonRuleWhileSplitExitEnabled() {
+        let state = makeState()
+        state.settings.proxyMode = .rule
+        state.settings.splitExitEnabled = true
+
+        state.setProxyMode(.direct)
+        XCTAssertEqual(state.settings.proxyMode, .rule)
+        XCTAssertEqual(state.toast, L("分流方案开启时仅支持规则代理模式"))
+
+        state.toast = nil
+        state.setProxyMode(.global)
+        XCTAssertEqual(state.settings.proxyMode, .rule)
+        XCTAssertEqual(state.toast, L("分流方案开启时仅支持规则代理模式"))
+    }
+
+    func testAppStateInitAndApplyCloudSnapshotNormalizeDirectToRuleUnderSplitExit() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        directories.append(dir)
+        let persistence = Persistence(directory: dir)
+
+        var badSettings = Settings()
+        badSettings.proxyMode = .direct
+        badSettings.splitExitEnabled = true
+        badSettings.iCloudSyncEnabled = false
+        try persistence.saveSnapshot(Persistence.Snapshot(settings: badSettings))
+
+        let state = AppState(logger: Logger(capacity: 50, minimumLevel: .error), persistence: persistence)
+        XCTAssertEqual(state.settings.proxyMode, .rule, "AppState.init 在分流开启时必须将直连模式归一为规则模式")
+
+        let doc = VaultDocument(
+            revision: 2,
+            modifiedAt: Date(),
+            deviceName: "OtherMac",
+            snapshot: Persistence.Snapshot(settings: badSettings)
+        )
+        let saved = await state.applyCloudSnapshot(doc).value
+        XCTAssertTrue(saved)
+        XCTAssertEqual(state.settings.proxyMode, .rule, "applyCloudSnapshot 在分流开启时必须将直连模式归一为规则模式")
+    }
+
+    func testRemoveNodeAndSubscriptionClearDanglingSplitExitNodeIDs() {
+        let state = makeState()
+        let subID = UUID()
+        let sub = Subscription(id: subID, name: "S", url: URL(string: "https://example.com/sub")!)
+        var hop = hopNode()
+        hop.subscriptionId = subID
+        let exit = exitNode()
+        state.subscriptions = [sub]
+        state.nodes = [exit, hop]
+        state.settings.splitExitExitNodeID = exit.id
+        state.settings.splitExitHopNodeID = hop.id
+
+        state.removeSubscription(sub)
+        XCTAssertEqual(state.settings.splitExitExitNodeID, exit.id)
+        XCTAssertNil(state.settings.splitExitHopNodeID, "删除订阅后应清理悬空跳板引用")
+
+        state.removeNode(exit)
+        XCTAssertNil(state.settings.splitExitExitNodeID, "删除节点后应清理悬空出口引用")
+    }
+
+    func testSelectNormalNodeSkipsReapplyWhenSplitExitEnabled() async {
+        let state = makeState()
+        let exit = exitNode(), hop = hopNode()
+        let extra = Node(name: "Extra", protocolType: .trojan, host: "ex.example.com", port: 443, password: "pw")
+        state.nodes = [exit, hop, extra]
+        state.settings.splitExitEnabled = true
+        state.settings.splitExitExitNodeID = exit.id
+        state.settings.splitExitHopNodeID = hop.id
+        state.settings.proxyMode = .rule
+        state.isVPNRunning = true
+
+        var configureCalls = 0
+        var testNodeCalls = 0
+        state.tunnelManager.onConfigureAttempt = { configureCalls += 1 }
+        state.tunnelManager.onTestNodeConfigAttempt = { testNodeCalls += 1 }
+
+        state.select(extra)
+        try? await Task.sleep(for: .milliseconds(30))
+
+        XCTAssertEqual(state.currentNodeId, extra.id)
+        XCTAssertEqual(configureCalls, 0)
+        XCTAssertEqual(testNodeCalls, 0)
+    }
     #endif
 
     func testMakeTestNodeMessageIncludesSplitExitAndNormalPayloads() throws {
@@ -303,4 +414,80 @@ final class SplitExitStateTests: XCTestCase {
         XCTAssertNil(legacyMsg["splitExit"])
         XCTAssertNil(legacyMsg["blockQUIC"])
     }
+
+    func testMakeProviderConfigurationForcesRuleAndExitNodeEvenWhenModeIsDirect() throws {
+        let exit = exitNode(), hop = hopNode()
+        let other = Node(name: "Normal", protocolType: .trojan, host: "norm.example.com", port: 443, password: "pw")
+
+        let built = try VPNTunnelManager.makeProviderConfiguration(
+            node: other,
+            mode: .direct,
+            shareLink: "",
+            splitExitExit: exit,
+            splitExitHop: hop
+        )
+        XCTAssertEqual(built.effectiveMode, .rule)
+        XCTAssertEqual(built.effectiveNode?.id, exit.id)
+        XCTAssertEqual(built.providerConfig["proxyMode"] as? String, ProxyMode.rule.rawValue)
+        XCTAssertEqual((built.providerConfig["splitExit"] as? NSNumber)?.boolValue, true)
+        XCTAssertEqual(built.providerConfig["nodeId"] as? String, exit.id.uuidString)
+        XCTAssertEqual(built.providerConfig["nodeName"] as? String, exit.name)
+
+        // Incomplete split-exit (hop == nil) falls back to normal mode and clears splitExit keys
+        let incomplete = try VPNTunnelManager.makeProviderConfiguration(
+            node: other,
+            mode: .global,
+            shareLink: "",
+            splitExitExit: exit,
+            splitExitHop: nil
+        )
+        XCTAssertEqual(incomplete.effectiveMode, .global)
+        XCTAssertEqual(incomplete.effectiveNode?.id, other.id)
+        XCTAssertEqual((incomplete.providerConfig["splitExit"] as? NSNumber)?.boolValue, false)
+        XCTAssertEqual(incomplete.providerConfig["exitNodeJSON"] as? String, "")
+        XCTAssertEqual(incomplete.providerConfig["hopNodeJSON"] as? String, "")
+    }
+
+    func testMakeProviderConfigurationDisablesAutoFailoverAlertUnderSplitExit() throws {
+        let exit = exitNode(), hop = hopNode()
+        let normalBuilt = try VPNTunnelManager.makeProviderConfiguration(
+            node: hop,
+            mode: .rule,
+            shareLink: "",
+            autoFailoverAlert: true
+        )
+        XCTAssertEqual((normalBuilt.providerConfig["autoFailoverAlert"] as? NSNumber)?.boolValue, true)
+
+        let splitBuilt = try VPNTunnelManager.makeProviderConfiguration(
+            node: hop,
+            mode: .rule,
+            shareLink: "",
+            autoFailoverAlert: true,
+            splitExitExit: exit,
+            splitExitHop: hop
+        )
+        XCTAssertEqual((splitBuilt.providerConfig["autoFailoverAlert"] as? NSNumber)?.boolValue, false)
+    }
+
+    #if os(macOS)
+    func testSplitExitSuppressesNodeHealthBannerAndFailoverSwitch() async {
+        let state = makeState()
+        let exit = exitNode(), hop = hopNode()
+        let extra = Node(name: "备选节点", protocolType: .trojan, host: "extra.example.com", port: 443, password: "pw")
+        state.nodes = [exit, hop, extra]
+        state.currentNodeId = hop.id
+        state.settings.splitExitEnabled = true
+        state.settings.splitExitExitNodeID = exit.id
+        state.settings.splitExitHopNodeID = hop.id
+        state.settings.autoFailoverAlert = true
+        state.isVPNRunning = true
+        state.nodeHealthSuspect = NodeHealthSignal(.suspect, nodeName: hop.name, at: Date())
+
+        state.syncNodeHealth()
+        XCTAssertNil(state.nodeHealthSuspect)
+
+        await state.failoverToBestNode()
+        XCTAssertEqual(state.currentNodeId, hop.id)
+    }
+    #endif
 }

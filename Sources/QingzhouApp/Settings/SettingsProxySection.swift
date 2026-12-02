@@ -6,32 +6,49 @@ struct SettingsProxySection: View {
 
     var body: some View {
         Section("代理") {
-            Picker("代理模式", selection: state.proxyModeBinding) {
-                ForEach(ProxyMode.allCases, id: \.self) { m in
-                    Text(label(for: m)).tag(m)
+            VStack(alignment: .leading, spacing: 4) {
+                Picker("代理模式", selection: state.proxyModeBinding) {
+                    ForEach(ProxyMode.allCases, id: \.self) { m in
+                        Text(label(for: m)).tag(m)
+                    }
+                }
+                .disabled(state.isSplitExitModeLocked)
+                if state.isSplitExitModeLocked {
+                    Text("分流方案已固定为规则模式")
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+                Text("全程走虚拟网卡（TUN），整机流量自动经隧道转发，无需配置系统代理。")
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Picker("阻断 QUIC", selection: state.quicPolicyBinding) {
+                    Text("自动").tag(QUICPolicy.auto)
+                    Text("强制开启").tag(QUICPolicy.alwaysBlock)
+                    Text("强制关闭").tag(QUICPolicy.neverBlock)
+                }
+                Text("自动：hysteria2 节点放行并实测，其余挡 QUIC 走 TCP")
+                    .font(.caption2).foregroundStyle(.secondary)
+                // 当前 QUIC 运行态（隧道开着才显示）—— auto 档的「放行→实测→通过/改挡」过程
+                // 从此在真机上可见，不再是黑箱。状态推导是 QingzhouCore 纯函数，见 docs/QUIC.md §9。
+                if let quicStatus = state.quicRuntimeStatus {
+                    Text(Self.quicStatusText(quicStatus))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
                 }
             }
-            Text("全程走虚拟网卡（TUN），整机流量自动经隧道转发，无需配置系统代理。")
-                .font(.caption2).foregroundStyle(.secondary)
-            Picker("阻断 QUIC", selection: state.quicPolicyBinding) {
-                Text("自动").tag(QUICPolicy.auto)
-                Text("强制开启").tag(QUICPolicy.alwaysBlock)
-                Text("强制关闭").tag(QUICPolicy.neverBlock)
-            }
-            Text("自动：hysteria2 节点放行并实测，其余挡 QUIC 走 TCP")
-                .font(.caption2).foregroundStyle(.secondary)
-            // 当前 QUIC 运行态（隧道开着才显示）—— auto 档的「放行→实测→通过/改挡」过程
-            // 从此在真机上可见，不再是黑箱。状态推导是 QingzhouCore 纯函数，见 docs/QUIC.md §9。
-            if let quicStatus = state.quicRuntimeStatus {
-                Text(Self.quicStatusText(quicStatus))
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
+
             Picker("日志级别", selection: state.setting(\.logLevel)) {
                 Text("DEBUG").tag("DEBUG")
                 Text("INFO").tag("INFO")
                 Text("WARN").tag("WARN")
                 Text("ERROR").tag("ERROR")
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle("探测仅 IPv6 域名", isOn: state.setting(\.probeIPv6OnlyDomains))
+                Text("开启后后台通过 DoH 查询访问域名的 A/AAAA 记录以标注仅 IPv6 站点，默认关闭。")
+                    .font(.caption2).foregroundStyle(.secondary)
             }
         }
     }

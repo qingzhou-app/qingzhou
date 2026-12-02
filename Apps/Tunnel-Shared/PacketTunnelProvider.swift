@@ -25,29 +25,31 @@ import os
 import os.log
 import QingzhouCore
 import UserNotifications
+#if canImport(WidgetKit)
+import WidgetKit
+#endif
 import XrayConfig
 import XrayCore
 
 final class PacketTunnelProvider: NEPacketTunnelProvider {
     let log = OSLog(subsystem: "com.sbraveyoung.qingzhou.tunnel", category: "PacketTunnel")
 
-    /// (Swift 持的一端, libXray 持的一端)。stopTunnel 时只 close swift 端；
-    /// xray 端由 XrayCore.stop() 内部 close。
-    var tunPair: (swift: Int32, xray: Int32)?
+    /// (Swift 持的一端, libXray 持的一端) 与桥接状态。用同一把锁协调多队列可见性与生命周期，
+    /// stopTunnel 时只 close swift 端；仅当 xray 未成功启动时才代为 close xray 端。
+    struct BridgeState: Sendable {
+        var active = false
+        var pair: (swift: Int32, xray: Int32)?
+        var loggedFirstApple = false
+        var loggedFirstXray = false
+    }
+    let bridgeState = OSAllocatedUnfairLock(initialState: BridgeState())
     let bridgeQueue = DispatchQueue(label: "com.sbraveyoung.qingzhou.tunnel.bridge", qos: .userInitiated)
-
-    /// 控制两个方向拷贝循环是否继续。stopTunnel 时设 false。读写竞争一两个 packet 无所谓。
-    var bridgeActive = false
 
     /// 本次会话 xray 用的 geo 数据目录（datDir）。startTunnel / reconfigure 里由
     /// resolveGeoData() 先行解析（App Group 完整版优先，否则内置 Resources），
     /// bringUpXray 直接用 —— compose（要 hasFullGeoIP）和 XrayCore.run（要 datDir）
     /// 必须口径一致，不能各查各的。
     var activeGeoDir: String?
-
-    /// 调试：两个方向各打第一个 packet 的 log，方便确认流量真的在流。
-    var loggedFirstApplePacket = false
-    var loggedFirstXrayPacket = false
 
     /// 流量统计：两个拷贝循环在不同线程各自累加字节（上行在 readPackets 回调队列、
     /// 下行在 bridgeQueue），用 unfair lock 保护。定时器每秒算 delta 速率 + 写 App Group，
@@ -74,9 +76,17 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     var memInWarningZone = false       // 迟滞：越线记一次，回落 4MB 后再越才再计
     static let memWarnThreshold: Int64 = 40 * 1024 * 1024
 
-    /// FakeDNS 映射「假 IP → 域名」。从 xray 发回 App 的 DNS 响应里解析出来（见 captureFakeDNS），
-    /// 随 reportTrafficStats 一起写进 App Group，主 App 用它把 access log 的假 IP 翻回域名。
-    let fakeDNSMap = OSAllocatedUnfairLock(initialState: [String: String]())
+    /// FakeDNS 映射「假 IP → 域名」及其脏标记。从 xray 发回 App 的 DNS 响应里解析出来（见 captureFakeDNS），
+    /// 仅在发生新增或变更时随 reportTrafficStats 写进 App Group，上限 4096 条以控住 NE 内存预算。
+    struct FakeDNSState: Sendable {
+        var map: [String: String] = [:]
+        var dirty = false
+    }
+    let fakeDNSState = OSAllocatedUnfairLock(initialState: FakeDNSState())
+    static let fakeDNSMaxEntries = 4096
+
+    /// 是否开启节点故障检测与通知（来自主 App providerConfiguration；分流方案强制为 false）。
+    var autoFailoverAlertEnabled = false
 
     /// xray 内置流量统计（stats/metrics）的 expvar 端口。bringUpXray 前向内核要一个
     /// 空闲端口传给 compose；拿不到（罕见）就 nil = 本会话不开统计，VPN 照常起。
@@ -181,6 +191,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         let autoStopSeconds = (providerConfig?["autoStopSeconds"] as? NSNumber)?.doubleValue ?? 0
         // 阻断 QUIC（reject UDP 443）：缺字段/旧配置默认 true。存实例属性供 reconfigure/performTest 复用。
         self.blockQUIC = providerConfig?["blockQUIC"] as? Bool ?? true
+        self.autoFailoverAlertEnabled = ((providerConfig?["autoFailoverAlert"] as? NSNumber)?.boolValue
+            ?? (providerConfig?["autoFailoverAlert"] as? Bool)) ?? false
         // 用户规则（自定义 + 远程）：内联压缩 Data，超大规则集降级为 App Group 文件路径
         let userRules = loadUserRules(
             inlineData: providerConfig?["userRulesGZ"] as? Data,
@@ -221,6 +233,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                 os_log("split-exit: 出站经 root 中继 127.0.0.1:%d", log: log, type: .default, Int(relay.port))
             }
             if let splitExit {
+                healthControl.withLock { $0.nodeName = splitExit.exit.name }
                 os_log("startTunnel: split-exit 模式（出口 %{public}@ 经跳板 %{public}@）",
                        log: log, type: .default, splitExit.exit.name, splitExit.hop.name)
                 xrayJSON = try composeSplitExit(splitExit,
@@ -242,16 +255,12 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                 )
             }
         } catch {
+            TunnelAppGroup.clearXrayConfig()
             os_log("share link → xray config 转换失败: %{public}@",
                    log: log, type: .error, error.localizedDescription)
             completionHandler(error)
             return
         }
-
-        // 把生效的配置写进 App Group：主 App 的 enable.sh 靠「配置里有没有 relay 出站」
-        // 来判断能否安全开启 pf 拦截。之前这个文件根本没人写（writeXrayConfig 是死代码），
-        // enable.sh 的检查永远是失败的。
-        TunnelAppGroup.writeXrayConfig(xrayJSON)
 
         // 2) 设置 TUN 网络参数
         let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: "127.0.0.1")
@@ -271,11 +280,13 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         settings.dnsSettings = dns
         settings.mtu = NSNumber(value: 1500)
 
+        let requestID = (providerConfig?["requestID"] as? String).flatMap(UUID.init(uuidString:))
+        let completionBox = UncheckedSendableBox(value: completionHandler)
         setTunnelNetworkSettings(settings) { [weak self] error in
             guard let self else { return }
             if let error {
                 os_log("setTunnelNetworkSettings failed: %{public}@", log: self.log, type: .error, error.localizedDescription)
-                completionHandler(error)
+                completionBox.value(error)
                 return
             }
             self.bringUpXray(configJSON: xrayJSON) { error in
@@ -284,8 +295,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                     // 只在 startTunnel 路径武装 —— reconfigure（原地重配）不动定时，倒计时跨重配延续。
                     let applied = Self.appliedConfiguration(
                         nodeJSON: nodeJSON, mode: mode, blockQUIC: self.blockQUIC,
-                        requestID: (providerConfig?["requestID"] as? String).flatMap(UUID.init(uuidString:)),
-                        rulesDigest: AppliedTunnelConfiguration.digestRules(userRules))
+                        requestID: requestID,
+                        rulesDigest: AppliedTunnelConfiguration.digestRules(userRules),
+                        splitExitNode: self.splitExitNodes.withLock { $0 }?.exit)
                     self.sessionInfo.withLock { current in
                         current = TunnelSessionInfo(startedAt: Date(), autoStopSeconds: autoStopSeconds,
                             appliedConfiguration: applied, trafficSessionID: UUID().uuidString)
@@ -293,8 +305,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                         self.healthControl.withLock { $0.bandwidthConfigurationID = applied?.id }
                     }
                     self.armAutoStop(seconds: autoStopSeconds)
+                    self.reloadWidgets()
                 }
-                completionHandler(error)
+                completionBox.value(error)
             }
         }
     }
@@ -362,13 +375,15 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             completionHandler(err)
             return
         }
-        self.tunPair = pair
+        bridgeState.withLock { state in
+            state.pair = pair
+            state.active = true
+            state.loggedFirstApple = false
+            state.loggedFirstXray = false
+        }
         os_log("socketpair ready: swift_fd=%d xray_fd=%d", log: log, type: .default, pair.swift, pair.xray)
 
         // 4) 起两个方向的拷贝循环（在 xray-core 启动前就 arm 好，免得初始 packet 丢）
-        self.bridgeActive = true
-        self.loggedFirstApplePacket = false
-        self.loggedFirstXrayPacket = false
         self.startReadPacketsToFd(swiftFd: pair.swift)
         self.bridgeQueue.async { [weak self] in
             self?.runFdToWritePacketsLoop(swiftFd: pair.swift)
@@ -404,14 +419,16 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         do {
             try XrayCore.run(configJSON: configJSON, geoDir: geoDir)
             os_log("✅ xray-core started OK (version %{public}@)", log: log, type: .default, XrayCore.version)
+            TunnelAppGroup.writeXrayConfig(XrayConfigRedactor.redact(configJSON))
             startStatsReporting()
             completionHandler(nil)
         } catch {
+            TunnelAppGroup.clearXrayConfig()
             os_log("❌ XrayCore.run failed: %{public}@", log: log, type: .error, error.localizedDescription)
             let dumpURL = cachesURL.appendingPathComponent("xray-config-dump.json")
-            try? configJSON.write(to: dumpURL, atomically: true, encoding: .utf8)
-            os_log("dumped failing config to %{public}@", log: log, type: .default, dumpURL.path)
-            self.tearDownBridge()
+            try? XrayConfigRedactor.redact(configJSON).write(to: dumpURL, atomically: true, encoding: .utf8)
+            os_log("dumped redacted failing config to %{public}@", log: log, type: .default, dumpURL.path)
+            self.tearDownBridge(closeXrayFd: true)
             completionHandler(error)
         }
     }
@@ -479,13 +496,32 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         autoStopTimer?.cancel()
         autoStopTimer = nil
         _ = XrayCore.stop()
+        TunnelAppGroup.clearXrayConfig()
         tearDownBridge()
+        reloadWidgets()
         completionHandler()
+    }
+
+    func reloadWidgets() {
+        #if canImport(WidgetKit)
+        WidgetCenter.shared.reloadAllTimelines()
+        #if os(iOS)
+        if #available(iOS 18.0, *) {
+            ControlCenter.shared.reloadAllControls()
+        }
+        #endif
+        #endif
     }
 
     static func appliedConfiguration(nodeJSON: String, mode: ProxyMode,
                                      blockQUIC: Bool, requestID: UUID? = nil,
-                                     rulesDigest: String? = nil) -> AppliedTunnelConfiguration? {
+                                     rulesDigest: String? = nil,
+                                     splitExitNode: Node? = nil) -> AppliedTunnelConfiguration? {
+        if let splitExitNode {
+            return AppliedTunnelConfiguration(
+                node: splitExitNode, mode: .rule, blockQUIC: blockQUIC,
+                requestID: requestID, rulesDigest: rulesDigest)
+        }
         if mode == .direct {
             return AppliedTunnelConfiguration(directRequestID: requestID, rulesDigest: rulesDigest)
         }
@@ -504,4 +540,12 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
     override func sleep(completionHandler: @escaping () -> Void) { completionHandler() }
     override func wake() { }
+}
+
+/// 并发安全由 `OSAllocatedUnfairLock` 与各自独立串行调度队列保障。
+extension PacketTunnelProvider: @unchecked Sendable {}
+
+/// 将 Objective-C completion 闭包安全跨越 Swift 6 Sendable 边界传递。
+struct UncheckedSendableBox<Value>: @unchecked Sendable {
+    let value: Value
 }

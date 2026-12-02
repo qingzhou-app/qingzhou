@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// 一条测量样本（一轮自动择优 / 手动测速产生一条）。
@@ -50,16 +51,38 @@ public struct NodeMetricsHistory: Codable, Sendable, Equatable {
     /// 手动测的）另起独立样本 —— 直接改老样本等于篡改历史轮次的记录。
     public static let sameRoundWindow: TimeInterval = 10 * 60
 
-    /// identityFingerprint → 时间正序的样本环。
+    /// 存储键（`sha256:...` 或待迁移旧键）→ 时间正序的样本环。
     public private(set) var samples: [String: [NodeMetricSample]] = [:]
+    /// 仅进程内存保留的「存储键 → 原始指纹」映射（不参与 Codable 持久化与 Equatable），
+    /// 供同进程内的 `SelectionReplay.rounds(from:)` 按原始 ID 对齐观测，而不把明文凭据写入磁盘。
+    private var inMemoryRawKeys: [String: String] = [:]
+
+    enum CodingKeys: String, CodingKey {
+        case samples
+    }
+
+    public static func == (lhs: NodeMetricsHistory, rhs: NodeMetricsHistory) -> Bool {
+        lhs.samples == rhs.samples
+    }
 
     public init() {}
 
+    func replayKey(for storedKey: String) -> String {
+        inMemoryRawKeys[storedKey] ?? storedKey
+    }
+
     public var isEmpty: Bool { samples.isEmpty }
 
-    /// 某节点的样本（时间正序）；没有历史返回空数组。
+    /// 使用 SHA-256 单向摘要作为落盘键，避免节点明文密码 / 密钥 / 服务器地址直接写入历史文件。
+    public static func storageKey(for fingerprint: String) -> String {
+        if fingerprint.hasPrefix("sha256:") { return fingerprint }
+        let digest = SHA256.hash(data: Data(fingerprint.utf8))
+        return "sha256:" + digest.map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// 某节点的样本（时间正序）；支持已哈希键与旧版明文键兼容读取。
     public func samples(for fingerprint: String) -> [NodeMetricSample] {
-        samples[fingerprint] ?? []
+        samples[Self.storageKey(for: fingerprint)] ?? samples[fingerprint] ?? []
     }
 
     /// 当前网络的严格子集；旧格式及其他网络不会混入实时评分。
@@ -72,44 +95,73 @@ public struct NodeMetricsHistory: Codable, Sendable, Equatable {
     public mutating func recordDirect(
         fingerprint: String, latencyMs: Int?, lossFraction: Double? = nil, at: Date = Date(), networkID: UUID? = nil
     ) {
-        append(NodeMetricSample(at: at, latencyMs: latencyMs, lossFraction: lossFraction, networkID: networkID), for: fingerprint)
+        let key = Self.storageKey(for: fingerprint)
+        if !fingerprint.hasPrefix("sha256:") {
+            inMemoryRawKeys[key] = fingerprint
+        }
+        append(NodeMetricSample(at: at, latencyMs: latencyMs, lossFraction: lossFraction, networkID: networkID), for: key)
     }
 
     /// 记一次经代理实测：同轮窗口内并入最近一条样本，否则作为独立样本追加。
     public mutating func recordProxied(fingerprint: String, proxiedMs: Int, at: Date = Date(), networkID: UUID? = nil) {
-        if var ring = samples[fingerprint], let last = ring.last,
+        let key = Self.storageKey(for: fingerprint)
+        if !fingerprint.hasPrefix("sha256:") {
+            inMemoryRawKeys[key] = fingerprint
+        }
+        if samples[key] == nil, let legacy = samples.removeValue(forKey: fingerprint) {
+            samples[key] = legacy
+        }
+        if var ring = samples[key], let last = ring.last,
            last.networkID == networkID, at.timeIntervalSince(last.at) >= 0,
            at.timeIntervalSince(last.at) <= Self.sameRoundWindow {
             ring[ring.count - 1].proxiedMs = proxiedMs
-            samples[fingerprint] = ring
+            samples[key] = ring
         } else {
-            append(NodeMetricSample(at: at, proxiedMs: proxiedMs, networkID: networkID), for: fingerprint)
+            append(NodeMetricSample(at: at, proxiedMs: proxiedMs, networkID: networkID), for: key)
         }
     }
 
     /// 只保留给定指纹的历史 —— 节点被订阅刷新删掉后，历史别永远躺在文件里。
     public mutating func prune(keeping fingerprints: Set<String>) {
-        samples = samples.filter { fingerprints.contains($0.key) }
+        let allowed = Set(fingerprints.flatMap { [$0, Self.storageKey(for: $0)] })
+        samples = samples.filter { allowed.contains($0.key) }
+        inMemoryRawKeys = inMemoryRawKeys.filter { allowed.contains($0.key) }
     }
 
-    /// 旧身份没有传输配置，只在唯一归属时迁移；有歧义的旧样本不混给多条线路。
+    /// 旧身份没有传输配置，只在唯一归属时迁移；同时将历史明文 identityFingerprint 升级为哈希键。
     public mutating func migrateLegacyIdentities(for nodes: [Node]) {
         for (legacy, group) in Dictionary(grouping: nodes, by: \.legacyIdentityFingerprint) {
-            guard let old = samples[legacy] else { continue }
-            let identities = Set(group.map(\.identityFingerprint))
-            if identities.count == 1, let identity = identities.first, samples[identity] == nil {
-                samples[identity] = old
+            let legacyHashed = Self.storageKey(for: legacy)
+            let old = samples[legacyHashed] ?? samples[legacy]
+            if let old {
+                let identities = Set(group.map { Self.storageKey(for: $0.identityFingerprint) })
+                if identities.count == 1, let identityKey = identities.first, samples[identityKey] == nil {
+                    samples[identityKey] = old
+                    if let matchedNode = group.first {
+                        inMemoryRawKeys[identityKey] = matchedNode.identityFingerprint
+                    }
+                }
+                samples[legacy] = nil
+                samples[legacyHashed] = nil
+                inMemoryRawKeys.removeValue(forKey: legacyHashed)
             }
-            samples[legacy] = nil
+        }
+        for node in nodes {
+            let raw = node.identityFingerprint
+            let hashed = Self.storageKey(for: raw)
+            inMemoryRawKeys[hashed] = raw
+            if let legacy = samples.removeValue(forKey: raw), samples[hashed] == nil {
+                samples[hashed] = legacy
+            }
         }
     }
 
-    private mutating func append(_ sample: NodeMetricSample, for fingerprint: String) {
-        var ring = samples[fingerprint] ?? []
+    private mutating func append(_ sample: NodeMetricSample, for key: String) {
+        var ring = samples[key] ?? []
         ring.append(sample)
         if ring.count > Self.capacity {
             ring.removeFirst(ring.count - Self.capacity)
         }
-        samples[fingerprint] = ring
+        samples[key] = ring
     }
 }

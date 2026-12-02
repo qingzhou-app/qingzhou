@@ -70,10 +70,16 @@ extension AppState {
         ipRefreshGeneration = token
         let network = measurementNetworkID
         let configuration = isVPNRunning && appliedTunnelConfiguration?.mode != .direct ? appliedTunnelConfiguration?.id : nil
+        #if os(macOS)
+        let suppressDirectLookup = isVPNRunning && (settings.splitExitEnabled || settings.guardRelayEnabled)
+        #else
+        let suppressDirectLookup = false
+        #endif
         directIPInfo = nil; proxyIPInfo = nil; publicIPInfo = nil
         directIPFailed = false; proxyIPFailed = false
         // Both requests run independently; failure of one never substitutes the other's result.
         let directTask = Task { @MainActor in
+            guard !suppressDirectLookup else { return }
             do {
                 let info = try await direct()
                 guard !Task.isCancelled, self.ipRefreshGeneration == token, self.measurementNetworkID == network else { return }
@@ -92,6 +98,7 @@ extension AppState {
                 guard !Task.isCancelled, self.ipRefreshGeneration == token, self.measurementNetworkID == network,
                       self.isVPNRunning, self.appliedTunnelConfiguration?.id == configuration else { return }
                 self.proxyIPInfo = info; self.publicIPInfo = info
+                self.syncEffectiveLanguage()
                 #if os(macOS)
                 // 跟随出口地区：拿到出口时区后，请求 guard 改系统时区（root）。
                 // 只在用户开了开关且确实有出口时区时触发；拿到 nil 就不发指令。
@@ -116,5 +123,6 @@ extension AppState {
         ipRefreshGeneration = UUID()
         directIPInfo = nil; proxyIPInfo = nil; publicIPInfo = nil
         directIPFailed = false; proxyIPFailed = false
+        syncEffectiveLanguage()
     }
 }

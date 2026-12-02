@@ -44,6 +44,12 @@ public enum TunnelAppGroup {
         return try? String(contentsOf: url, encoding: .utf8)
     }
 
+    /// 隧道停止或启动失败时移除持久化配置文件，避免凭据/拓扑残留在磁盘。
+    public static func clearXrayConfig() {
+        guard let url = configURL else { return }
+        try? FileManager.default.removeItem(at: url)
+    }
+
     // MARK: - xray 工作目录（geo 文件、mph cache 等）
 
     /// xray 内部用的工作目录。geosite.dat / geoip.dat / mph.cache 都放在这。

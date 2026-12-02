@@ -20,7 +20,11 @@ public struct NodeDetailView: View {
     /// 别每帧重算，同 NodeRateParser 预编译正则的教训）。测速/经代理测速改了数据后
     /// 在按钮回调里刷新。
     @State private var scoreBreakdown: NodeScorer.Score?
+    @State private var showDeleteConfirm = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var palette: JinghaiPalette { JinghaiPalette(colorScheme: colorScheme) }
 
     public init(state: AppState, node: Node) {
         self.state = state
@@ -29,17 +33,31 @@ public struct NodeDetailView: View {
 
     public var body: some View {
         Form {
-            identitySection
-            diagnosticSection
             scoreSection
+            diagnosticSection
             basicSection
             credentialSection
             parametersSection
             stateSection
+            identitySection
             footerSection
         }
+        .jinghaiListSurface()
         .formStyle(.grouped)
         .navigationTitle(draft.name.isEmpty ? L("节点详情") : draft.name)
+        .confirmationDialog(
+            "确定删除此节点？",
+            isPresented: $showDeleteConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("删除节点", role: .destructive) {
+                state.removeNode(draft)
+                dismiss()
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("将删除节点「\(draft.name)」，此操作不可撤销。")
+        }
         .onAppear { scoreBreakdown = state.scoreForAutoSelect(draft) }
         .onChange(of: state.measurementNetworkID) {
             if let live = state.nodes.first(where: { $0.id == draft.id }) {
@@ -119,16 +137,18 @@ public struct NodeDetailView: View {
     private var identitySection: some View {
         Section("身份") {
             LabeledContent("协议", value: draft.protocolType.rawValue.uppercased())
-            LabeledContent("ID", value: draft.id.uuidString)
-                .font(.caption2.monospaced())
-            LabeledContent("指纹", value: AppliedTunnelConfiguration.digest(draft))
-                .font(.caption2.monospaced())
-                .lineLimit(1)
             if let subId = draft.subscriptionId,
                let sub = state.subscriptions.first(where: { $0.id == subId }) {
                 LabeledContent("来源订阅", value: sub.name)
             } else {
                 LabeledContent("来源", value: L("手动添加"))
+            }
+            DisclosureGroup("技术元数据") {
+                LabeledContent("ID", value: draft.id.uuidString)
+                    .font(.caption2.monospaced())
+                LabeledContent("指纹", value: AppliedTunnelConfiguration.digest(draft))
+                    .font(.caption2.monospaced())
+                    .lineLimit(1)
             }
         }
     }
@@ -143,12 +163,12 @@ public struct NodeDetailView: View {
                     Spacer()
                     Text(String(format: L("%lld 分"), Int(s.total.rounded())))
                         .font(.title3.weight(.bold).monospacedDigit())
-                        .foregroundStyle(.tint)
+                        .foregroundStyle(palette.accent)
                 }
-                dimensionRow(L("延迟"), comp: s.latency, color: .blue)
-                dimensionRow(L("稳定性"), comp: s.stability, color: .green)
-                dimensionRow(L("带宽"), comp: s.bandwidth, color: .purple)
-                dimensionRow(L("成本"), comp: s.cost, color: .orange)
+                dimensionRow(L("延迟"), comp: s.latency, color: palette.accent)
+                dimensionRow(L("稳定性"), comp: s.stability, color: palette.connected)
+                dimensionRow(L("带宽"), comp: s.bandwidth, color: palette.waveDown)
+                dimensionRow(L("成本"), comp: s.cost, color: palette.moonAccent)
                 Text("自动择优按此综合评分选节点：延迟 / 稳定性 / 带宽 / 成本四维各归一到 0–100 分再加权求和。每维右侧是它的得分与权重，权重由「设置 → 择优偏好」的档位决定。")
                     .font(.caption2).foregroundStyle(.secondary)
             } else {
@@ -265,8 +285,14 @@ public struct NodeDetailView: View {
                             draft.parameters.removeValue(forKey: entry.key)
                         } label: {
                             Image(systemName: "minus.circle")
+                                #if os(iOS)
+                                .frame(minWidth: 44, minHeight: 44)
+                                #endif
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.borderless)
+                        .foregroundStyle(palette.danger)
+                        .accessibilityLabel("删除参数 \(entry.key)")
                     }
                 }
             }
@@ -285,8 +311,13 @@ public struct NodeDetailView: View {
                     newParamValue = ""
                 } label: {
                     Image(systemName: "plus.circle")
+                        #if os(iOS)
+                        .frame(minWidth: 44, minHeight: 44)
+                        #endif
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
+                .accessibilityLabel("添加参数")
                 .disabled(newParamKey.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
@@ -345,8 +376,7 @@ public struct NodeDetailView: View {
     private var footerSection: some View {
         Section {
             Button(role: .destructive) {
-                state.removeNode(draft)
-                dismiss()
+                showDeleteConfirm = true
             } label: {
                 Label("删除节点", systemImage: "trash")
             }

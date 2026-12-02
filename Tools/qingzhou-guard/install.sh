@@ -50,6 +50,8 @@ printf '%s' "$CONTROL_PORT" > "$BASE/control-port"
 chmod 644 "$BASE/control-port"
 
 echo "==> 中继认证（转发与控制凭据分离，仅 root 可读）"
+OLD_UMASK="$(umask)"
+umask 077
 FU=""
 FP=""
 CU=""
@@ -120,9 +122,14 @@ if [ -z "$TARGET_HOME" ]; then
 fi
 GROUP_DIR="$TARGET_HOME/Library/Group Containers/group.com.sbraveyoung.qingzhou"
 if [ -d "$GROUP_DIR" ]; then
-  python3 - "$PORT" "$FU" "$FP" "$CONTROL_PORT" "$CU" "$CP" "$GROUP_DIR/guard-relay.json" <<'PY'
-import json, sys
-port, fu, fp, cport, cu, cp, out_path = sys.argv[1:8]
+  if printf '%s\0%s\0%s\0%s\0%s\0%s' "$PORT" "$FU" "$FP" "$CONTROL_PORT" "$CU" "$CP" | python3 - "$GROUP_DIR/guard-relay.json" "$TARGET_USER" <<'PY'
+import json, os, pwd, secrets, sys
+
+out_path, target_user = sys.argv[1], sys.argv[2]
+fields = sys.stdin.buffer.read().split(b"\0")
+if len(fields) != 6:
+    sys.exit(1)
+port, fu, fp, cport, cu, cp = (b.decode("utf-8") for b in fields)
 payload = {
     "host": "127.0.0.1",
     "port": int(port),
@@ -132,15 +139,42 @@ payload = {
     "controlUsername": cu,
     "controlPassword": cp,
 }
-with open(out_path, "w", encoding="utf-8") as f:
-    json.dump(payload, f, separators=(",", ":"))
+raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+parent = os.path.dirname(out_path)
+tmp_path = os.path.join(parent, f".guard-relay.{os.getpid()}.{secrets.token_hex(6)}.tmp")
+fd = os.open(tmp_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+try:
+    with os.fdopen(fd, "wb") as f:
+        f.write(raw)
+        f.flush()
+        os.fsync(f.fileno())
+    try:
+        pw = pwd.getpwnam(target_user)
+        os.chown(tmp_path, pw.pw_uid, -1)
+    except KeyError:
+        pass
+    os.chmod(tmp_path, 0o600)
+    os.replace(tmp_path, out_path)
+except Exception:
+    try:
+        os.unlink(tmp_path)
+    except OSError:
+        pass
+    raise
 PY
-  chown "$TARGET_USER" "$GROUP_DIR/guard-relay.json"
-  chmod 600 "$GROUP_DIR/guard-relay.json"
-  echo "    已写入 ${GROUP_DIR}/guard-relay.json（属主 ${TARGET_USER}）"
+  then
+    chown "$TARGET_USER" "$GROUP_DIR/guard-relay.json" 2>/dev/null || true
+    chmod 600 "$GROUP_DIR/guard-relay.json" 2>/dev/null || true
+    echo "    已写入 ${GROUP_DIR}/guard-relay.json（属主 ${TARGET_USER}）"
+  else
+    echo "    ⚠️ 写入 guard-relay.json 失败" >&2
+    umask "$OLD_UMASK"
+    exit 1
+  fi
 else
   echo "    ⚠️ 未找到 App Group 容器（先运行一次轻舟 App 再重跑本脚本），否则 App 读不到凭据"
 fi
+umask "$OLD_UMASK"
 
 echo "==> LaunchDaemon"
 cat > "$PLIST" <<PLISTEOF

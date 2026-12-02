@@ -3,18 +3,47 @@ import QingzhouCore
 
 struct SettingsRuleSourceSection: View {
     @Bindable var state: AppState
+    @State private var isRefreshing = false
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let palette = JinghaiPalette(colorScheme: colorScheme)
         Section("规则源") {
             TextField(
-                "Rule source URL",
+                "规则源 URL",
                 text: state.setting(\.ruleSourceURL).mapURL()
             )
             .font(.caption.monospaced())
             Button {
-                Task { await state.refreshRemoteRules() }
+                Task {
+                    isRefreshing = true
+                    await state.refreshRemoteRules()
+                    isRefreshing = false
+                }
             } label: {
-                Label("立即刷新", systemImage: "arrow.clockwise")
+                if isRefreshing {
+                    HStack(spacing: 6) {
+                        ProgressView().controlSize(.small)
+                        Text("正在刷新…")
+                    }
+                } else {
+                    Label("立即刷新", systemImage: "arrow.clockwise")
+                }
+            }
+            .disabled(isRefreshing)
+            switch state.remoteRulesStatus {
+            case .idle:
+                EmptyView()
+            case .loading:
+                EmptyView()
+            case let .success(at, count):
+                Text("\(count) 条 · \(at.formatted(.relative(presentation: .named)))")
+                    .font(.caption2)
+                    .foregroundStyle(palette.connected)
+            case let .failure(message):
+                Text(message)
+                    .font(.caption2)
+                    .foregroundStyle(palette.danger)
             }
         }
     }
@@ -25,8 +54,10 @@ struct SettingsRuleSourceSection: View {
 struct SettingsGeoDataSection: View {
     @Bindable var state: AppState
     @Environment(\.locale) private var locale
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let palette = JinghaiPalette(colorScheme: colorScheme)
         Section {
             LabeledContent("当前版本") {
                 if state.geoData.hasFullGeoIP, let info = state.geoData.info {
@@ -67,7 +98,7 @@ struct SettingsGeoDataSection: View {
                     Text(message).font(.caption).foregroundStyle(.secondary)
                 }
                 if case .failed(let message) = state.geoData.phase {
-                    Text(message).font(.caption).foregroundStyle(.red)
+                    Text(message).font(.caption).foregroundStyle(palette.danger)
                 }
             }
         } header: {

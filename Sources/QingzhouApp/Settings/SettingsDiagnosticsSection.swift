@@ -10,8 +10,10 @@ import QingzhouCore
 /// （数字和采样时间在同一个文件里）。「扩展尚未上报」= 文件根本不存在。
 struct SettingsDiagnosticsSection: View {
     @Bindable var state: AppState
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let palette = JinghaiPalette(colorScheme: colorScheme)
         Section("诊断") {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 if let mem = state.tunnelMemory {
@@ -29,16 +31,16 @@ struct SettingsDiagnosticsSection: View {
                             ? memoryCaption(mem)
                             : idleMemoryCaption(mem))
                             .font(.caption2)
-                            .foregroundStyle(live && mem.warningCount > 0 ? .orange : .secondary)
+                            .foregroundStyle(live && mem.warningCount > 0 ? palette.warning : palette.secondaryText)
                         // 采样诊断（扩展带出的失败/降级原因）—— 用户截图这一行就能远程定位
                         if let err = mem.error {
                             Text("采样诊断：\(err)")
                                 .font(.caption2.monospaced())
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(palette.warning)
                         }
                         Text("上次采样：\(Self.ageText(age))")
                             .font(.caption2)
-                            .foregroundStyle(live ? AnyShapeStyle(.secondary) : AnyShapeStyle(.orange))
+                            .foregroundStyle(live ? palette.secondaryText : palette.warning)
                     }
                 } else {
                     VStack(alignment: .leading, spacing: 4) {

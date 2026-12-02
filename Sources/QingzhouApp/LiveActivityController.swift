@@ -69,7 +69,7 @@ public final class LiveActivityController {
         do {
             activity = try Activity.request(
                 attributes: attributes,
-                content: ActivityContent(state: state, staleDate: nil),
+                content: ActivityContent(state: state, staleDate: Date().addingTimeInterval(90)),
                 pushType: nil
             )
         } catch {
@@ -105,7 +105,7 @@ public final class LiveActivityController {
     #if os(iOS)
     private func fireUpdate(_ activity: Activity<QingzhouActivityAttributes>, _ state: QingzhouActivityContentState) {
         let box = ActivityBox(activity: activity)
-        let content = ActivityContent(state: state, staleDate: nil)
+        let content = ActivityContent(state: state, staleDate: Date().addingTimeInterval(90))
         Task { await box.activity.update(content) }
     }
 

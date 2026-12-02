@@ -24,30 +24,40 @@ public struct QRCodeScannerView: UIViewControllerRepresentable {
 
     public func updateUIViewController(_ uiViewController: ScannerViewController, context: Context) { }
 
+    private final class CaptureSessionBox: @unchecked Sendable {
+        let session = AVCaptureSession()
+    }
+
     public final class ScannerViewController: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
         var onScan: ((String) -> Void)?
         var onError: ((String) -> Void)?
-        private let session = AVCaptureSession()
+        private let sessionBox = CaptureSessionBox()
+        private var session: AVCaptureSession { sessionBox.session }
+        private let sessionQueue = DispatchQueue(label: "com.sbraveyoung.qingzhou.qr-session")
         private var previewLayer: AVCaptureVideoPreviewLayer?
+        private var isCameraConfigured = false
+        private var didEmitScan = false
 
         public override func viewDidLoad() {
             super.viewDidLoad()
             view.backgroundColor = .black
-            setupCamera()
+            checkAuthorizationAndSetupCamera()
         }
 
         public override func viewWillAppear(_ animated: Bool) {
             super.viewWillAppear(animated)
-            if !session.isRunning {
-                DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-                    self?.session.startRunning()
-                }
-            }
+            didEmitScan = false
+            startSessionIfNeeded()
         }
 
         public override func viewWillDisappear(_ animated: Bool) {
             super.viewWillDisappear(animated)
-            if session.isRunning { session.stopRunning() }
+            let box = sessionBox
+            sessionQueue.async {
+                if box.session.isRunning {
+                    box.session.stopRunning()
+                }
+            }
         }
 
         public override func viewDidLayoutSubviews() {
@@ -55,7 +65,41 @@ public struct QRCodeScannerView: UIViewControllerRepresentable {
             previewLayer?.frame = view.bounds
         }
 
+        private func checkAuthorizationAndSetupCamera() {
+            switch AVCaptureDevice.authorizationStatus(for: .video) {
+            case .authorized:
+                setupCamera()
+            case .notDetermined:
+                AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
+                    DispatchQueue.main.async {
+                        guard let self else { return }
+                        if granted {
+                            self.setupCamera()
+                            self.startSessionIfNeeded()
+                        } else {
+                            self.onError?(L("请在系统设置中允许访问相机"))
+                        }
+                    }
+                }
+            case .denied, .restricted:
+                onError?(L("请在系统设置中允许访问相机"))
+            @unknown default:
+                onError?(L("请在系统设置中允许访问相机"))
+            }
+        }
+
+        private func startSessionIfNeeded() {
+            guard isCameraConfigured, !didEmitScan else { return }
+            let box = sessionBox
+            sessionQueue.async {
+                if !box.session.isRunning {
+                    box.session.startRunning()
+                }
+            }
+        }
+
         private func setupCamera() {
+            guard !isCameraConfigured else { return }
             guard let device = AVCaptureDevice.default(for: .video) else {
                 onError?(L("没有可用摄像头")); return
             }
@@ -78,6 +122,7 @@ public struct QRCodeScannerView: UIViewControllerRepresentable {
                 layer.frame = view.bounds
                 view.layer.addSublayer(layer)
                 previewLayer = layer
+                isCameraConfigured = true
             } catch {
                 onError?("\(error)")
             }
@@ -91,8 +136,15 @@ public struct QRCodeScannerView: UIViewControllerRepresentable {
             guard let obj = metadataObjects.first as? AVMetadataMachineReadableCodeObject,
                   let value = obj.stringValue else { return }
             Task { @MainActor [weak self] in
-                self?.session.stopRunning()
-                self?.onScan?(value)
+                guard let self, !self.didEmitScan else { return }
+                self.didEmitScan = true
+                let box = self.sessionBox
+                self.sessionQueue.async {
+                    if box.session.isRunning {
+                        box.session.stopRunning()
+                    }
+                }
+                self.onScan?(value)
             }
         }
     }

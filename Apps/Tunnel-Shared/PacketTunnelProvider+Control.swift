@@ -49,6 +49,7 @@ extension PacketTunnelProvider {
         }
         _ = XrayCore.stop()
         tearDownBridge()
+        reloadWidgets()
         cancelTunnelWithError(nil)
     }
 
@@ -160,18 +161,9 @@ extension PacketTunnelProvider {
         sessionInfo.withLock { _ in health.withLock { $0.isSwitching = true } }
         do {
             let outboundsJSON = try resolveOutboundsJSON(nodeJSON: nodeJSON, shareLink: shareLink)
-            guard let data = outboundsJSON.data(using: .utf8),
-                  var arr = try JSONSerialization.jsonObject(with: data) as? [[String: Any]],
-                  !arr.isEmpty else {
-                throw NSError(domain: "com.sbraveyoung.qingzhou.tunnel", code: 1008,
-                              userInfo: [NSLocalizedDescriptionKey: "节点转换结果为空"])
-            }
-            // 与 XrayConfigComposer 同一约定：第一个 outbound 是节点本体，tag = "proxy"
-            var outbound = arr[0]
-            outbound["tag"] = "proxy"
-            let outboundJSON = String(
-                data: try JSONSerialization.data(withJSONObject: outbound),
-                encoding: .utf8) ?? "{}"
+            // 与 XrayConfigComposer 共用抽取与清洗：解包 {"outbounds":[...]}、剥除 sendThrough / allowInsecure、
+            // 设 tag = "proxy" 并附加长连接 TCP keepalive。
+            let outboundJSON = try XrayConfigComposer.extractPrimaryProxyOutboundJSON(from: outboundsJSON)
             try XrayCore.switchOutbound(outboundJSON: outboundJSON)
             // 只有Go确认换出口成功才提交。失败保持旧配置；模式和routing继承当前实例。
             sessionInfo.withLock { current in
@@ -262,8 +254,9 @@ extension PacketTunnelProvider {
             let nodeJSON = obj["nodeJSON"] ?? ""
             let url = obj["url"] ?? ConnectivityProbe.defaultProxiedTarget
             let timeout = min(max(Int(obj["timeout"] ?? "") ?? 5, 1), 15)
+            let replyBox = UncheckedSendableBox(value: completionHandler)
             probeQueue.async { [weak self] in
-                guard let self else { completionHandler?(nil); return }
+                guard let self else { replyBox.value?(nil); return }
                 let payload: [String: Any]
                 switch self.performPing(nodeJSON: nodeJSON, url: url, timeoutSeconds: timeout) {
                 case .success(let ms):
@@ -272,7 +265,7 @@ extension PacketTunnelProvider {
                     payload = ["ok": false, "error": error.localizedDescription,
                                "failureKind": ((error as? ProxyProbeError)?.kind ?? .unavailable).rawValue]
                 }
-                completionHandler?(try? JSONSerialization.data(withJSONObject: payload))
+                replyBox.value?(try? JSONSerialization.data(withJSONObject: payload))
             }
         case "testNode":
             // 配置预检：热切换前主 App 先问一声「新配置合法吗」，不合法就不拆在跑的隧道。
@@ -288,8 +281,9 @@ extension PacketTunnelProvider {
             let hopNodeJSON = obj["hopNodeJSON"] ?? ""
             let guardRelayJSON = obj["guardRelayJSON"] ?? ""
             let splitExitPolicyGroupsJSON = obj["splitExitPolicyGroupsJSON"] ?? ""
+            let replyBox = UncheckedSendableBox(value: completionHandler)
             probeQueue.async { [weak self] in
-                guard let self else { completionHandler?(nil); return }
+                guard let self else { replyBox.value?(nil); return }
                 let payload: [String: Any]
                 if let error = self.performTest(
                     nodeJSON: nodeJSON,
@@ -307,7 +301,7 @@ extension PacketTunnelProvider {
                 } else {
                     payload = ["ok": true]
                 }
-                completionHandler?(try? JSONSerialization.data(withJSONObject: payload))
+                replyBox.value?(try? JSONSerialization.data(withJSONObject: payload))
             }
         default:
             completionHandler?(nil)

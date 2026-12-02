@@ -13,6 +13,9 @@ public struct LogsView: View {
     /// 底层日志总条数（未过滤）。用来区分「一条日志都没有」和「过滤后没有匹配」两种空态。
     @State private var totalCount: Int = 0
     @State private var showClearConfirm = false
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var palette: JinghaiPalette { JinghaiPalette(colorScheme: colorScheme) }
 
     public init(state: AppState) { self.state = state }
 
@@ -47,10 +50,13 @@ public struct LogsView: View {
                         }
                         Text(entry.message).font(.system(.caption, design: .monospaced))
                     }
+                    .listRowBackground(palette.cardFill)
                 }
+                .scrollContentBackground(.hidden)
             }
         }
-        .navigationTitle(AppSection.logs.localizedTitle(language: state.settings.language))
+        .background(JinghaiCanvasBackground())
+        .navigationTitle(AppSection.logs.localizedTitle(language: state.effectiveLanguage))
         .searchable(text: $keyword)
         .toolbar {
             ToolbarItem {
@@ -168,11 +174,11 @@ public struct LogsView: View {
 
     private func color(for level: LogLevel) -> Color {
         switch level {
-        case .error: return .red
-        case .warn:  return .orange
-        case .info:  return .primary
-        case .debug: return .secondary
-        case .all:   return .secondary
+        case .error: return palette.danger
+        case .warn:  return palette.warning
+        case .info:  return palette.primaryText
+        case .debug: return palette.secondaryText
+        case .all:   return palette.secondaryText
         }
     }
 }
@@ -183,7 +189,7 @@ enum LogExportText {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return entries
-            .map { "\(f.string(from: $0.timestamp)) [\($0.level.rawValue)] [\($0.category)] \($0.message)" }
+            .map { "\(f.string(from: $0.timestamp)) [\($0.level.rawValue)] [\($0.category)] \(LogSanitizer.redact($0.message))" }
             .joined(separator: "\n") + "\n"
     }
 

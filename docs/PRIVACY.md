@@ -1,7 +1,7 @@
 # 轻舟 隐私政策 / Qingzhou Privacy Policy
 
 > 生效日期 / Effective Date：2026-07-03
-> 最后更新 / Last Updated：2026-10-12
+> 最后更新 / Last Updated：2026-12-02
 
 ---
 
@@ -41,7 +41,9 @@
 
 应用默认开启 **iCloud 配置镜像**：当你登录 iCloud 且开启 iCloud Drive 时，订阅 URL、节点配置（包括连接凭据）、自定义规则和设置会写入你个人 iCloud Drive 的「轻舟」文档容器，并保留最多五份滚动历史。你可以在设置中关闭镜像；关闭会停止后续同步，不会自动删除云端文件。如需删除已有云端配置，请在「文件」App / Finder 的 iCloud Drive 中删除「轻舟」里的配置文件和 backups 目录。该文档为 JSON，应用没有额外加密，能访问该文档的人也能读取节点凭据。我们不运营这个存储服务，也无法访问你的个人 iCloud 配置。
 
-以下诊断数据只保留在设备本地，不放入配置镜像：连接与域名访问记录、域名每日汇总、规则命中统计、节点测速历史、被动带宽与扩展内存统计。它们用于连接分析、择优与排障，不发送给开发者。系统 iCloud 设备备份是另外一项 Apple 功能，其范围由你的系统设置决定。
+以下诊断数据只保留在设备本地，不放入配置镜像：连接与域名访问记录、域名每日汇总、规则命中统计、节点测速历史、被动带宽与扩展内存统计。它们用于连接分析、择优与排障，不发送给开发者；本地存储目录与扩展共享诊断文件已设置 `isExcludedFromBackup = true`，避免进入系统设备备份。此外，日志导出与调试用运行配置转储在写入或复制前会对密码、UUID、密钥与令牌做脱敏处理。系统 iCloud 设备备份的其余范围由你的系统设置决定。
+
+按照 Apple 隐私清单规范（`PrivacyInfo.xcprivacy`），本应用声明 `NSPrivacyTracking = false`（不跨应用追踪）、不收集用户数据，仅因读取本地文件修改时间与进程/系统运行时间差而使用 `NSPrivacyAccessedAPICategoryFileTimestamp`（`C617.1`）与 `NSPrivacyAccessedAPICategorySystemBootTime`（`35F9.1`）。
 
 ### 四、网络传输的数据
 
@@ -49,9 +51,9 @@
 
 1. **你自己配置的订阅源 URL**：刷新节点列表时会向这个 URL 发起 HTTPS 请求。请求内容仅包含 User-Agent 头,不带任何个人信息。
 2. **你选中的代理节点服务器**：开启 VPN 后,你的网络流量会通过这台服务器转发。这台服务器由你自己选择和信任,**我们不运营、不监控、不记录**任何经过它的流量。
-3. **公共 DNS 解析服务**：默认配置使用 Google `8.8.8.8` 与 Cloudflare `1.1.1.1` 解析域名,规则模式下国内域名会经过阿里 `223.5.5.5` 解析。这些是公共 DNS 服务,我们不与他们共享任何个人信息,他们的隐私政策见各自官网。
+3. **公共 DNS 解析服务**：默认配置使用 Google `8.8.8.8` 与 Cloudflare `1.1.1.1` 解析域名,规则模式下国内域名会经过阿里 `223.5.5.5` 解析。其中测速前的仅 IPv6 域名探测（`probeIPv6OnlyDomains`）默认关闭，仅在你主动开启后才会向阿里公共 DoH（`223.5.5.5`）查询节点主机名是否有 AAAA/A 记录。这些是公共 DNS 服务,我们不与他们共享任何个人信息,他们的隐私政策见各自官网。
 
-4. **辅助请求**：公网 IP 信息查询、测速目标、App Store 版本查询、规则与 geo 数据下载会请求相应公开服务；请求目的在对应功能中显示。这些服务可看到网络请求的来源 IP 及所请求的资源，应用不会附带设备标识符或上传本地访问历史。订阅 URL 和节点凭据只用于你配置的订阅/节点服务及上文所述个人 iCloud 配置镜像。
+4. **辅助请求**：公网 IP 信息查询、测速目标、App Store 版本查询（按本地商店地区码查询且不附带设备标识符）、规则与 geo 数据下载会请求相应公开服务；请求目的在对应功能中显示。这些服务可看到网络请求的来源 IP 及所请求的资源，应用不会附带设备标识符或上传本地访问历史。订阅 URL 和节点凭据只用于你配置的订阅/节点服务及上文所述个人 iCloud 配置镜像。
 
 ### 五、第三方服务
 
@@ -119,7 +121,9 @@ The following data is stored locally. Configuration may also be mirrored as desc
 
 **iCloud configuration mirroring is enabled by default.** When you are signed in to iCloud with iCloud Drive enabled, subscription URLs, node configuration (including connection credentials), custom rules, and settings are mirrored to the Qingzhou document container in your personal iCloud Drive, with up to five rolling versions. You can disable mirroring in Settings. This stops future synchronization and does not automatically delete existing cloud files. To remove them, delete the configuration document and backups directory from Qingzhou in Files / Finder. The document is JSON without additional application encryption; anyone with access to it can read the node credentials. We do not operate this storage service or have access to your personal iCloud configuration.
 
-Connection and domain access records, daily domain summaries, rule-hit counters, node measurements, observed bandwidth, and extension memory diagnostics remain local and are excluded from the configuration mirror. They support analysis, selection, and troubleshooting and are not sent to the developer. System iCloud device backup is a separate Apple feature governed by your system settings.
+Connection and domain access records, daily domain summaries, rule-hit counters, node measurements, observed bandwidth, and extension memory diagnostics remain local and are excluded from the configuration mirror. They support analysis, selection, and troubleshooting and are not sent to the developer; local persistence and tunnel diagnostic files are marked `isExcludedFromBackup = true`, and exported logs and redacted diagnostic xray configurations mask passwords, UUIDs, keys, and tokens before display or sharing. Other system iCloud device backup scope is governed by your system settings.
+
+In our Apple Privacy Manifest (`PrivacyInfo.xcprivacy`), the App declares `NSPrivacyTracking = false`, declares no collected data types, and limits accessed API categories to `NSPrivacyAccessedAPICategoryFileTimestamp` (`C617.1`) and `NSPrivacyAccessedAPICategorySystemBootTime` (`35F9.1`).
 
 ### 4. Data transmitted over the network
 
@@ -127,9 +131,9 @@ To perform proxy duties, the App makes network requests to:
 
 1. **Your subscription URL** — HTTPS request to refresh node list. Only carries a User-Agent header.
 2. **Your chosen proxy server** — Your traffic flows through this server, chosen and trusted by you. **We do not operate, monitor, or log** any traffic through it.
-3. **Public DNS resolvers** — Google `8.8.8.8` and Cloudflare `1.1.1.1` by default; AliDNS `223.5.5.5` for Chinese domains in rule mode. We do not share any personal information with these services.
+3. **Public DNS resolvers** — Google `8.8.8.8` and Cloudflare `1.1.1.1` by default; AliDNS `223.5.5.5` for Chinese domains in rule mode. Opt-in IPv6-only DoH probing (`probeIPv6OnlyDomains`, disabled by default) only queries AliDNS (`223.5.5.5`) for configured node hostnames when explicitly enabled. We do not share any personal information with these services.
 
-4. **Supporting requests** — Public IP lookups, test targets, App Store version checks, and rule / geo-data downloads contact the relevant public services. Those services may observe the source IP and requested resource. The App does not attach device identifiers or upload local browsing history. Subscription URLs and node credentials are used for your configured services and the personal iCloud configuration mirror described above.
+4. **Supporting requests** — Public IP lookups, test targets, App Store version checks (using storefront region only, without device identifiers), and rule / geo-data downloads contact the relevant public services. Those services may observe the source IP and requested resource. The App does not attach device identifiers or upload local browsing history. Subscription URLs and node credentials are used for your configured services and the personal iCloud configuration mirror described above.
 
 ### 5. Third-party services
 

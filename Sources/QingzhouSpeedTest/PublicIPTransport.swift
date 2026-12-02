@@ -50,7 +50,7 @@ private final class PublicIPTLSRequest: @unchecked Sendable {
     func run() async throws -> Data {
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
-                queue.async {
+                queue.async { [self] in
                     if let finished = self.finished { continuation.resume(with: finished); return }
                     self.continuation = continuation
                     self.connection.stateUpdateHandler = { [weak self] state in
@@ -67,7 +67,9 @@ private final class PublicIPTLSRequest: @unchecked Sendable {
                         }
                     }
                     self.connection.start(queue: self.queue)
-                    self.queue.asyncAfter(deadline: .now() + 8) { self.finish(.failure(URLError(.timedOut))) }
+                    self.queue.asyncAfter(deadline: .now() + 8) { [weak self] in
+                        self?.finish(.failure(URLError(.timedOut)))
+                    }
                 }
             }
         } onCancel: {

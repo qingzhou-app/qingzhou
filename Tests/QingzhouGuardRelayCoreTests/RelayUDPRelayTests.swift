@@ -24,10 +24,10 @@ final class RelayUDPRelayTests: XCTestCase {
         let decodedV4 = try XCTUnwrap(SOCKS5UDPPacket.decode(v4Packet))
         XCTAssertEqual(decodedV4.port, 443)
         XCTAssertEqual(decodedV4.payload, Data("quic".utf8))
-        guard case .ipv4(_, let ipStr) = decodedV4.destination else {
+        guard case .ipv4 = decodedV4.destination else {
             return XCTFail("expected ipv4")
         }
-        XCTAssertEqual(ipStr, "203.0.113.42")
+        XCTAssertEqual(decodedV4.destination.formattedHost, "203.0.113.42")
 
         // Domain ATYP=0x03
         let domain = "hy.example.com"
@@ -47,10 +47,10 @@ final class RelayUDPRelayTests: XCTestCase {
         let decodedV6 = try XCTUnwrap(SOCKS5UDPPacket.decode(v6Packet))
         XCTAssertEqual(decodedV6.port, 8443)
         XCTAssertEqual(decodedV6.payload, Data([1, 2, 3]))
-        guard case .ipv6(_, let v6Str) = decodedV6.destination else {
+        guard case .ipv6 = decodedV6.destination else {
             return XCTFail("expected ipv6")
         }
-        XCTAssertEqual(v6Str, "2001:db8::1")
+        XCTAssertEqual(decodedV6.destination.formattedHost, "2001:db8::1")
 
         // Reject FRAG != 0, bad RSV, port == 0, truncated header
         var frag = v4Packet

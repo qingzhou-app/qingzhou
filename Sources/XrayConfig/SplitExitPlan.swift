@@ -249,17 +249,7 @@ public struct SplitExitPlan {
         // 中继放在 hop 之后：hop 的拨号也要走它，否则 uid 501 的出站仍会直连外网，
         // 断网开关一旦启用就会把这条链路拦掉。
         if let relay {
-            var relayOutbound: [String: Any] = [
-                "tag": Tag.relay,
-                "protocol": "socks",
-                "settings": ["servers": [[
-                    "address": relay.host,
-                    "port": Int(relay.port),
-                    "users": [["user": relay.username, "pass": relay.password]]
-                ] as [String: Any]]] as [String: Any]
-            ]
-            relayOutbound = XrayLongConnectionOptions.attachTCPKeepalive(to: relayOutbound)
-            outbounds.append(relayOutbound)
+            outbounds.append(Self.relayOutbound(for: relay))
         }
 
         // 国内直连也是「从本机发出去的包」。不串中继的话，断网开关会把国内直连一起拦掉。
@@ -288,6 +278,18 @@ public struct SplitExitPlan {
         outbounds.append(["tag": Tag.reject, "protocol": "blackhole", "settings": [:] as [String: Any]])
         outbounds.append(["tag": Tag.dnsOut, "protocol": "dns"])
         return outbounds
+    }
+
+    static func relayOutbound(for relay: RelayEndpoint) -> [String: Any] {
+        XrayLongConnectionOptions.attachTCPKeepalive(to: [
+            "tag": Tag.relay,
+            "protocol": "socks",
+            "settings": ["servers": [[
+                "address": relay.host,
+                "port": Int(relay.port),
+                "users": [["user": relay.username, "pass": relay.password]]
+            ] as [String: Any]]] as [String: Any]
+        ])
     }
 
     /// 把 `dialerProxy` 合并进 streamSettings.sockopt，保留节点原有的 sockopt 字段。
@@ -406,12 +408,15 @@ public struct SplitExitPlan {
         rules.append(["type": "field", "ip": Self.reservedCIDRs, "outboundTag": Tag.direct])
 
         // 5) 海外域名分类 → 海外出口。必须在国内名单之前。
-        //    UDP 单独拒：出口没有可用 UDP，明确拒绝而不是让它漏到直连。
-        rules.append(["type": "field", "domain": ["geosite:geolocation-!cn"],
-                      "network": "tcp", "outboundTag": Tag.exit])
+        //    UDP 单独拒：出口没有可用 UDP，明确拒绝而不是让它漏到直连；关闭拒绝时 TCP+UDP 均走出口。
         if rejectOverseasUDP {
             rules.append(["type": "field", "domain": ["geosite:geolocation-!cn"],
+                          "network": "tcp", "outboundTag": Tag.exit])
+            rules.append(["type": "field", "domain": ["geosite:geolocation-!cn"],
                           "network": "udp", "outboundTag": Tag.reject])
+        } else {
+            rules.append(["type": "field", "domain": ["geosite:geolocation-!cn"],
+                          "network": "tcp,udp", "outboundTag": Tag.exit])
         }
 
         // 7) 国内域名 / 国内 IP → 直连。
@@ -444,13 +449,15 @@ public struct SplitExitPlan {
         for host in [exitNode.host, hopNode.host] where !Self.isIPLiteral(host) {
             nodeHosts.append("full:\(host.lowercased())")
         }
-        // 国内域名与直连策略组域名走国内 DNS，拿国内边缘 IP。
-        var domesticMatch = ["geosite:cn"] + nodeHosts
-        domesticMatch += lists.cnDomains.map { "domain:\($0)" }
-        domesticMatch += lists.cnDomainKeywords
+        // 国内域名与直连策略组域名走国内 DNS，拿国内边缘 IP（保持声明顺序并去重）。
+        var rawDomesticMatch = ["geosite:cn"] + nodeHosts
+        rawDomesticMatch += lists.cnDomains.map { "domain:\($0)" }
+        rawDomesticMatch += lists.cnDomainKeywords
         for group in policyGroups where group.isEnabled && group.target == .direct {
-            domesticMatch += Self.resolvedEntries(for: group).domains
+            rawDomesticMatch += Self.resolvedEntries(for: group).domains
         }
+        var seenDomestic = Set<String>()
+        let domesticMatch = rawDomesticMatch.filter { seenDomestic.insert($0).inserted }
 
         var servers: [Any] = ["fakedns"]
         for resolver in domesticResolvers {

@@ -7,9 +7,10 @@ import XrayCore
 extension PacketTunnelProvider {
     // MARK: - 流量统计上报
 
-    /// xray 起来后调：在独立队列上每秒算一次速率并写进 App Group。
+    /// xray 起来后调：在独立队列上立即上报首样本，之后每秒算一次速率并写进 App Group。
     func startStatsReporting() {
         lastReportAt = Date()
+        statsQueue.async { [weak self] in self?.reportTrafficStats() }
         let timer = DispatchSource.makeTimerSource(queue: statsQueue)
         timer.schedule(deadline: .now() + 1, repeating: 1)
         timer.setEventHandler { [weak self] in self?.reportTrafficStats() }
@@ -50,9 +51,13 @@ extension PacketTunnelProvider {
         if let data = try? encoder.encode(stats), let json = String(data: data, encoding: .utf8) {
             TunnelAppGroup.writeTrafficStats(json)
         }
-        // 顺便把 FakeDNS 映射（假 IP → 域名）写出去，主 App 用它把连接列表的假 IP 翻回域名
-        let map = fakeDNSMap.withLock { $0 }
-        if !map.isEmpty, let mData = try? JSONEncoder().encode(map),
+        // 仅在 FakeDNS 映射有新增/变化时写回 App Group，避免每秒无意义序列化。
+        let mapToWrite: [String: String]? = fakeDNSState.withLock { state in
+            guard state.dirty, !state.map.isEmpty else { return nil }
+            state.dirty = false
+            return state.map
+        }
+        if let map = mapToWrite, let mData = try? JSONEncoder().encode(map),
            let mJSON = String(data: mData, encoding: .utf8) {
             TunnelAppGroup.writeFakeDNSMap(mJSON)
         }
@@ -127,6 +132,7 @@ extension PacketTunnelProvider {
     /// **statsQueue 上跑**（healthDetector / lastHealthNotifiedAt 的唯一访问线程）。
     /// 首版**只检测 + 告警，绝不自动切数据面**（切换由主 App 用户一键触发）。
     private func feedNodeHealth(proxy: XrayOutboundStats.Counter, at now: Date) {
+        guard autoFailoverAlertEnabled, splitExitNodes.withLock({ $0 == nil }) else { return }
         // 读控制位 + 消费一次性的 baseline 重置请求（原子取回）。
         let control = healthControl.withLock { c -> (switching: Bool, reset: Bool, name: String) in
             let snap = (c.isSwitching, c.needsBaselineReset, c.nodeName)
@@ -257,8 +263,18 @@ extension PacketTunnelProvider {
     func captureFakeDNS(_ packet: Data) {
         let maps = FakeDNSResolver.mappingsFromIPPacket([UInt8](packet))
         guard !maps.isEmpty else { return }
-        fakeDNSMap.withLock { dict in
-            for m in maps { dict[m.ip] = m.domain }
+        fakeDNSState.withLock { state in
+            for m in maps {
+                if state.map[m.ip] == nil, state.map.count >= Self.fakeDNSMaxEntries {
+                    for k in Array(state.map.keys.prefix(1024)) {
+                        state.map.removeValue(forKey: k)
+                    }
+                }
+                if state.map[m.ip] != m.domain {
+                    state.map[m.ip] = m.domain
+                    state.dirty = true
+                }
+            }
         }
     }
 }

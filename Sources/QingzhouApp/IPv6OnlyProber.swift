@@ -26,17 +26,22 @@ actor IPv6OnlyProber {
         session = URLSession(configuration: config)
     }
 
+    /// DoH 端点选择：非显式国内域名绝不向国内解析器（223.5.5.5）发起查询，防止访问意图泄露。
+    nonisolated static func resolvers(allowDomesticResolver: Bool) -> [String] {
+        allowDomesticResolver ? ["223.5.5.5", "8.8.8.8"] : ["8.8.8.8"]
+    }
+
     /// 没查过则查并返回判定；查过 / 超上限 / 网络失败返回 nil（失败也记账，不重试）。
-    func classifyIfNew(host: String) async -> IPv6OnlyClassifier.Verdict? {
+    func classifyIfNew(host: String, allowDomesticResolver: Bool = false) async -> IPv6OnlyClassifier.Verdict? {
         guard checked.count < Self.sessionLimit, !checked.contains(host) else { return nil }
         checked.insert(host)
-        guard let a = await query(host: host, type: "A"),
-              let aaaa = await query(host: host, type: "AAAA") else { return nil }
+        guard let a = await query(host: host, type: "A", allowDomesticResolver: allowDomesticResolver),
+              let aaaa = await query(host: host, type: "AAAA", allowDomesticResolver: allowDomesticResolver) else { return nil }
         return IPv6OnlyClassifier.classify(aResponse: a, aaaaResponse: aaaa)
     }
 
-    private func query(host: String, type: String) async -> Data? {
-        for server in ["223.5.5.5", "8.8.8.8"] {
+    private func query(host: String, type: String, allowDomesticResolver: Bool) async -> Data? {
+        for server in Self.resolvers(allowDomesticResolver: allowDomesticResolver) {
             var comps = URLComponents()
             comps.scheme = "https"
             comps.host = server

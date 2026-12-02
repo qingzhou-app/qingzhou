@@ -88,8 +88,12 @@ func (c *qzDomainCollector) snapshot() qzDomainSnapshot {
 	return result
 }
 
+func qzIsTrackedRoute(route string) bool {
+	return route == "proxy" || route == "direct" || route == "exit" || route == "hop"
+}
+
 func (c *qzDomainCollector) wrap(link *transport.Link, inbound, route, domain string) {
-	if inbound != "tun-in" || (route != "proxy" && route != "direct") {
+	if inbound != "tun-in" || !qzIsTrackedRoute(route) {
 		return
 	}
 	counter := c.counter(domain, route)
@@ -104,7 +108,7 @@ func (c *qzDomainCollector) wrap(link *transport.Link, inbound, route, domain st
 type qzTrafficContextKey struct{}
 
 func qingzhouTrackDomain(ctx context.Context, link *transport.Link, inbound, route, domain string) context.Context {
-	if ctx.Value(qzTrafficContextKey{}) != nil || inbound != "tun-in" || (route != "proxy" && route != "direct") {
+	if ctx.Value(qzTrafficContextKey{}) != nil || inbound != "tun-in" || !qzIsTrackedRoute(route) {
 		return ctx
 	}
 	qzDomainTraffic.wrap(link, inbound, route, domain)

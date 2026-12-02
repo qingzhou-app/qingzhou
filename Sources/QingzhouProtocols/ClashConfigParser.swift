@@ -128,12 +128,12 @@ public enum ClashConfigParser {
         switch proto {
         case .trojan:
             node.password = raw["password"] as? String
-            if let sni = raw["sni"] as? String { node.parameters["sni"] = sni }
+            if let sni = firstNonEmptyString(raw["sni"], raw["servername"]) { node.parameters["sni"] = sni }
             if (raw["skip-cert-verify"] as? Bool) == true { node.parameters["allowInsecure"] = "1" }
 
         case .hysteria2:
             node.password = raw["password"] as? String
-            if let sni = raw["sni"] as? String { node.parameters["sni"] = sni }
+            if let sni = firstNonEmptyString(raw["sni"], raw["servername"]) { node.parameters["sni"] = sni }
             if (raw["skip-cert-verify"] as? Bool) == true { node.parameters["allowInsecure"] = "1" }
             // Clash.Meta hysteria2 扩展字段 → converter 认的 parameters 键。
             // 不映射 obfs = 带混淆的 hy2 节点走 Clash 订阅时握手必失败（机场兼容审计）。
@@ -159,12 +159,12 @@ public enum ClashConfigParser {
             node.alterId = intValue(raw["alterId"]) ?? 0
             node.cipher = (raw["cipher"] as? String) ?? "auto"
             if (raw["tls"] as? Bool) == true { node.parameters["tls"] = "tls" }
-            if let sni = raw["servername"] as? String { node.parameters["sni"] = sni }
+            if let sni = firstNonEmptyString(raw["servername"], raw["sni"]) { node.parameters["sni"] = sni }
 
         case .vless:
             node.uuid = raw["uuid"] as? String
             if (raw["tls"] as? Bool) == true { node.parameters["security"] = "tls" }
-            if let sni = raw["servername"] as? String { node.parameters["sni"] = sni }
+            if let sni = firstNonEmptyString(raw["servername"], raw["sni"]) { node.parameters["sni"] = sni }
             if let flow = raw["flow"] as? String, !flow.isEmpty { node.parameters["flow"] = flow }
             applyRealityOpts(raw, into: &node)   // 放最后：reality 覆盖上面的 security=tls
 
@@ -201,25 +201,37 @@ public enum ClashConfigParser {
     static func extractTransportParameters(_ raw: [String: Any]) -> [String: String] {
         var params: [String: String] = [:]
         if let net = raw["network"] as? String { params["net"] = net }
-        // alpn（数组）+ client-fingerprint —— 各协议通用，reality/tls 都要用（审计 P1）
+        // alpn（数组）+ client-fingerprint / fingerprint —— 各协议通用，reality/tls 都要用（审计 P1）
         if let alpn = raw["alpn"] as? [String], !alpn.isEmpty { params["alpn"] = alpn.joined(separator: ",") }
-        if let fp = raw["client-fingerprint"] as? String, !fp.isEmpty { params["fp"] = fp }
+        if let fp = firstNonEmptyString(raw["client-fingerprint"], raw["fingerprint"]) { params["fp"] = fp }
 
         if let ws = raw["ws-opts"] as? [String: Any] {
             if let path = ws["path"] as? String { params["path"] = path }
             if let headers = ws["headers"] as? [String: Any],
-               let host = headers["Host"] as? String { params["host"] = host }
+               let host = (headers["Host"] as? String)
+                ?? (headers.first(where: { $0.key.caseInsensitiveCompare("host") == .orderedSame })?.value as? String) {
+                params["host"] = host
+            }
         }
         if let grpc = raw["grpc-opts"] as? [String: Any] {
             if let svc = grpc["grpc-service-name"] as? String { params["serviceName"] = svc }
         }
         if let h2 = raw["h2-opts"] as? [String: Any] {
             if let path = h2["path"] as? String { params["path"] = path }
-            if let hosts = h2["host"] as? [String] {
+            if let hosts = h2["host"] as? [String], !hosts.isEmpty {
                 params["host"] = hosts.joined(separator: ",")
+            } else if let host = h2["host"] as? String, !host.isEmpty {
+                params["host"] = host
             }
         }
         return params
+    }
+
+    private static func firstNonEmptyString(_ candidates: Any?...) -> String? {
+        for candidate in candidates {
+            if let s = candidate as? String, !s.isEmpty { return s }
+        }
+        return nil
     }
 
     private static func intValue(_ any: Any?) -> Int? {

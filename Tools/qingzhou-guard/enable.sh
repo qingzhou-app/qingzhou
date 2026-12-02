@@ -14,6 +14,33 @@ BASE="/Library/Application Support/qingzhou-guard"
 ANCHOR="com.apple/qingzhou_guard"
 PORT="$(cat "$BASE/port" 2>/dev/null || echo 10808)"
 RENDERED="$BASE/qingzhou-guard.rendered.conf"
+LOCK_DIR="$BASE/.pf.lock"
+LOCK_HELD=0
+
+release_pf_lock() {
+  if [ "$LOCK_HELD" -eq 1 ]; then
+    rm -rf "$LOCK_DIR" 2>/dev/null || true
+    LOCK_HELD=0
+  fi
+}
+
+acquire_pf_lock() {
+  tries=0
+  while ! mkdir "$LOCK_DIR" 2>/dev/null; do
+    owner_pid="$(cat "$LOCK_DIR/pid" 2>/dev/null || true)"
+    if [ -n "$owner_pid" ] && ! kill -0 "$owner_pid" 2>/dev/null; then
+      rm -rf "$LOCK_DIR" 2>/dev/null || true
+      continue
+    fi
+    tries=$((tries + 1))
+    [ "$tries" -ge 50 ] && return 1
+    sleep 0.1
+  done
+  printf '%s\n' "$$" > "$LOCK_DIR/pid" 2>/dev/null || true
+  LOCK_HELD=1
+  return 0
+}
+trap release_pf_lock EXIT INT TERM
 
 if [ "$(id -u)" -ne 0 ]; then
   echo "需要 root：sudo sh \"$0\"" >&2
@@ -29,12 +56,18 @@ fi
 echo "    OK"
 
 echo "==> 2/5 找轻舟的隧道设备"
-TUN=""
-for dev in $(ifconfig -l 2>/dev/null); do
-  case "$dev" in
-    utun*) ifconfig "$dev" 2>/dev/null | grep -q 'inet 10\.0\.10\.1 ' && TUN="$dev" && break ;;
-  esac
-done
+TUN="$(ifconfig -a 2>/dev/null | awk '
+  /^[A-Za-z0-9_.-]+:/ {
+    dev = $1
+    sub(/:$/, "", dev)
+    in_utun = (dev ~ /^utun/)
+    next
+  }
+  in_utun && $1 == "inet" && $2 == "10.0.10.1" {
+    print dev
+    exit
+  }
+')"
 if [ -z "$TUN" ]; then
   echo "    没找到轻舟的 utun（地址 10.0.10.1）—— 先连上 VPN 再来启用。" >&2
   exit 1
@@ -119,6 +152,7 @@ else
 fi
 
 echo "==> 4/5 渲染并校验 pf 规则"
+acquire_pf_lock || { echo "    获取 pf 锁超时，不启用。" >&2; exit 1; }
 sed "s/__TUN_DEV__/${TUN}/g" "$BASE/qingzhou-guard.conf" > "$RENDERED" 2>/dev/null
 chmod 600 "$RENDERED"
 if ! pfctl -n -a "$ANCHOR" -f "$RENDERED" 2>/dev/null; then
@@ -169,6 +203,7 @@ fi
 
 : > "$BASE/enabled"
 chmod 644 "$BASE/enabled"
+release_pf_lock
 
 echo
 echo "已启用。当前锚点规则："

@@ -56,6 +56,12 @@ extension AppState {
     /// 切换代理模式。改值 + 副作用 + 持久化；若 VPN 在跑则热重启隧道使新模式即时生效。
     public func setProxyMode(_ mode: ProxyMode) {
         guard settings.proxyMode != mode else { return }
+        #if os(macOS)
+        if settings.splitExitEnabled && mode != .rule {
+            showToast(L("分流方案开启时仅支持规则代理模式"))
+            return
+        }
+        #endif
         guard !isVPNRunning || mode == .direct || currentNode != nil else {
             tunnelError = VPNTunnelManager.TunnelError.noCurrentNode.errorDescription
             return
@@ -122,7 +128,7 @@ extension AppState {
             logger.setMinimumLevel(lvl)
         }
         // 语言切换即时生效：动态字符串（toast / 错误）改查对应语种的 lproj 子 bundle
-        L10n.setLanguage(settings.language)
+        syncEffectiveLanguage()
         // 「显示实时活动」开关变更即时生效：关掉立即结束在显示的活动，打开且在连则起。
         syncLiveActivity()
         // 「节点故障提醒」打开时才申请通知权限（opt-in）；关掉立即收起横幅。

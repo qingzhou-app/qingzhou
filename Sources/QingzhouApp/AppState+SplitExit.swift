@@ -46,6 +46,15 @@ extension AppState {
         #endif
     }
 
+    /// 分流模式锁定：分流方案开启时仅允许规则代理模式（iOS 恒为 false）。
+    public var isSplitExitModeLocked: Bool {
+        #if os(macOS)
+        settings.splitExitEnabled
+        #else
+        false
+        #endif
+    }
+
     /// 可用于「海外出口」的节点：SOCKS5 优先展示，但不禁用其它协议 ——
     /// 静态住宅代理通常是 SOCKS5，用户也可能拿别的协议顶一下。
     public var splitExitCandidates: [Node] { sortedNodes }

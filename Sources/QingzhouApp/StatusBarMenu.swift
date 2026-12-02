@@ -29,7 +29,15 @@ public struct StatusBarMenu: View {
         )
         .disabled(state.isSwitchingTunnel)
 
-        if let node = state.currentNode {
+        if state.isSplitExitModeLocked {
+            if let split = state.activeSplitExit {
+                Text("分流出口：\(split.exit.name) → \(split.hop.name)")
+                    .font(.caption)
+            } else {
+                Text("分流未就绪（请完成配置）")
+                    .font(.caption)
+            }
+        } else if let node = state.currentNode {
             Text("→ \(node.name)\(node.lastLatencyMs.map { " · \($0)ms" } ?? "")")
                 .font(.caption)
         }
@@ -42,6 +50,11 @@ public struct StatusBarMenu: View {
             Text("直连").tag(ProxyMode.direct)
         }
         .pickerStyle(.inline)
+        .disabled(state.isSplitExitModeLocked)
+        if state.isSplitExitModeLocked {
+            Text("分流方案已固定为规则模式")
+                .font(.caption2).disabled(true)
+        }
 
         Divider()
 
@@ -53,10 +66,13 @@ public struct StatusBarMenu: View {
                     Button {
                         state.select(node)
                     } label: {
-                        let mark = state.currentNodeId == node.id ? "✓ " : "  "
                         let lat = node.lastLatencyMs.map { " (\($0)ms)" } ?? ""
-                        let excl = node.isExcluded ? " 🚫" : ""
-                        Text("\(mark)\(node.name)\(lat)\(excl)")
+                        let excl = node.isExcluded ? L("（已排除）") : ""
+                        if state.currentNodeId == node.id {
+                            Label("\(node.name)\(lat)\(excl)", systemImage: "checkmark")
+                        } else {
+                            Text("\(node.name)\(lat)\(excl)")
+                        }
                     }
                 }
                 if state.sortedNodes.count > 20 {

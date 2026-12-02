@@ -23,4 +23,15 @@ final class LogExportTextTests: XCTestCase {
         XCTAssertTrue(name.hasPrefix("Qingzhou-logs-"))
         XCTAssertTrue(name.hasSuffix(".log"))
     }
+
+    func testRenderRedactsSubscriptionTokensAndShareLinks() {
+        let ts = Date(timeIntervalSince1970: 1_700_000_000)
+        let text = LogExportText.render([
+            LogEntry(timestamp: ts, level: .info, category: "sub", message: "URL https://sub.example/s?token=abc123 failed"),
+            LogEntry(timestamp: ts, level: .warn, category: "node", message: "Bad trojan://secret@node.example:443#N"),
+        ])
+        XCTAssertFalse(text.contains("abc123"))
+        XCTAssertFalse(text.contains("secret@node.example"))
+        XCTAssertTrue(text.contains("trojan://<redacted>"))
+    }
 }

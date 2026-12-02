@@ -39,20 +39,26 @@ final class UDPRelaySession: @unchecked Sendable {
     private static let maxDatagramBytes = 65535
     private static let maxPendingDomainPackets = 64
     private static let maxUpstreamFlows = 64
+    private static let maxDomainCacheEntries = 256
+    private static let domainCacheTTLNs: UInt64 = 60 * 1_000_000_000
+    private static let preferredSocketBufferBytes: Int32 = 1_048_576
+    private static let fallbackSocketBufferBytes: Int32 = 262_144
 
     public let localPort: UInt16
 
     private let queue: DispatchQueue
-    private let interface: NWInterface?
+    private let egressProvider: @Sendable () -> NWInterface?
     private let requirePhysicalInterface: Bool
     private let dns: RelayDNS
     private let logger: RelayLogger?
 
     private let localFD: Int32
     private var localSource: DispatchSourceRead?
+    private var localReadBuf = [UInt8](repeating: 0, count: UDPRelaySession.maxDatagramBytes)
+    private var upstreamReadBuf = [UInt8](repeating: 0, count: UDPRelaySession.maxDatagramBytes)
 
     private var clientEndpoint: sockaddr_in?
-    private var resolvedDomainIPv4: [String: in_addr] = [:]
+    private var resolvedDomainIPv4: [String: (addr: in_addr, expiresAtNs: UInt64)] = [:]
     private var pendingByDomain: [String: [(port: UInt16, payload: Data)]] = [:]
     private var resolvingDomains: Set<String> = []
     private var upstreamFlows: [EndpointKey: UpstreamFlow] = [:]
@@ -61,16 +67,17 @@ final class UDPRelaySession: @unchecked Sendable {
     private var closed = false
 
     init(
-        interface: NWInterface?,
+        egressProvider: @escaping @Sendable () -> NWInterface?,
         requirePhysicalInterface: Bool,
         dns: RelayDNS,
         logger: RelayLogger? = nil
     ) throws {
-        if requirePhysicalInterface && interface == nil {
+        let initialInterface = egressProvider()
+        if requirePhysicalInterface && initialInterface == nil {
             throw InitError.missingPhysicalInterface
         }
 
-        self.interface = interface
+        self.egressProvider = egressProvider
         self.requirePhysicalInterface = requirePhysicalInterface
         self.dns = dns
         self.logger = logger
@@ -81,8 +88,9 @@ final class UDPRelaySession: @unchecked Sendable {
 
         do {
             try Self.configureNonBlocking(lfd)
+            Self.configureSocketBuffers(lfd)
 
-            if let iface = interface {
+            if let iface = initialInterface {
                 let idx = if_nametoindex(iface.name)
                 guard idx > 0 else {
                     throw InitError.interfaceBindFailed(iface.name, errno)
@@ -148,6 +156,17 @@ final class UDPRelaySession: @unchecked Sendable {
         }
     }
 
+    private static func configureSocketBuffers(_ fd: Int32) {
+        let sz = socklen_t(MemoryLayout<Int32>.size)
+        for opt in [SO_RCVBUF, SO_SNDBUF] {
+            var preferred = preferredSocketBufferBytes
+            if setsockopt(fd, SOL_SOCKET, opt, &preferred, sz) != 0 {
+                var fallback = fallbackSocketBufferBytes
+                _ = setsockopt(fd, SOL_SOCKET, opt, &fallback, sz)
+            }
+        }
+    }
+
     private func startLocalReadSource() {
         let lSrc = DispatchSource.makeReadSource(fileDescriptor: localFD, queue: queue)
         let lfd = localFD
@@ -178,11 +197,10 @@ final class UDPRelaySession: @unchecked Sendable {
 
     private func drainLocalOnQueue() {
         guard !closed else { return }
-        var buf = [UInt8](repeating: 0, count: Self.maxDatagramBytes)
         while !closed {
             var src = sockaddr_in()
             var srcLen = socklen_t(MemoryLayout<sockaddr_in>.size)
-            let n = buf.withUnsafeMutableBufferPointer { ptr in
+            let n = localReadBuf.withUnsafeMutableBufferPointer { ptr in
                 withUnsafeMutablePointer(to: &src) { sptr in
                     sptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sap in
                         Darwin.recvfrom(localFD, ptr.baseAddress, ptr.count, 0, sap, &srcLen)
@@ -194,11 +212,16 @@ final class UDPRelaySession: @unchecked Sendable {
                 break // EAGAIN / EWOULDBLOCK
             }
             guard n > 0 else { break }
-            // Only accept packets from loopback 127.0.0.1.
+            // Only accept packets from loopback 127.0.0.1, pinning to the first valid client endpoint.
             guard UInt32(bigEndian: src.sin_addr.s_addr) == INADDR_LOOPBACK else { continue }
-            clientEndpoint = src
+            if let pinned = clientEndpoint {
+                guard pinned.sin_addr.s_addr == src.sin_addr.s_addr,
+                      pinned.sin_port == src.sin_port else { continue }
+            } else {
+                clientEndpoint = src
+            }
 
-            let raw = Data(buf[0..<n])
+            let raw = Data(localReadBuf[0..<n])
             guard let parsed = SOCKS5UDPPacket.decode(raw) else { continue }
             forwardOutboundOnQueue(parsed)
         }
@@ -206,7 +229,7 @@ final class UDPRelaySession: @unchecked Sendable {
 
     private func forwardOutboundOnQueue(_ packet: SOCKS5UDPPacket.Parsed) {
         switch packet.destination {
-        case .ipv4(let addr, _):
+        case .ipv4(let addr):
             if addr.s_addr == 0 {
                 logger?.log("丢弃目标为 0.0.0.0:\(packet.port) 的 UDP 包")
                 return
@@ -214,9 +237,13 @@ final class UDPRelaySession: @unchecked Sendable {
             sendUpstreamOnQueue(for: .ipv4(addr.s_addr, packet.port), payload: packet.payload)
 
         case .domain(let host):
-            if let cached = resolvedDomainIPv4[host] {
-                sendUpstreamOnQueue(for: .ipv4(cached.s_addr, packet.port), payload: packet.payload)
-                return
+            let nowNs = DispatchTime.now().uptimeNanoseconds
+            if let entry = resolvedDomainIPv4[host] {
+                if nowNs <= entry.expiresAtNs {
+                    sendUpstreamOnQueue(for: .ipv4(entry.addr.s_addr, packet.port), payload: packet.payload)
+                    return
+                }
+                resolvedDomainIPv4.removeValue(forKey: host)
             }
             var queueList = pendingByDomain[host] ?? []
             if queueList.count >= Self.maxPendingDomainPackets {
@@ -226,7 +253,13 @@ final class UDPRelaySession: @unchecked Sendable {
             pendingByDomain[host] = queueList
 
             guard resolvingDomains.insert(host).inserted else { return }
-            let iface = interface
+            let iface = egressProvider()
+            if requirePhysicalInterface && iface == nil {
+                resolvingDomains.remove(host)
+                pendingByDomain.removeValue(forKey: host)
+                logger?.log("无物理出口接口，放弃 UDP 域名解析：\(host)")
+                return
+            }
             dns.resolveAsync(host, interface: iface, callbackQueue: queue) { [weak self] ip in
                 guard let self, !self.closed else { return }
                 self.resolvingDomains.remove(host)
@@ -240,13 +273,14 @@ final class UDPRelaySession: @unchecked Sendable {
                     self.logger?.log("DNS 返回非 IPv4 地址（UDP）：\(host) → \(ip)")
                     return
                 }
-                self.resolvedDomainIPv4[host] = addr
+                let currentNs = DispatchTime.now().uptimeNanoseconds
+                self.cacheResolvedDomainOnQueue(host: host, addr: addr, nowNs: currentNs)
                 for item in pending {
                     self.sendUpstreamOnQueue(for: .ipv4(addr.s_addr, item.port), payload: item.payload)
                 }
             }
 
-        case .ipv6(let addr, _):
+        case .ipv6(let addr):
             let addrBytes = withUnsafeBytes(of: addr) { Data($0) }
             if addrBytes.allSatisfy({ $0 == 0 }) {
                 logger?.log("丢弃目标为 [::]:\(packet.port) 的 UDP 包")
@@ -254,6 +288,17 @@ final class UDPRelaySession: @unchecked Sendable {
             }
             sendUpstreamOnQueue(for: .ipv6(addrBytes, packet.port), payload: packet.payload)
         }
+    }
+
+    private func cacheResolvedDomainOnQueue(host: String, addr: in_addr, nowNs: UInt64) {
+        if resolvedDomainIPv4.count >= Self.maxDomainCacheEntries, resolvedDomainIPv4[host] == nil {
+            resolvedDomainIPv4 = resolvedDomainIPv4.filter { $0.value.expiresAtNs >= nowNs }
+            if resolvedDomainIPv4.count >= Self.maxDomainCacheEntries,
+               let oldest = resolvedDomainIPv4.min(by: { $0.value.expiresAtNs < $1.value.expiresAtNs })?.key {
+                resolvedDomainIPv4.removeValue(forKey: oldest)
+            }
+        }
+        resolvedDomainIPv4[host] = (addr: addr, expiresAtNs: nowNs &+ Self.domainCacheTTLNs)
     }
 
     private func nextFlowSequence() -> UInt64 {
@@ -292,7 +337,13 @@ final class UDPRelaySession: @unchecked Sendable {
 
         do {
             try Self.configureNonBlocking(fd)
-            if let iface = interface {
+            Self.configureSocketBuffers(fd)
+            let iface = egressProvider()
+            if requirePhysicalInterface && iface == nil {
+                Darwin.close(fd)
+                return nil
+            }
+            if let iface {
                 let idx = if_nametoindex(iface.name)
                 guard idx > 0 else {
                     logUpstreamSendErrorOnce(errno)
@@ -375,9 +426,8 @@ final class UDPRelaySession: @unchecked Sendable {
 
     private func drainUpstreamFlowOnQueue(for key: EndpointKey) {
         guard !closed, let flow = upstreamFlows[key] else { return }
-        var buf = [UInt8](repeating: 0, count: Self.maxDatagramBytes)
         while !closed && upstreamFlows[key] === flow {
-            let n = buf.withUnsafeMutableBufferPointer { ptr in
+            let n = upstreamReadBuf.withUnsafeMutableBufferPointer { ptr in
                 Darwin.recv(flow.fd, ptr.baseAddress, ptr.count, 0)
             }
             if n < 0 {
@@ -388,7 +438,7 @@ final class UDPRelaySession: @unchecked Sendable {
             }
             guard n > 0, var client = clientEndpoint else { continue }
             flow.lastUsedSeq = nextFlowSequence()
-            let payload = Data(buf[0..<n])
+            let payload = Data(upstreamReadBuf[0..<n])
             let wrapped: Data
             switch key {
             case .ipv4(let rawAddr, let port):

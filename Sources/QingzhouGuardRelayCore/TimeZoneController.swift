@@ -107,6 +107,14 @@ public final class TimeZoneController: @unchecked Sendable {
         self.logger = logger
     }
 
+    public func recordedOriginalTimeZone() -> String? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let raw = try? String(contentsOfFile: tzOrigPath, encoding: .utf8) else { return nil }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
     public func currentTimeZone() -> String {
         lock.lock()
         defer { lock.unlock() }
@@ -165,6 +173,7 @@ public final class TimeZoneController: @unchecked Sendable {
             return .invalidZone
         }
         if provider.setSystemTimeZone(target) {
+            try? FileManager.default.removeItem(atPath: tzOrigPath)
             logger?.log("还原时区 → \(target)")
             return .ok
         } else {

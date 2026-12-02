@@ -19,7 +19,10 @@ enum Socks5Parser {
         // 先试四段式：它不满足 URL 语法，必须抢在 URLComponents 之前判掉。
         if let node = parseFourField(trimmed) { return node }
 
-        guard let comps = URLComponents(string: trimmed) else {
+        // 先预编码 fragment 里的裸非 ASCII / 空格（保留已有的 `%xx`），避免新 Foundation 默认
+        // `encodingInvalidCharacters: true` 把 `#住宅%20A` 连 `%20` 一起再编码成 `%2520`。
+        let normalized = ProxyURLParser.fragmentEncoded(trimmed)
+        guard let comps = URLComponents(string: normalized) else {
             throw ProxyURLParseError.malformedURL
         }
         guard let host = comps.host, !host.isEmpty else { throw ProxyURLParseError.missingHost }
@@ -38,7 +41,9 @@ enum Socks5Parser {
             params[item.name] = v
         }
 
-        let name = (comps.fragment?.removingPercentEncoding ?? comps.fragment) ?? "\(host):\(port)"
+        // `URLComponents.fragment` 已是百分号解码后的文本；不要再 removingPercentEncoding，
+        // 否则名称里字面 `%`（如 "50%off"）或 `%25` 会被二次解码/破坏。
+        let name = comps.fragment ?? "\(host):\(port)"
         return Node(
             name: name,
             protocolType: .socks5,
@@ -70,16 +75,35 @@ enum Socks5Parser {
         // 带路径 / 带 @ 的是标准 URL 形状，不是四段式
         if s.contains("/") || s.contains("@") { return nil }
 
-        let parts = s.split(separator: ":", omittingEmptySubsequences: false)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-        // 至少四段；密码里若含 ':' 会多出几段，全归给密码
-        guard parts.count >= 4 else { return nil }
-
-        let host = parts[0]
+        let host: String
+        let portStr: String
+        let user: String
+        let pass: String
+        if s.hasPrefix("[") {
+            // 方括号 IPv6 四段式：`[2001:db8::1]:1080:user:pass`
+            guard let close = s.firstIndex(of: "]") else { return nil }
+            host = String(s[s.index(after: s.startIndex)..<close]).trimmingCharacters(in: .whitespaces)
+            let afterBracket = s[s.index(after: close)...]
+            guard afterBracket.hasPrefix(":") else { return nil }
+            let tail = afterBracket.dropFirst()
+                .split(separator: ":", omittingEmptySubsequences: false)
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+            guard tail.count >= 3 else { return nil }
+            portStr = tail[0]
+            user = tail[1]
+            pass = tail[2...].joined(separator: ":")
+        } else {
+            let parts = s.split(separator: ":", omittingEmptySubsequences: false)
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+            // 至少四段；密码里若含 ':' 会多出几段，全归给密码
+            guard parts.count >= 4 else { return nil }
+            host = parts[0]
+            portStr = parts[1]
+            user = parts[2]
+            pass = parts[3...].joined(separator: ":")
+        }
         guard looksLikeHost(host) else { return nil }
-        guard let port = Int(parts[1]), (1...65535).contains(port) else { return nil }
-        let user = parts[2]
-        let pass = parts[3...].joined(separator: ":")
+        guard let port = Int(portStr), (1...65535).contains(port) else { return nil }
         guard !user.isEmpty, !pass.isEmpty else { return nil }
 
         return Node(

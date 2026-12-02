@@ -44,8 +44,9 @@ func InitForceFree() {
 		debug.SetGCPercent(30)
 		debug.SetMemoryLimit(maxMemory)
 		go func() {
-			for {
-				time.Sleep(freeInterval)
+			ticker := time.NewTicker(freeInterval)
+			defer ticker.Stop()
+			for range ticker.C {
 				debug.FreeOSMemory()
 			}
 		}()

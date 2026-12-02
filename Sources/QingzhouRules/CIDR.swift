@@ -28,11 +28,14 @@ public enum CIDR {
     }
 
     public static func ipv4ToUInt32(_ s: String) -> UInt32? {
-        let octets = s.split(separator: ".").map(String.init)
+        let octets = s.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
         guard octets.count == 4 else { return nil }
         var result: UInt32 = 0
         for o in octets {
-            guard let v = UInt32(o), v <= 255 else { return nil }
+            guard !o.isEmpty,
+                  o.allSatisfy({ $0.isASCII && $0.isNumber }),
+                  let v = UInt32(o), v <= 255
+            else { return nil }
             result = (result << 8) | v
         }
         return result
@@ -78,22 +81,26 @@ public enum CIDR {
         if let range = doubleColon {
             let lhs = String(s[..<range.lowerBound])
             let rhs = String(s[range.upperBound...])
-            let lhsGroups = lhs.isEmpty ? [] : lhs.split(separator: ":").map(String.init)
-            let rhsGroups = rhs.isEmpty ? [] : rhs.split(separator: ":").map(String.init)
+            if rhs.contains("::") { return nil }
+            let lhsGroups = lhs.isEmpty ? [] : lhs.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
+            let rhsGroups = rhs.isEmpty ? [] : rhs.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
             let missing = 8 - (lhsGroups.count + rhsGroups.count)
             if missing < 0 { return nil }
             for g in lhsGroups {
-                guard let v = UInt16(g, radix: 16) else { return nil }
+                guard (1...4).contains(g.count), g.allSatisfy(\.isHexDigit),
+                      let v = UInt16(g, radix: 16) else { return nil }
                 groups.append(v)
             }
             groups.append(contentsOf: repeatElement(UInt16(0), count: missing))
             for g in rhsGroups {
-                guard let v = UInt16(g, radix: 16) else { return nil }
+                guard (1...4).contains(g.count), g.allSatisfy(\.isHexDigit),
+                      let v = UInt16(g, radix: 16) else { return nil }
                 groups.append(v)
             }
         } else {
-            for g in s.split(separator: ":") {
-                guard let v = UInt16(g, radix: 16) else { return nil }
+            for g in s.split(separator: ":", omittingEmptySubsequences: false) {
+                guard (1...4).contains(g.count), g.allSatisfy(\.isHexDigit),
+                      let v = UInt16(g, radix: 16) else { return nil }
                 groups.append(v)
             }
         }

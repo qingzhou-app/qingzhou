@@ -14,11 +14,40 @@
 set -u
 BASE="/Library/Application Support/qingzhou-guard"
 ANCHOR="com.apple/qingzhou_guard"
+LOCK_DIR="$BASE/.pf.lock"
+LOCK_HELD=0
+
+release_pf_lock() {
+  if [ "$LOCK_HELD" -eq 1 ]; then
+    rm -rf "$LOCK_DIR" 2>/dev/null || true
+    LOCK_HELD=0
+  fi
+}
+
+acquire_pf_lock() {
+  tries=0
+  while ! mkdir "$LOCK_DIR" 2>/dev/null; do
+    owner_pid="$(cat "$LOCK_DIR/pid" 2>/dev/null || true)"
+    if [ -n "$owner_pid" ] && ! kill -0 "$owner_pid" 2>/dev/null; then
+      rm -rf "$LOCK_DIR" 2>/dev/null || true
+      continue
+    fi
+    tries=$((tries + 1))
+    [ "$tries" -ge 50 ] && return 1
+    sleep 0.1
+  done
+  printf '%s\n' "$$" > "$LOCK_DIR/pid" 2>/dev/null || true
+  LOCK_HELD=1
+  return 0
+}
+trap release_pf_lock EXIT INT TERM
 
 if [ "$(id -u)" -ne 0 ]; then
   echo "需要 root：sudo sh \"$0\"" >&2
   exit 1
 fi
+
+acquire_pf_lock || echo "⚠️ pf 锁忙，仍强制执行解除拦截" >&2
 
 echo "==> 删除 enabled 标记（守护进程将不再补规则）"
 rm -f "$BASE/enabled"
@@ -36,6 +65,7 @@ if [ -f "$BASE/pf-token" ]; then
 else
   echo "    （无记录的 pf token，不关闭全局 pf）"
 fi
+release_pf_lock
 
 echo
 echo "完成。当前锚点规则（应为空）："

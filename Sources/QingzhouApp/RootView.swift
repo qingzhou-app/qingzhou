@@ -6,6 +6,9 @@ public struct RootView: View {
     @Bindable public var state: AppState
     /// 「更新」按钮打开 App Store 页面（trackViewUrl）用。
     @Environment(\.openURL) private var openURL
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var palette: JinghaiPalette { JinghaiPalette(colorScheme: colorScheme) }
 
     public init(state: AppState) {
         self.state = state
@@ -13,6 +16,7 @@ public struct RootView: View {
 
     public var body: some View {
         rootContent
+            .tint(palette.accent)
             .toastOverlay(state: state)
             // App Store 截图 demo（-qz-screenshot 启动参数才激活，正常启动不可达）
             .task { ScreenshotDemoMode.applyIfRequested(to: state) }
@@ -137,14 +141,48 @@ public struct RootView: View {
     private var macOSRoot: some View {
         // 侧栏由 push 式 NavigationLink 改为 selection 驱动：detail 跟随
         // state.activeSection 切换，任意视图（首页空态按钮 / 菜单栏等）都能编程式换页。
-        NavigationSplitView {
+        let activeConnCount = state.connections.filter { $0.closedAt == nil }.count
+        return NavigationSplitView {
             List(selection: sidebarSelectionBinding) {
-                ForEach(AppSection.allCases, id: \.self) { section in
-                    Text(section.localizedTitle(language: state.settings.language)).tag(section)
+                HStack(spacing: 10) {
+                    JinghaiSailboatEmblem(size: 30)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("轻舟")
+                            .font(.headline)
+                            .foregroundStyle(palette.primaryText)
+                        Text(verbatim: "Qingzhou")
+                            .font(.caption2)
+                            .foregroundStyle(palette.secondaryText)
+                    }
+                }
+                .padding(.vertical, 4)
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+
+                Section("连接与流量") {
+                    sidebarRow(.home, systemImage: "house", badgeCount: nil)
+                    sidebarRow(.nodes, systemImage: "server.rack",
+                               badgeCount: state.nodes.isEmpty ? nil : state.nodes.count)
+                    sidebarRow(.connections, systemImage: "waveform.path.ecg",
+                               badgeCount: activeConnCount == 0 ? nil : activeConnCount)
+                }
+
+                Section("配置") {
+                    sidebarRow(.subscriptions, systemImage: "tray.full",
+                               badgeCount: state.subscriptions.isEmpty ? nil : state.subscriptions.count)
+                    sidebarRow(.rules, systemImage: "list.bullet.rectangle", badgeCount: nil)
+                }
+
+                Section("系统") {
+                    sidebarRow(.logs, systemImage: "doc.text", badgeCount: nil)
+                    sidebarRow(.settings, systemImage: "gearshape", badgeCount: nil)
                 }
             }
-            .navigationTitle("VPN")
-            .frame(minWidth: 180)
+            .navigationTitle("轻舟")
+            .frame(minWidth: 200)
+            .safeAreaInset(edge: .bottom) {
+                sidebarStatusFooter
+            }
         } detail: {
             // 包一层 NavigationStack：detail 内的 navigationDestination push（如流量卡
             // →连接明细）才有宿主。
@@ -152,6 +190,60 @@ public struct RootView: View {
                 detailView(for: state.activeSection)
             }
         }
+    }
+
+    private func sidebarRow(_ section: AppSection, systemImage: String, badgeCount: Int?) -> some View {
+        HStack(spacing: 8) {
+            Label(section.localizedTitle(language: state.effectiveLanguage), systemImage: systemImage)
+            Spacer()
+            if let badgeCount {
+                Text(verbatim: "\(badgeCount)")
+                    .font(.caption2.monospaced().weight(.medium))
+                    .foregroundStyle(palette.secondaryText)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1.5)
+                    .background(palette.accentSoft, in: Capsule())
+            }
+        }
+        .tag(section)
+    }
+
+    private var sidebarStatusFooter: some View {
+        let dotColor = state.isSwitchingTunnel ? palette.warning
+            : (state.isVPNRunning ? palette.connected : palette.offline)
+        let titleKey: LocalizedStringKey = state.isSwitchingTunnel ? "切换中…"
+            : (state.isVPNRunning ? "VPN 已连接" : "VPN 未连接")
+
+        return Button {
+            state.activeSection = (state.splitExitBlockedReason != nil) ? .settings : .home
+        } label: {
+            HStack(spacing: 8) {
+                Circle()
+                    .fill(dotColor)
+                    .frame(width: 8, height: 8)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(titleKey)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(palette.primaryText)
+                    if state.isSplitExitModeLocked {
+                        let subKey: LocalizedStringKey = state.settings.guardRelayEnabled
+                            ? "经 root 中继出网"
+                            : (state.splitExitBlockedReason != nil ? "分流未就绪" : "多跳分流")
+                        Text(subKey)
+                            .font(.caption2)
+                            .foregroundStyle(state.splitExitBlockedReason != nil ? palette.warning : palette.secondaryText)
+                            .lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .jinghaiGlassCard(cornerRadius: 12)
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 10)
+        .padding(.bottom, 10)
     }
 
     /// List(selection:) 要 Optional Binding；置 nil（点空白处取消选中）时保持当前页不变。

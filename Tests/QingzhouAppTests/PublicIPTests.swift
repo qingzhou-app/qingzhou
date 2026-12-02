@@ -138,4 +138,42 @@ final class PublicIPAttributionTests: XCTestCase {
         XCTAssertNil(app.directIPInfo); XCTAssertNil(app.proxyIPInfo)
         app.persistence.waitForPendingWritesForTesting()
     }
+
+    func testIPv6OnlyProberAndSettingDefaultsPreventUnintendedQueries() throws {
+        XCTAssertEqual(IPv6OnlyProber.resolvers(allowDomesticResolver: false), ["8.8.8.8"])
+        XCTAssertEqual(IPv6OnlyProber.resolvers(allowDomesticResolver: true), ["223.5.5.5", "8.8.8.8"])
+        XCTAssertFalse(Settings().probeIPv6OnlyDomains)
+        let decoded = try JSONDecoder().decode(Settings.self, from: Data("{}".utf8))
+        XCTAssertFalse(decoded.probeIPv6OnlyDomains)
+    }
+
+    #if os(macOS)
+    func testRefreshPublicIPSkipsDirectLookupUnderRunningSplitExitOrGuardRelay() async {
+        let app = make()
+        let exit = Node(name: "Exit", protocolType: .socks5, host: "203.0.113.9", port: 1080, password: "p", parameters: ["username": "u"])
+        let hop = Node(name: "Hop", protocolType: .trojan, host: "hk.example.com", port: 443, password: "pw")
+        app.nodes = [exit, hop]
+        app.settings.splitExitEnabled = true
+        app.settings.splitExitExitNodeID = exit.id
+        app.settings.splitExitHopNodeID = hop.id
+        app.isVPNRunning = true
+        let applied = AppliedTunnelConfiguration(node: exit, mode: .rule, blockQUIC: true)
+        app.syncAppliedConfiguration(session: TunnelSessionInfo(startedAt: Date(), autoStopSeconds: 0, appliedConfiguration: applied), status: .connected)
+
+        var directCalls = 0
+        await app.refreshPublicIPInfo(direct: {
+            directCalls += 1
+            return PublicIPInfo(ip: "198.51.100.1")
+        }, proxy: { _ in
+            PublicIPInfo(ip: "203.0.113.9", countryCode: "US", timezoneID: "America/New_York")
+        })
+
+        XCTAssertEqual(directCalls, 0, "macOS 分流/中继运行时不得经物理网卡直连查询公网 IP")
+        XCTAssertNil(app.directIPInfo)
+        XCTAssertFalse(app.directIPFailed)
+        XCTAssertEqual(app.proxyIPInfo?.ip, "203.0.113.9")
+        XCTAssertEqual(app.publicIPInfo?.ip, "203.0.113.9")
+        app.persistence.waitForPendingWritesForTesting()
+    }
+    #endif
 }

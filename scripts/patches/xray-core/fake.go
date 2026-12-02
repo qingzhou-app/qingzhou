@@ -5,6 +5,7 @@ import (
 	"math"
 	"math/big"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/xtls/xray-core/common"
@@ -16,7 +17,7 @@ import (
 
 type Holder struct {
 	domainToIP cache.Lru
-	ipRange    *net.IPNet
+	ipRange    atomic.Pointer[net.IPNet]
 	mu         sync.Mutex
 
 	config *FakeDnsPool
@@ -31,24 +32,26 @@ type Holder struct {
 // non-nil ipRange implies domainToIP is usable. Uninitialized holders answer
 // "not a fake IP" — semantically correct: no fake IP was ever handed out yet.
 func (fkdns *Holder) initialized() bool {
-	return fkdns.ipRange != nil
+	return fkdns.ipRange.Load() != nil
 }
 
 func (fkdns *Holder) IsIPInIPPool(ip net.Address) bool {
-	if !fkdns.initialized() {
+	ipRange := fkdns.ipRange.Load()
+	if ipRange == nil {
 		return false
 	}
 	if ip.Family().IsDomain() {
 		return false
 	}
-	return fkdns.ipRange.Contains(ip.IP())
+	return ipRange.Contains(ip.IP())
 }
 
 func (fkdns *Holder) GetFakeIPForDomain3(domain string, ipv4, ipv6 bool) []net.Address {
-	if !fkdns.initialized() {
+	ipRange := fkdns.ipRange.Load()
+	if ipRange == nil {
 		return []net.Address{}
 	}
-	isIPv6 := fkdns.ipRange.IP.To4() == nil
+	isIPv6 := ipRange.IP.To4() == nil
 	if (isIPv6 && ipv6) || (!isIPv6 && ipv4) {
 		return fkdns.GetFakeIPForDomain(domain)
 	}
@@ -109,13 +112,14 @@ func (fkdns *Holder) initialize(ipPoolCidr string, lruSize int) error {
 	fkdns.domainToIP = cache.NewLru(lruSize)
 	// ipRange doubles as the "initialized" flag (see initialized()) — keep it
 	// published last so readers that observe it non-nil also see domainToIP set.
-	fkdns.ipRange = ipRange
+	fkdns.ipRange.Store(ipRange)
 	return nil
 }
 
 // GetFakeIPForDomain checks and generates a fake IP for a domain name
 func (fkdns *Holder) GetFakeIPForDomain(domain string) []net.Address {
-	if !fkdns.initialized() {
+	ipRange := fkdns.ipRange.Load()
+	if ipRange == nil {
 		return []net.Address{}
 	}
 	fkdns.mu.Lock()
@@ -124,12 +128,12 @@ func (fkdns *Holder) GetFakeIPForDomain(domain string) []net.Address {
 		return []net.Address{v.(net.Address)}
 	}
 	currentTimeMillis := uint64(time.Now().UnixMilli())
-	ones, bits := fkdns.ipRange.Mask.Size()
+	ones, bits := ipRange.Mask.Size()
 	rooms := bits - ones
 	if rooms < 64 {
 		currentTimeMillis %= (uint64(1) << rooms)
 	}
-	bigIntIP := big.NewInt(0).SetBytes(fkdns.ipRange.IP)
+	bigIntIP := big.NewInt(0).SetBytes(ipRange.IP)
 	bigIntIP = bigIntIP.Add(bigIntIP, new(big.Int).SetUint64(currentTimeMillis))
 	var ip net.Address
 	for {
@@ -141,8 +145,8 @@ func (fkdns *Holder) GetFakeIPForDomain(domain string) []net.Address {
 		}
 
 		bigIntIP = bigIntIP.Add(bigIntIP, big.NewInt(1))
-		if !fkdns.ipRange.Contains(bigIntIP.Bytes()) {
-			bigIntIP = big.NewInt(0).SetBytes(fkdns.ipRange.IP)
+		if !ipRange.Contains(bigIntIP.Bytes()) {
+			bigIntIP = big.NewInt(0).SetBytes(ipRange.IP)
 		}
 	}
 	fkdns.domainToIP.Put(domain, ip)
@@ -151,10 +155,11 @@ func (fkdns *Holder) GetFakeIPForDomain(domain string) []net.Address {
 
 // GetDomainFromFakeDNS checks if an IP is a fake IP and have corresponding domain name
 func (fkdns *Holder) GetDomainFromFakeDNS(ip net.Address) string {
-	if !fkdns.initialized() {
+	ipRange := fkdns.ipRange.Load()
+	if ipRange == nil {
 		return ""
 	}
-	if !ip.Family().IsIP() || !fkdns.ipRange.Contains(ip.IP()) {
+	if !ip.Family().IsIP() || !ipRange.Contains(ip.IP()) {
 		return ""
 	}
 	if k, ok := fkdns.domainToIP.GetKeyFromValue(ip); ok {

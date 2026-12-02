@@ -44,4 +44,15 @@ final class XrayOutboundStatsTests: XCTestCase {
         XCTAssertNil(node.lastProxiedTestedAt)
         XCTAssertEqual(node.name, "旧节点")
     }
+
+    func testProxySumsSplitExitExitAndHopTags() throws {
+        var stats = XrayOutboundStats()
+        stats.outbounds["exit"] = .init(uplinkBytes: 120, downlinkBytes: 480)
+        stats.outbounds["hop"] = .init(uplinkBytes: 30, downlinkBytes: 70)
+        stats.outbounds["direct"] = .init(uplinkBytes: 150, downlinkBytes: 150)
+        stats.outbounds["relay"] = .init(uplinkBytes: 999, downlinkBytes: 999)
+
+        XCTAssertEqual(stats.proxy, .init(uplinkBytes: 150, downlinkBytes: 550))
+        XCTAssertEqual(try XCTUnwrap(stats.proxyShare), 0.7, accuracy: 0.0001)
+    }
 }

@@ -184,7 +184,8 @@ public enum SelectionReplay {
     ) -> [Round] {
         var flat: [(fp: String, sample: NodeMetricSample)] = []
         for (fp, ring) in history.samples {
-            for s in ring { flat.append((fp, s)) }
+            let key = history.replayKey(for: fp)
+            for s in ring { flat.append((key, s)) }
         }
         // ISO8601 持久化可能丢失亚秒；同秒按上下文稳定分组，避免 A/B/A/B 虚构缺测轮。
         flat.sort {
@@ -256,7 +257,8 @@ public enum SelectionReplay {
         var statsIndex = 0
 
         func scoreOf(_ spec: NodeSpec, _ round: Round) -> NodeScorer.Score {
-            let ob = round.observations[spec.id]
+            let hashed = NodeMetricsHistory.storageKey(for: spec.id)
+            let ob = round.observations[spec.id] ?? round.observations[hashed]
             // 携带最近一次经代理实测（本轮实测已在步骤 1 回填进 lastProxied，时间 = 本轮
             // → 门槛内必然新鲜）；陈旧值由 NodeScorer 的 24h 新鲜度门槛挡掉。
             let carried = lastProxied[spec.id]
@@ -278,7 +280,8 @@ public enum SelectionReplay {
         /// 所选节点该轮的有效延迟：优先经代理实测（真实端到端），退直连；按丢包率放大
         /// （base/(1−loss)，模型化重传/重试对真实体感的拖累）；整轮不可用 → 罚值。
         func effective(_ id: String?, _ round: Round) -> (ms: Double, lossy: Bool, outage: Bool) {
-            guard let id, let ob = round.observations[id] else {
+            guard let id,
+                  let ob = round.observations[id] ?? round.observations[NodeMetricsHistory.storageKey(for: id)] else {
                 return (config.outagePenaltyMs, false, true)
             }
             let loss = min(max(ob.lossFraction ?? 0, 0), 1)
@@ -299,7 +302,8 @@ public enum SelectionReplay {
             previousNetwork = round.networkID
             // 1. 先把本轮所有观测落史（镜像线上：测速回调先记样本，再挑最优）。
             for spec in nodes {
-                guard let ob = round.observations[spec.id] else { continue }
+                let hashed = NodeMetricsHistory.storageKey(for: spec.id)
+                guard let ob = round.observations[spec.id] ?? round.observations[hashed] else { continue }
                 history.recordDirect(fingerprint: spec.id, latencyMs: ob.directMs,
                                      lossFraction: ob.lossFraction, at: round.at)
                 if let p = ob.proxiedMs {
@@ -308,7 +312,9 @@ public enum SelectionReplay {
                 }
             }
 
-            let viable = nodes.filter { round.observations[$0.id]?.directMs != nil }
+            let viable = nodes.filter {
+                (round.observations[$0.id] ?? round.observations[NodeMetricsHistory.storageKey(for: $0.id)])?.directMs != nil
+            }
 
             // 2. 策略 A：直连最低（无黏性）。无可选节点 → 保持上轮选择。
             let pingBest = viable.min { a, b in

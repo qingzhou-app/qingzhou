@@ -9,6 +9,7 @@ import Network
 /// - `\n` 前行缓冲上限 `maxLineBytes`（默认 1024 字节），超限回 `ERR too-long\n` 并关闭。
 public final class ControlSession: @unchecked Sendable {
     public static let defaultMaxLineBytes = 1024
+    public static let defaultIdleTimeout: TimeInterval = 30.0
 
     private let connection: NWConnection
     private let creds: CredentialPair
@@ -16,6 +17,7 @@ public final class ControlSession: @unchecked Sendable {
     private let registry: SessionRegistry<ControlSession>
     private let maxLineBytes: Int
     private let drainTimeout: TimeInterval
+    private let idleTimeout: TimeInterval
     private let queue: DispatchQueue
 
     private var buffer = Data()
@@ -23,6 +25,7 @@ public final class ControlSession: @unchecked Sendable {
     private var draining = false
     private var pendingSends = 0
     private var closed = false
+    private var idleTimer: DispatchSourceTimer?
 
     public init(
         _ connection: NWConnection,
@@ -30,7 +33,8 @@ public final class ControlSession: @unchecked Sendable {
         timeZoneController: TimeZoneController,
         registry: SessionRegistry<ControlSession>,
         maxLineBytes: Int = ControlSession.defaultMaxLineBytes,
-        drainTimeout: TimeInterval = 2.0
+        drainTimeout: TimeInterval = 2.0,
+        idleTimeout: TimeInterval = ControlSession.defaultIdleTimeout
     ) {
         self.connection = connection
         self.creds = creds
@@ -38,6 +42,7 @@ public final class ControlSession: @unchecked Sendable {
         self.registry = registry
         self.maxLineBytes = max(16, maxLineBytes)
         self.drainTimeout = max(0.05, drainTimeout)
+        self.idleTimeout = max(0.2, idleTimeout)
         self.queue = DispatchQueue(label: "com.sbraveyoung.qingzhou.relay.control.\(UUID().uuidString)")
     }
 
@@ -51,6 +56,7 @@ public final class ControlSession: @unchecked Sendable {
                 if case .cancelled = state { self.closeOnQueue() }
             }
             connection.start(queue: queue)
+            resetIdleTimerOnQueue()
             pumpOnQueue()
         }
     }
@@ -61,12 +67,24 @@ public final class ControlSession: @unchecked Sendable {
         }
     }
 
+    private func resetIdleTimerOnQueue() {
+        idleTimer?.cancel()
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .now() + idleTimeout)
+        timer.setEventHandler { [weak self] in
+            self?.closeOnQueue()
+        }
+        idleTimer = timer
+        timer.resume()
+    }
+
     private func pumpOnQueue() {
         guard !closed, !draining else { return }
         connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) { [weak self] data, _, isComplete, error in
             guard let self, !self.closed, !self.draining else { return }
 
             if let data, !data.isEmpty {
+                self.resetIdleTimerOnQueue()
                 self.buffer.append(data)
             }
 
@@ -119,7 +137,9 @@ public final class ControlSession: @unchecked Sendable {
         guard let cmd = parts.first?.uppercased() else { return true }
 
         if cmd == "AUTH" {
-            guard parts.count == 3, parts[1] == creds.user, parts[2] == creds.pass else {
+            guard parts.count == 3,
+                  Self.constantTimeEqual(parts[1], creds.user),
+                  Self.constantTimeEqual(parts[2], creds.pass) else {
                 sendLineOnQueue("ERR auth") { [weak self] in self?.closeOnQueue() }
                 return false
             }
@@ -134,6 +154,12 @@ public final class ControlSession: @unchecked Sendable {
         }
 
         switch cmd {
+        case "STATUS":
+            let cur = timeZoneController.currentTimeZone()
+            let orig = timeZoneController.recordedOriginalTimeZone() ?? "none"
+            sendLineOnQueue("OK tz=\(cur.isEmpty ? "-" : cur) orig=\(orig)")
+            return true
+
         case "SET-TZ":
             guard parts.count == 2 else {
                 sendLineOnQueue("ERR zone")
@@ -198,10 +224,25 @@ public final class ControlSession: @unchecked Sendable {
     private func closeOnQueue() {
         guard !closed else { return }
         closed = true
+        idleTimer?.cancel()
+        idleTimer = nil
         buffer.removeAll()
         connection.cancel()
         queue.async { [self] in
             registry.remove(self)
         }
+    }
+
+    private static func constantTimeEqual(_ lhs: String, _ rhs: String) -> Bool {
+        let a = Array(lhs.utf8)
+        let b = Array(rhs.utf8)
+        let maxLen = max(a.count, b.count)
+        var diff: UInt8 = a.count == b.count ? 0 : 1
+        for i in 0..<maxLen {
+            let x: UInt8 = i < a.count ? a[i] : 0
+            let y: UInt8 = i < b.count ? b[i] : 0
+            diff |= (x ^ y)
+        }
+        return diff == 0
     }
 }

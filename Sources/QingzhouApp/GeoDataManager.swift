@@ -22,6 +22,31 @@ import QingzhouCore
 /// 下载抽象 —— 单测注入假实现避免真实出网。progress 回调 0...1（总大小未知时 nil）。
 public protocol GeoDataDownloading: Sendable {
     func fetch(_ url: URL, progress: @escaping @Sendable (Double?) -> Void) async throws -> Data
+    func downloadToTemporaryFile(
+        _ url: URL,
+        progress: @escaping @Sendable (Double?) -> Void
+    ) async throws -> (fileURL: URL, sha256: String, sizeBytes: Int64)
+}
+
+public extension GeoDataDownloading {
+    func downloadToTemporaryFile(
+        _ url: URL,
+        progress: @escaping @Sendable (Double?) -> Void
+    ) async throws -> (fileURL: URL, sha256: String, sizeBytes: Int64) {
+        let data = try await fetch(url, progress: progress)
+        return try await Task.detached(priority: .utility) {
+            let tempURL = FileManager.default.temporaryDirectory
+                .appendingPathComponent("geoip-\(UUID().uuidString).tmp")
+            do {
+                try data.write(to: tempURL, options: [.atomic])
+                let sha = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+                return (tempURL, sha, Int64(data.count))
+            } catch {
+                try? FileManager.default.removeItem(at: tempURL)
+                throw error
+            }
+        }.value
+    }
 }
 
 /// 一个 geo 数据下载源（dat + 同源校验和）。
@@ -88,6 +113,67 @@ public struct URLSessionGeoDownloader: GeoDataDownloading {
         }
         progress(1.0)
         return data
+    }
+
+    public func downloadToTemporaryFile(
+        _ url: URL,
+        progress: @escaping @Sendable (Double?) -> Void
+    ) async throws -> (fileURL: URL, sha256: String, sizeBytes: Int64) {
+        let (bytes, response) = try await session.bytes(from: url)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            throw URLError(.badServerResponse)
+        }
+        let expected = http.expectedContentLength // 未知时 -1
+        let tempURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("geoip-\(UUID().uuidString).tmp")
+        guard FileManager.default.createFile(atPath: tempURL.path, contents: nil) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        let handle: FileHandle
+        do {
+            handle = try FileHandle(forWritingTo: tempURL)
+        } catch {
+            try? FileManager.default.removeItem(at: tempURL)
+            throw error
+        }
+        var shouldCleanupTemp = true
+        defer {
+            try? handle.close()
+            if shouldCleanupTemp {
+                try? FileManager.default.removeItem(at: tempURL)
+            }
+        }
+
+        var hasher = SHA256()
+        var chunk = Data()
+        let chunkLimit = 64 * 1024
+        chunk.reserveCapacity(chunkLimit)
+        var totalBytes: Int64 = 0
+        var sinceLastReport = 0
+
+        for try await byte in bytes {
+            chunk.append(byte)
+            if chunk.count >= chunkLimit {
+                hasher.update(data: chunk)
+                try handle.write(contentsOf: chunk)
+                totalBytes += Int64(chunk.count)
+                sinceLastReport += chunk.count
+                chunk.removeAll(keepingCapacity: true)
+                if sinceLastReport >= 256 * 1024 {
+                    sinceLastReport = 0
+                    progress(expected > 0 ? Double(totalBytes) / Double(expected) : nil)
+                }
+            }
+        }
+        if !chunk.isEmpty {
+            hasher.update(data: chunk)
+            try handle.write(contentsOf: chunk)
+            totalBytes += Int64(chunk.count)
+        }
+        let digest = hasher.finalize().map { String(format: "%02x", $0) }.joined()
+        progress(1.0)
+        shouldCleanupTemp = false
+        return (tempURL, digest, totalBytes)
     }
 }
 
@@ -179,29 +265,33 @@ public final class GeoDataManager {
                     continue
                 }
 
-                // 2) dat 本体，报进度
+                // 2) dat 本体流式下载到临时文件并增量算 sha256，报进度
                 let sourceName = sourceLabel
-                let data = try await downloader.fetch(source.datURL, progress: { [weak self] p in
+                let downloaded = try await downloader.downloadToTemporaryFile(source.datURL, progress: { [weak self] p in
                     Task { @MainActor [weak self] in
                         guard let self, case .downloading = self.phase else { return }
                         self.phase = .downloading(sourceName: sourceName, progress: p)
                     }
                 })
+                defer { try? FileManager.default.removeItem(at: downloaded.fileURL) }
 
                 // 3) sha256 校验 —— 不过绝不落盘
                 phase = .verifying
-                let actualSha = Self.sha256Hex(data)
-                guard actualSha == expectedSha else {
+                guard downloaded.sha256 == expectedSha else {
                     failures.append(L("\(sourceLabel)：sha256 校验不匹配"))
                     continue
                 }
 
-                // 4) 原子落盘 + 记录元信息
+                // 4) 原子替换落盘 + 记录元信息
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-                try data.write(to: datFileURL, options: [.atomic])
+                if FileManager.default.fileExists(atPath: datFileURL.path) {
+                    _ = try FileManager.default.replaceItemAt(datFileURL, withItemAt: downloaded.fileURL)
+                } else {
+                    try FileManager.default.moveItem(at: downloaded.fileURL, to: datFileURL)
+                }
                 let newInfo = GeoDataInfo(
-                    sha256: actualSha,
-                    sizeBytes: Int64(data.count),
+                    sha256: downloaded.sha256,
+                    sizeBytes: downloaded.sizeBytes,
                     sourceID: source.id,
                     sourceName: source.displayName
                 )

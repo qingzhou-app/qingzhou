@@ -338,4 +338,29 @@ final class SettingsMigrationTests: XCTestCase {
         XCTAssertTrue(group.cidrs.isEmpty)
         XCTAssertTrue(group.isEnabled)
     }
+
+    func testDeterministicEncodingSortsSetFieldsAcrossRounds() throws {
+        var s1 = Settings()
+        s1.excludedRegions = ["US", "JP", "HK", "SG"]
+        s1.autoConnectApps = ["com.example.b", "com.example.a", "com.example.c"]
+
+        var s2 = Settings()
+        for region in ["SG", "HK", "JP", "US"] { s2.excludedRegions.insert(region) }
+        for app in ["com.example.c", "com.example.a", "com.example.b"] { s2.autoConnectApps.insert(app) }
+
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let d1 = try encoder.encode(s1)
+        let d2 = try encoder.encode(s2)
+        XCTAssertEqual(d1, d2)
+
+        let raw = try XCTUnwrap(JSONSerialization.jsonObject(with: d1) as? [String: Any])
+        XCTAssertEqual(raw["excludedRegions"] as? [String], ["HK", "JP", "SG", "US"])
+        XCTAssertEqual(raw["autoConnectApps"] as? [String], ["com.example.a", "com.example.b", "com.example.c"])
+        let decoded = try JSONDecoder().decode(Settings.self, from: d1)
+        XCTAssertEqual(decoded.excludedRegions, s1.excludedRegions)
+        XCTAssertEqual(decoded.autoConnectApps, s1.autoConnectApps)
+        XCTAssertEqual(decoded.proxyMode, s1.proxyMode)
+        XCTAssertEqual(decoded.probeIPv6OnlyDomains, s1.probeIPv6OnlyDomains)
+    }
 }

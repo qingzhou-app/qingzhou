@@ -571,6 +571,25 @@ final class NodeConverterTests: XCTestCase {
         assertNoKeyAnywhere(parsed, key: "allowInsecure")
     }
 
+    func testHysteria2RejectsEmptyPortSegmentAndNonPositiveNumericBandwidth() throws {
+        let node = Node(
+            name: "hy2-edge", protocolType: .hysteria2,
+            host: "hy.example.com", port: 443,
+            password: "pwd",
+            parameters: [
+                "sni": "hy.example.com",
+                "mport": "10000,,10010",
+                "up": ".",
+                "down": "0",
+            ]
+        )
+        let dict = try NodeConverter.toOutboundDict(node)
+        let stream = try XCTUnwrap(dict["streamSettings"] as? [String: Any])
+        let hySettings = try XCTUnwrap(stream["hysteriaSettings"] as? [String: Any])
+        XCTAssertNil(hySettings["ports"])
+        XCTAssertNil(stream["finalmask"])
+    }
+
     // MARK: - 公共错误路径
 
     func testRejectsInvalidPort() {

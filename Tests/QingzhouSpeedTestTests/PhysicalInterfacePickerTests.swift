@@ -90,4 +90,20 @@ final class PhysicalInterfacePickerTests: XCTestCase {
     func testVirtualNameMatchIsCaseInsensitive() {
         XCTAssertNil(PhysicalInterfacePicker.pickIndex([candidate("UTUN0", .other)]))
     }
+
+    func testExpandedVirtualPrefixesExcludedWithoutBlockingCellularOrUSB() {
+        let virtualOnly = [
+            candidate("anpi0", .other),
+            candidate("ap1", .other),
+            candidate("stf0", .other),
+            candidate("gif0", .other),
+            candidate("feth0", .other),
+            candidate("pktap0", .other),
+            candidate("vmenet0", .other),
+            candidate("vmnet1", .other),
+        ]
+        XCTAssertNil(PhysicalInterfacePicker.pickIndex(virtualOnly))
+        XCTAssertEqual(PhysicalInterfacePicker.pickIndex(virtualOnly + [candidate("pdp_ip0", .cellular)]), 8)
+        XCTAssertEqual(PhysicalInterfacePicker.pickIndex(virtualOnly + [candidate("en2", .other)]), 8)
+    }
 }

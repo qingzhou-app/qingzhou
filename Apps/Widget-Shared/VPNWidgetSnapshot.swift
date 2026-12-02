@@ -47,11 +47,10 @@ struct VPNWidgetSnapshot: Sendable, Equatable {
     /// 读一次当前状态。任何一步失败都降级成 disconnected/nil —— widget 绝不能因读状态崩溃。
     @MainActor
     static func read() async -> VPNWidgetSnapshot {
-        let mgr = VPNTunnelManager()
-        try? await mgr.load()
+        let current = await VPNTunnelManager.readCurrentSnapshot()
 
         let phase: Phase
-        switch mgr.status {
+        switch current.status {
         case .connected:
             phase = .connected
         case .connecting, .reasserting, .disconnecting:
@@ -61,9 +60,7 @@ struct VPNWidgetSnapshot: Sendable, Equatable {
         }
 
         // 已连接时只显示扩展确认的节点；preferences只是下一次启动的请求配置。
-        var nodeName: String? = phase == .connected ? nil :
-            (mgr.manager?.protocolConfiguration as? NETunnelProviderProtocol)?
-                .providerConfiguration?["nodeName"] as? String
+        var nodeName: String? = phase == .connected ? nil : current.nodeName
 
         var connectedSince: Date?
         var forwarding: TunnelForwarding = .unknown

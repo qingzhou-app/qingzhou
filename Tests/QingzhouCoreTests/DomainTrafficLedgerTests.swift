@@ -114,4 +114,50 @@ final class DomainTrafficLedgerTests: XCTestCase {
         ledger.ingest(snapshot(-1, 3, session: "bad"), at: date("2026-08-02T00:00:00Z"), calendar: calendar)
         XCTAssertEqual(ledger, before)
     }
+
+    func testNegativeTimezoneShiftAcrossMidnightAndMonthBoundaryPreservesBuckets() {
+        var ledger = DomainTrafficLedger()
+        var utcPlus8 = Calendar(identifier: .gregorian)
+        utcPlus8.timeZone = TimeZone(secondsFromGMT: 8 * 3600)!
+        var utcMinus8 = Calendar(identifier: .gregorian)
+        utcMinus8.timeZone = TimeZone(secondsFromGMT: -8 * 3600)!
+
+        // 2026-11-01 01:00+08 (= 2026-10-31T17:00:00Z = 2026-10-31 09:00-08)
+        let t1 = date("2026-10-31T17:00:00Z")
+        ledger.ingest(snapshot(100, 200, session: "S1"), at: t1, calendar: utcPlus8)
+        XCTAssertEqual(ledger.days["2026-11-01"]?.rows.first?.all.total, 300)
+        XCTAssertEqual(ledger.months["2026-11"]?.rows.first?.all.total, 300)
+
+        // Flight westward to UTC-8 shortly afterwards: calendar moves "back" to 2026-10-31 / 2026-10
+        let t2 = date("2026-10-31T17:05:00Z")
+        ledger.ingest(snapshot(150, 250, session: "S1"), at: t2, calendar: utcMinus8)
+        XCTAssertNotNil(ledger.days["2026-11-01"], "向西跨时区日倒退不得误删 +1 天窗口内的今日桶")
+        XCTAssertNotNil(ledger.months["2026-11"], "向西跨时区月倒退不得误删 +1 月窗口内的本月桶")
+        XCTAssertEqual(ledger.days["2026-10-31"]?.rows.first?.all.total, 100)
+        XCTAssertEqual(ledger.months["2026-10"]?.rows.first?.all.total, 100)
+    }
+
+    func testSplitExitRoutesNormalizeIntoProxyBucketAndUnknownRouteRejected() {
+        var ledger = DomainTrafficLedger()
+        let t = date("2026-11-02T00:00:00Z")
+        let valid = DomainTrafficSnapshot(session: "split", entries: [
+            .init(domain: "ai.example.com", route: "exit", upload: 120, download: 340),
+            .init(domain: "stream.example.com", route: "hop", upload: 80, download: 160),
+            .init(domain: "cn.example.cn", route: "direct", upload: 50, download: 90),
+        ])
+        XCTAssertTrue(ledger.ingest(valid, at: t, calendar: calendar))
+        let rows = ledger.months["2026-11"]?.rows ?? []
+        let exampleRow = rows.first { $0.domain == "example.com" }
+        XCTAssertEqual(exampleRow?.proxy.upload, 200)
+        XCTAssertEqual(exampleRow?.proxy.download, 500)
+        XCTAssertEqual(exampleRow?.direct.total, 0)
+        XCTAssertEqual(rows.first { $0.domain == "example.cn" }?.direct.total, 140)
+
+        let before = ledger
+        let rejected = DomainTrafficSnapshot(session: "split", entries: [
+            .init(domain: "ads.example.com", route: "reject", upload: 10, download: 0)
+        ])
+        XCTAssertFalse(ledger.ingest(rejected, at: t.addingTimeInterval(5), calendar: calendar))
+        XCTAssertEqual(ledger, before)
+    }
 }

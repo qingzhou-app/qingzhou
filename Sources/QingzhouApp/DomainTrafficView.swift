@@ -11,6 +11,9 @@ struct DomainTrafficView: View {
     @State private var order = Order.total
     @State private var search = ""
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var palette: JinghaiPalette { JinghaiPalette(colorScheme: colorScheme) }
 
     private enum Period: String, CaseIterable {
         case session = "本次", daily = "日度", monthly = "月度"
@@ -96,14 +99,14 @@ struct DomainTrafficView: View {
             if state.domainTrafficReadFailed {
                 Section {
                     Label("统计文件暂时无法读取，已保留原文件；下方可能是上次读取的数据。", systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(palette.warning)
                 }
             }
             if state.isVPNRunning, let last = state.domainTrafficHistory?.lastObservedAt {
                 TimelineView(.periodic(from: .now, by: 10)) { context in
                     if context.date.timeIntervalSince(last) > 45 {
                         Label("记录暂未更新，当前数字可能不包含最近的流量。", systemImage: "clock.badge.exclamationmark")
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(palette.warning)
                     }
                 }
             }
@@ -115,7 +118,6 @@ struct DomainTrafficView: View {
                         ForEach(Order.allCases, id: \.self) { Text(L10n.lookup($0.rawValue)).tag($0) }
                     }
                     TextField("搜索域名", text: $search)
-                        .textFieldStyle(.roundedBorder)
                     if rows.isEmpty {
                         Text(search.isEmpty ? L("当前范围尚未记录到流量。") : L("没有匹配的域名。"))
                             .foregroundStyle(.secondary)
@@ -154,6 +156,7 @@ struct DomainTrafficView: View {
                 Text("这里统计应用载荷，不等于订阅账单。节点倍率、加密封装、重传和其他设备的用量，可能让账单更高；没有经过轻舟的流量不在这里。")
             }.font(.footnote)
         }
+        .jinghaiListSurface()
         .navigationTitle("域名流量分析")
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
         .task { await state.refreshDomainTrafficHistory() }

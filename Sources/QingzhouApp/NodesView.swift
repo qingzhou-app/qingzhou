@@ -23,23 +23,51 @@ public struct NodesView: View {
     @State private var measureTotal = 0
     /// 自动择优完成后短暂显示的反馈条 —— 不弹 alert，省得用户被打断。
     @State private var autoSelectMessage: String?
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var palette: JinghaiPalette { JinghaiPalette(colorScheme: colorScheme) }
 
     public init(state: AppState) { self.state = state }
 
     public var body: some View {
-        List {
-            controlsSection
-            if let report = state.lastSelectionReport { NodeSelectionReportView(report: report) }
-            ForEach(filtered) { node in
-                NodeRow(
-                    state: state,
-                    node: node,
-                    onShare: { qrShareNode = $0 },
-                    onDetail: { detailNode = $0 }
-                )
+        Group {
+            if state.nodes.isEmpty {
+                ContentUnavailableView {
+                    Label("还没有节点", systemImage: "tray")
+                } description: {
+                    Text("通过订阅页添加订阅，或粘贴单条链接 / 扫码添加。")
+                } actions: {
+                    Button {
+                        showAdd = true
+                    } label: {
+                        Label("添加节点", systemImage: "plus")
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(JinghaiCanvasBackground())
+            } else {
+                List {
+                    controlsSection
+                    if let report = state.lastSelectionReport { NodeSelectionReportView(report: report) }
+                    if filtered.isEmpty {
+                        ContentUnavailableView.search(text: searchText)
+                            .listRowBackground(Color.clear)
+                    } else {
+                        ForEach(filtered) { node in
+                            NodeRow(
+                                state: state,
+                                node: node,
+                                onShare: { qrShareNode = $0 },
+                                onDetail: { detailNode = $0 }
+                            )
+                        }
+                    }
+                }
+                .jinghaiListSurface()
             }
         }
-        .navigationTitle(AppSection.nodes.localizedTitle(language: state.settings.language))
+        .navigationTitle(AppSection.nodes.localizedTitle(language: state.effectiveLanguage))
         // 下拉刷新语义取「重测全部延迟」而非「拉订阅」：节点内容的更新入口在订阅页
         //（那边有自己的下拉刷新），而本页用户最常想要的"刷新"是延迟列，且 measureAllNodes
         // 自带逐行转圈 + 「上次测速 刚刚」的可见反馈。
@@ -153,11 +181,15 @@ public struct NodesView: View {
             Text("普通测速是设备对节点服务器发起 TCP 握手，只说明到服务器的路径能否建立连接，不能验证代理凭据和出口。每轮做三次，取成功样本中位数。\n\n经代理延迟是在 VPN 运行时携带完整协议，通过该节点访问探测站点的耗时，包含握手和出口路径。默认目标是 Cloudflare，也可使用设置的目标或常用域名。UDP 节点使用代理实测，不做 TCP 握手。\n\n代理探测失败可能来自节点、目标站点、当前网络或扩展资源限制。单次失败不能判定节点永久失效，也不能证明所有网站都无法访问。")
         }
         .sheet(isPresented: $showAdd) { addSheet }
-        .sheet(item: $qrShareNode) { node in qrShareSheet(node) }
+        .sheet(item: $qrShareNode) { node in
+            qrShareSheet(node)
+                .toastOverlay(state: state)
+        }
         .sheet(item: $detailNode) { node in
             NavigationStack {
                 NodeDetailView(state: state, node: node)
             }
+            .toastOverlay(state: state)
             // ⚠️ 这个 minWidth 只能给 macOS：iPhone 屏宽不足 480pt，强设会把 sheet
             // 内容撑出屏幕，观感像「整页被放大」（真机验收打回）。iOS 交给系统 sheet 布局。
             #if os(macOS)
@@ -245,17 +277,8 @@ public struct NodesView: View {
             if let msg = autoSelectMessage {
                 Label(msg, systemImage: "wand.and.stars")
                     .font(.caption)
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(palette.accent)
                     .transition(.opacity)
-            }
-            if state.nodes.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    Label("还没有节点", systemImage: "tray")
-                        .foregroundStyle(.secondary)
-                    Text("通过订阅页添加订阅，或右上 + 按钮粘贴单条链接 / 扫码添加。")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                .padding(.vertical, 4)
             }
         }
     }
@@ -276,9 +299,9 @@ public struct NodesView: View {
             TextEditor(text: $addInput)
                 .frame(minHeight: 100)
                 .font(.system(.caption, design: .monospaced))
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.3)))
+                .overlay(RoundedRectangle(cornerRadius: JinghaiPalette.badgeCornerRadius).stroke(palette.cardBorderTop))
             if let err = addError {
-                Text(err).font(.caption).foregroundStyle(.red)
+                Text(err).font(.caption).foregroundStyle(palette.danger)
             }
             HStack {
                 #if os(iOS)
@@ -305,7 +328,9 @@ public struct NodesView: View {
             }
         }
         .padding()
+        #if os(macOS)
         .frame(minWidth: 380, minHeight: 260)
+        #endif
     }
 
     private func qrShareSheet(_ node: Node) -> some View {
@@ -318,6 +343,7 @@ public struct NodesView: View {
             HStack {
                 Button {
                     copyLink(shareString(for: node))
+                    state.showToast(L("已复制分享链接"))
                 } label: {
                     Label("复制链接", systemImage: "doc.on.doc")
                 }
@@ -325,7 +351,9 @@ public struct NodesView: View {
             }
         }
         .padding()
+        #if os(macOS)
         .frame(minWidth: 320, minHeight: 360)
+        #endif
     }
 
     #if os(iOS)
@@ -377,52 +405,73 @@ private struct NodeRow: View {
     let node: Node
     let onShare: (Node) -> Void
     let onDetail: (Node) -> Void
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var palette: JinghaiPalette { JinghaiPalette(colorScheme: colorScheme) }
 
     var body: some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    if state.currentNodeId == node.id {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+        Button {
+            state.select(node)
+        } label: {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        if state.currentNodeId == node.id {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundStyle(palette.connected)
+                                .accessibilityLabel("当前已选节点")
+                        }
+                        Text(node.name)
+                            .font(.body)
+                            .foregroundStyle(palette.primaryText)
+                            .lineLimit(1)
+                        if node.isExcluded {
+                            tag("已排除", color: palette.offline)
+                        } else if state.settings.excludedRegions.contains(node.region) {
+                            tag("地区已排除", color: palette.warning)
+                        }
+                        if node.subscriptionId != nil {
+                            tag("订阅", color: palette.accent)
+                        }
+                        // 倍率标签：只在非 1 倍时显示（1 倍是绝大多数，标了反而是噪音）。
+                        // <1 省流量→绿；>1 费流量→橙。
+                        if let rate = node.effectiveRate, rate != 1.0 {
+                            rateTag(rate)
+                        }
                     }
-                    Text(node.name).font(.body).lineLimit(1)
-                    if node.isExcluded {
-                        tag("已排除", color: .secondary)
-                    } else if state.settings.excludedRegions.contains(node.region) {
-                        tag("地区已排除", color: .orange)
-                    }
-                    if node.subscriptionId != nil {
-                        tag("订阅", color: .blue)
-                    }
-                    // 倍率标签：只在非 1 倍时显示（1 倍是绝大多数，标了反而是噪音）。
-                    // <1 省流量→绿；>1 费流量→橙。
-                    if let rate = node.effectiveRate, rate != 1.0 {
-                        rateTag(rate)
+                    HStack(spacing: 6) {
+                        Text("\(node.protocolType.rawValue.uppercased()) · \(node.host):\(node.port)")
+                            .font(.caption.monospaced())
+                            .foregroundStyle(palette.secondaryText)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        // 被动观测的实测峰值下行带宽（用过才有）—— 零额外流量，反映真实带宽
+                        if let bps = state.recentBandwidth(for: node) {
+                            Text("· ↓ \(ByteFormatter.speed(bps))")
+                                .font(.caption.monospaced())
+                                .foregroundStyle(palette.accent)
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
+                        }
                     }
                 }
-                HStack(spacing: 6) {
-                    Text("\(node.protocolType.rawValue.uppercased()) · \(node.host):\(node.port)")
-                        .font(.caption.monospaced()).foregroundStyle(.secondary)
-                    // 被动观测的实测峰值下行带宽（用过才有）—— 零额外流量，反映真实带宽
-                    if let bps = state.recentBandwidth(for: node) {
-                        Text("· ↓ \(ByteFormatter.speed(bps))")
-                            .font(.caption.monospaced()).foregroundStyle(.blue)
-                    }
-                }
+                Spacer(minLength: 8)
+                // 两个延迟维度：iOS **竖排**（上直连、下经代理）—— iPhone 窄屏 + 长节点名
+                // 横排会把其中一枚挤出屏幕（真机验收打回）；macOS 窗口宽裕，保持横排
+                //（左经代理、右直连）信息密度更好。chips 加 layoutPriority，
+                // 宁可截断节点名也不截断延迟。
+                latencyChips
+                    .layoutPriority(1)
             }
-            Spacer(minLength: 8)
-            // 两个延迟维度：iOS **竖排**（上直连、下经代理）—— iPhone 窄屏 + 长节点名
-            // 横排会把其中一枚挤出屏幕（真机验收打回）；macOS 窗口宽裕，保持横排
-            //（左经代理、右直连）信息密度更好。chips 加 layoutPriority，
-            // 宁可截断节点名也不截断延迟。
-            latencyChips
-                .layoutPriority(1)
+            .contentShape(Rectangle())
         }
-        .contentShape(Rectangle())
-        .onTapGesture { state.select(node) }
+        .buttonStyle(.plain)
         .contextMenu {
-            Button(state.currentNodeId == node.id ? "✓ 已选中" : "选为当前") { state.select(node) }
-                .disabled(state.currentNodeId == node.id)
+            if state.currentNodeId == node.id {
+                Label("已选中", systemImage: "checkmark")
+            } else {
+                Button("选为当前") { state.select(node) }
+            }
             Button(node.isExcluded ? "取消排除" : "排除节点") { state.toggleExclusion(node) }
             Button {
                 onDetail(node)
@@ -464,11 +513,11 @@ private struct NodeRow: View {
             Button { onShare(node) } label: {
                 Label("分享", systemImage: "qrcode")
             }
-            .tint(.blue)
+            .tint(palette.accent)
             Button { onDetail(node) } label: {
                 Label("详情", systemImage: "info.circle")
             }
-            .tint(.gray)
+            .tint(palette.offline)
         }
     }
 
@@ -508,11 +557,13 @@ private struct NodeRow: View {
     /// 倍率标签：`0.5x` / `2x`（整数不带小数），<1 省流量绿、>1 费流量橙。
     private func rateTag(_ rate: Double) -> some View {
         let text = rate == rate.rounded() ? String(format: "%.0fx", rate) : String(format: "%gx", rate)
+        let tint = rate < 1 ? palette.connected : palette.warning
         return Text(text)
             .font(.caption2.monospaced())
+            .lineLimit(1)
             .padding(.horizontal, 6).padding(.vertical, 2)
-            .background((rate < 1 ? Color.green : .orange).opacity(0.18))
-            .foregroundStyle(rate < 1 ? Color.green : .orange)
+            .background(tint.opacity(0.18))
+            .foregroundStyle(tint)
             .clipShape(Capsule())
     }
 
@@ -520,6 +571,7 @@ private struct NodeRow: View {
     private func tag(_ text: LocalizedStringKey, color: Color) -> some View {
         Text(text)
             .font(.caption2)
+            .lineLimit(1)
             .padding(.horizontal, 6).padding(.vertical, 2)
             .background(color.opacity(0.18))
             .foregroundStyle(color)
@@ -547,7 +599,7 @@ private struct NodeRow: View {
     private func proxiedLatencyChip(_ ms: Int) -> some View {
         HStack(spacing: 2) {
             Image(systemName: "point.3.connected.trianglepath.dotted")
-                .font(.system(size: 8))
+                .font(.caption2)
             Text("\(ms) ms")
                 .font(.caption.monospaced())
         }
@@ -559,19 +611,10 @@ private struct NodeRow: View {
     }
 
     private func color(for ms: Int) -> Color {
-        // 绿色阈值与经代理精选的候选池同口径（AppState.directGreenThresholdMs）
-        if ms < AppState.directGreenThresholdMs { return .green }
-        if ms < 500 { return .orange }
-        return .red
+        palette.directLatencyColor(for: ms)
     }
 
     private func proxiedColor(for ms: Int) -> Color {
-        // 经代理延迟 = 直连 RTT + 协议/TLS 握手 + HTTP + 出口跳数，是**冷测**（每次新起临时
-        // xray + 全新 TLS），会放大真实浏览体感的 2–3 倍。阈值取「体感确实跟手」的口径：
-        // <900 绿（稳态 ~300–500ms，跟手）、<2200 橙（稍沉但可用）、其余红。
-        // 注意：这只反映**响应速度**，不反映带宽 —— 延迟低但带宽小的节点看视频照样卡。
-        if ms < 900 { return .green }
-        if ms < 2200 { return .orange }
-        return .red
+        palette.proxiedLatencyColor(for: ms)
     }
 }

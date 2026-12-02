@@ -109,6 +109,7 @@ struct SplitExitListsView: View {
                     Text("\(items.count) 条")
                 }
             }
+            .jinghaiListSurface()
             .searchable(text: $query, prompt: "搜索条目")
             .onChange(of: query) { _, _ in limit = 200 }
             .navigationTitle("国内名单")

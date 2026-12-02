@@ -91,6 +91,8 @@ final class TimeZoneControllerTests: XCTestCase {
         XCTAssertEqual(ctrl.restore(), .ok)
         XCTAssertEqual(provider.currentTimeZone(), "Asia/Shanghai")
         XCTAssertEqual(provider.setCalls, ["Asia/Tokyo", "Asia/Shanghai"])
+        XCTAssertNil(ctrl.recordedOriginalTimeZone(), "restore 成功后应清理 tzOrigPath")
+        XCTAssertEqual(ctrl.restore(), .noOriginal, "无活跃时区覆盖时二次 RESTORE 不得重放陈旧记录")
     }
 
     func testInvalidTimeZoneRejectedWithoutTouchingProvider() {

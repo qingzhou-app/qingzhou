@@ -297,6 +297,39 @@ final class RelaySessionDrainTests: XCTestCase {
         XCTAssertTrue(lines.dropFirst().allSatisfy { $0 == "UTC" })
     }
 
+    func testControlSessionStatusCommandReportsCurrentAndOriginalTimeZones() throws {
+        let creds = try XCTUnwrap(RelayAuthCredentials(
+            forwarding: CredentialPair(user: "fwd_u", pass: "fwd_p"),
+            control: CredentialPair(user: "ctrl_u", pass: "ctrl_p")
+        ))
+        let cfg = RelayConfig(
+            port: 0,
+            controlPort: 0,
+            authFile: tempDir.appendingPathComponent("auth").path,
+            logPath: tempDir.appendingPathComponent("relay.log").path,
+            tzOrigPath: tempDir.appendingPathComponent("tz-orig").path
+        )
+        let server = RelayServer(
+            config: cfg,
+            creds: creds,
+            logger: RelayLogger(logPath: cfg.logPath),
+            timeZoneProvider: DrainStubTZProvider(),
+            requirePhysicalInterface: false
+        )
+        let ports = try server.start()
+        defer { server.stop() }
+        let controlPort = try XCTUnwrap(ports.controlPort)
+
+        let fd = try Self.connectLoopback(port: controlPort)
+        defer { Darwin.close(fd) }
+        try Self.sendAll(fd, "AUTH ctrl_u ctrl_p\nSTATUS\nSET-TZ UTC\nSTATUS\n")
+        XCTAssertEqual(Darwin.shutdown(fd, SHUT_WR), 0)
+
+        let text = String(decoding: try Self.readToEOF(fd), as: UTF8.self)
+        let lines = text.split(separator: "\n").map(String.init)
+        XCTAssertEqual(lines, ["OK", "OK tz=UTC orig=none", "OK", "OK tz=UTC orig=UTC"])
+    }
+
     // MARK: - Helpers
 
     private static func makeDeterministicPayload(tag: Int, size: Int) -> [UInt8] {

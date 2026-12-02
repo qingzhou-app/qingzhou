@@ -36,8 +36,10 @@ struct SettingsCloudSection: View {
 struct SettingsCloudVersionPicker: View {
     @Bindable var state: AppState
     @Environment(\.locale) private var locale
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let palette = JinghaiPalette(colorScheme: colorScheme)
         NavigationStack {
             Group {
                 switch state.cloudVersionLoad {
@@ -48,6 +50,7 @@ struct SettingsCloudVersionPicker: View {
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(JinghaiCanvasBackground())
                 case .failed(let message):
                     VStack(spacing: 12) {
                         Image(systemName: "exclamationmark.icloud")
@@ -61,32 +64,43 @@ struct SettingsCloudVersionPicker: View {
                     }
                     .padding()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(JinghaiCanvasBackground())
                 case .loaded(let options):
-                    List(options) { option in
-                        Button {
-                            state.chooseCloudRestoreCandidate(option)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack {
-                                    Text(option.backupFileName == nil ? "云端当前版本" : "历史版本")
-                                        .font(.subheadline.weight(.semibold))
-                                    Spacer()
-                                    Text("r\(option.header.revision)")
-                                        .font(.caption.monospaced()).foregroundStyle(.secondary)
-                                }
-                                // 内容计数醒目展示 —— 空数据（0 订阅）一眼可见
-                                Text(option.header.contentSummary)
-                                    .font(.subheadline)
-                                    .foregroundStyle(
-                                        (option.header.nodeCount ?? 1) == 0 ? AnyShapeStyle(.orange)
-                                                                            : AnyShapeStyle(.primary))
-                                Text("\(option.header.deviceName) · "
-                                     + option.header.modifiedAt.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(locale)))
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                            .contentShape(Rectangle())
+                    if options.isEmpty {
+                        ContentUnavailableView {
+                            Label("暂无云端备份", systemImage: "icloud.slash")
+                        } description: {
+                            Text("开启 iCloud 同步后，配置备份会出现在这里。")
                         }
-                        .buttonStyle(.plain)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(JinghaiCanvasBackground())
+                    } else {
+                        List(options) { option in
+                            Button {
+                                state.chooseCloudRestoreCandidate(option)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack {
+                                        Text(option.backupFileName == nil ? "云端当前版本" : "历史版本")
+                                            .font(.subheadline.weight(.semibold))
+                                        Spacer()
+                                        Text("r\(option.header.revision)")
+                                            .font(.caption.monospaced()).foregroundStyle(.secondary)
+                                    }
+                                    // 内容计数醒目展示 —— 空数据（0 订阅）一眼可见
+                                    Text(option.header.contentSummary)
+                                        .font(.subheadline)
+                                        .foregroundStyle(
+                                            (option.header.nodeCount ?? 1) == 0 ? palette.warning
+                                                                                : palette.primaryText)
+                                    Text("\(option.header.deviceName) · \(option.header.modifiedAt.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(locale)))")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .jinghaiListSurface()
                     }
                 }
             }

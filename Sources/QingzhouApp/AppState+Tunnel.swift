@@ -192,6 +192,7 @@ extension AppState {
                 rules: effectiveUserRules,
                 autoStopSeconds: settings.autoStopSeconds,
                 blockQUIC: effBlockQUIC,
+                autoFailoverAlert: settings.autoFailoverAlert,
                 description: L("轻舟 · \((exitNode?.name ?? node?.name ?? L("直连")))"),
                 splitExitExit: exitNode,
                 splitExitHop: hopNode,
@@ -221,6 +222,9 @@ extension AppState {
             }
         } catch {
             isVPNRunning = false
+            #if os(macOS)
+            if settings.followExitRegion { requestSystemTimeZone(nil) }
+            #endif
             tunnelError = (error as? LocalizedError)?.errorDescription ?? "\(error)"
             logger.error("Tunnel start failed: \(tunnelError ?? "?")", category: "tunnel")
             // 连接失败干净收尾：configure() 里已开 On-Demand，若不关掉它会拿着坏配置反复重连；
@@ -252,6 +256,9 @@ extension AppState {
                     let reason = await self.tunnelManager.lastDisconnectError()
                     self.isVPNRunning = false
                     self.connectedSince = nil
+                    #if os(macOS)
+                    if self.settings.followExitRegion { self.requestSystemTimeZone(nil) }
+                    #endif
                     self.tunnelError = L("VPN 启动失败：\(reason ?? L("扩展未报告原因，可在设置→日志查看"))")
                     self.logger.error("Tunnel start failed after submit: \(reason ?? "unknown")", category: "tunnel")
                     // 与 startTunnel 失败路径同款收尾：防 On-Demand 拿坏配置反复重连。
@@ -434,6 +441,7 @@ extension AppState {
         isVPNRunning = false
         #if os(macOS)
         tunnelStartedByAutoConnect = false   // 会话结束，自动连的归属随之失效
+        if settings.followExitRegion { requestSystemTimeZone(nil) }
         #endif
         autoStopDeadline = nil       // 手动关了，倒计时立即消失（不等下一秒轮询）
         connectedSince = nil         // 已连接时长同理，立即清零
@@ -476,9 +484,12 @@ extension AppState {
 
     func performReapply(scope: ReapplyScope) async {
         guard isVPNRunning else { return }
-        // Selecting a future proxy node does not change a direct tunnel.
-        if scope == .nodeOnly && settings.proxyMode == .direct { return }
         #if os(macOS)
+        if let blocked = splitExitBlockedReason {
+            tunnelError = blocked
+            logger.error("Split exit reapply blocked: \(blocked)", category: "tunnel")
+            return
+        }
         // 分流方案生效时，出口不是"当前节点"，重连必须带上出口/跳板两个节点。
         // 少了它们，configure() 会把 providerConfiguration 里残留的分流字段清掉，
         // 下一次连接就悄悄退回单节点 —— 用户以为还在分流，其实已经直连住宅代理了。
@@ -487,23 +498,27 @@ extension AppState {
         let guardResult = resolveGuardRelayCredentials(isSplitExitActive: split != nil, stopOnFailure: false)
         guard guardResult.ok else { return }
         let guardRelay = guardResult.credentials
+        let effectiveMode: ProxyMode = split != nil ? .rule : settings.proxyMode
         #else
         let split: (exit: Node, hop: Node)? = nil
         let guardRelay: GuardRelayCredentials? = nil
         let splitExitPolicyGroups: [SplitExitPolicyGroup] = []
+        let effectiveMode = settings.proxyMode
         #endif
-        let node = settings.proxyMode == .direct ? nil : currentNode
-        guard settings.proxyMode == .direct || node != nil || split != nil else {
+        // Selecting a future proxy node does not change a direct tunnel (only when split-exit is inactive).
+        if scope == .nodeOnly && split == nil && effectiveMode == .direct { return }
+        let node = effectiveMode == .direct ? nil : currentNode
+        guard effectiveMode == .direct || node != nil || split != nil else {
             tunnelError = VPNTunnelManager.TunnelError.noCurrentNode.errorDescription
             return
         }
         let link = node.flatMap(NodeEncoder.shareLink)
-        guard settings.proxyMode == .direct || link != nil || split != nil else { return }
+        guard effectiveMode == .direct || link != nil || split != nil else { return }
         let shareLink = link ?? ""
         #if DEBUG
         AcceptanceTrace.record(scope == .full ? .reapplyFullStarted : .reapplyNodeStarted)
         #endif
-        let mode = settings.proxyMode
+        let mode = effectiveMode
         let rules = effectiveUserRules
         let autoStopSeconds = settings.autoStopSeconds
         isSwitchingTunnel = true
@@ -560,6 +575,7 @@ extension AppState {
                     // 原地切换 = 同一会话延续：定时倒计时不重置（扩展侧计时器没动）
                     autoStopSeconds: autoStopSeconds,
                     blockQUIC: effBlockQUIC,   // == applied.blockQUIC，routing 无需变
+                    autoFailoverAlert: settings.autoFailoverAlert,
                     description: L("轻舟 · \(node.name)"),
                     splitExitExit: split?.exit,
                     splitExitHop: split?.hop
@@ -594,6 +610,7 @@ extension AppState {
                 // 从头再数）。不带旧剩余时间过去 —— 语义简单、扩展侧无需额外状态。
                 autoStopSeconds: autoStopSeconds,
                 blockQUIC: effBlockQUIC,   // 全量重启会重建 routing，带上新有效阻断值
+                autoFailoverAlert: settings.autoFailoverAlert,
                 description: L("轻舟 · \((split?.exit.name ?? node?.name ?? L("直连")))"),
                 splitExitExit: split?.exit,
                 splitExitHop: split?.hop,

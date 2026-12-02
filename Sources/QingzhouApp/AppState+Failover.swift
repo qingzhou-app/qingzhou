@@ -16,6 +16,12 @@ extension AppState {
     /// 每秒读扩展写的健康信号，驱动「疑似故障」横幅。任一不满足即收起：特性关 / 用户没
     /// opt-in / VPN 没跑 / 信号非 suspect / 信号过期（>8s，扩展 2s 一写）。
     func syncNodeHealth() {
+        #if os(macOS)
+        if settings.splitExitEnabled {
+            if nodeHealthSuspect != nil { nodeHealthSuspect = nil }
+            return
+        }
+        #endif
         guard FeatureFlags.autoFailoverAlert, settings.autoFailoverAlert, isVPNRunning else {
             if nodeHealthSuspect != nil { nodeHealthSuspect = nil }
             return
@@ -39,6 +45,9 @@ extension AppState {
     /// 方向相反，见 docs/FAILOVER.md F22）。故意不重新测速：死节点所在网络测速慢且不可靠，
     /// 用已有打分数据即时切走更稳；扩展换节点后会重建 baseline 从头判。
     public func failoverToBestNode() async {
+        #if os(macOS)
+        guard !settings.splitExitEnabled else { return }
+        #endif
         guard FeatureFlags.autoFailoverAlert, !nodes.isEmpty else { return }
         let suspectName = nodeHealthSuspect?.nodeName
         // 排除对象：当前节点 + 信号点名的疑似节点（短时不切回，F13 的保守版）。

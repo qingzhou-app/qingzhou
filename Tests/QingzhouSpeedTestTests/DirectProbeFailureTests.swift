@@ -57,4 +57,16 @@ final class DirectProbeFailureTests: XCTestCase {
         let result = await task.value
         XCTAssertEqual(result.failure, .cancelled)
     }
+
+    func testIsSyntheticDetectsIPv4AndIPv6FakeDNSPoolsAccurately() {
+        XCTAssertTrue(DirectDNSResolver.isSynthetic("198.18.0.1"))
+        XCTAssertTrue(DirectDNSResolver.isSynthetic("198.19.255.254"))
+        XCTAssertFalse(DirectDNSResolver.isSynthetic("198.20.0.1"))
+        XCTAssertTrue(DirectDNSResolver.isSynthetic("fc00::1"))
+        XCTAssertTrue(DirectDNSResolver.isSynthetic("[fc00:3fff:ffff::1]"))
+        XCTAssertTrue(DirectDNSResolver.isSynthetic("fc00::11%en0"))
+        XCTAssertFalse(DirectDNSResolver.isSynthetic("fc00:4000::1"))
+        XCTAssertFalse(DirectDNSResolver.isSynthetic("fd00:c0de::1"))
+        XCTAssertFalse(DirectDNSResolver.isSynthetic("2606:4700::1"))
+    }
 }

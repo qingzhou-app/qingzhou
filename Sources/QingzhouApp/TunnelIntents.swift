@@ -2,6 +2,7 @@ import AppIntents
 import Foundation
 import NetworkExtension
 import os
+import QingzhouCore
 
 // 轻舟的 App Intents —— 暴露给「快捷指令」/ Siri / 桌面小组件按钮 / iOS 自动化。
 //
@@ -21,13 +22,38 @@ enum TunnelIntentRunner {
     /// Console.app 过滤 subsystem `com.sbraveyoung.qingzhou.intents` 即可诊断。
     static let log = os.Logger(subsystem: "com.sbraveyoung.qingzhou.intents", category: "runner")
 
+    @MainActor
+    private static func savedProviderConfiguration(_ mgr: VPNTunnelManager) -> [String: Any]? {
+        (mgr.manager?.protocolConfiguration as? NETunnelProviderProtocol)?.providerConfiguration
+    }
+
+    @MainActor
+    static func hasSavedConfiguration(_ mgr: VPNTunnelManager) -> Bool {
+        savedProviderConfiguration(mgr) != nil
+    }
+
+    private static func restoreTimeZoneIfNeeded() async {
+        #if os(macOS)
+        let followExit = Persistence(directory: Persistence.defaultDirectory())
+            .loadSnapshot().settings.followExitRegion
+        guard followExit,
+              let creds = GuardRelayCredentials.load(),
+              creds.hasValidControlCredentials else { return }
+        try? await AppState.sendControlCommand("RESTORE", creds: creds)
+        #endif
+    }
+
     @MainActor static func start() async throws {
         log.info("start: loading VPN preferences")
         let mgr = VPNTunnelManager()
         do {
             try await mgr.load()
-            // 重开 On-Demand（用户上次可能主动关过、把它落盘成 false），让隧道在 App 被杀后仍保持。
-            try? await mgr.setOnDemandEnabled(true)
+            guard hasSavedConfiguration(mgr) else {
+                throw VPNTunnelManager.TunnelError.noCurrentNode
+            }
+            let autoStopSeconds = (savedProviderConfiguration(mgr)?["autoStopSeconds"] as? NSNumber)?.doubleValue ?? 0
+            // 仅在非定时会话时开启 On-Demand，避免定时关闭后被系统立刻拉回。
+            try? await mgr.setOnDemandEnabled(autoStopSeconds <= 0)
             try await mgr.start()
         } catch {
             log.error("start failed: \(String(describing: error), privacy: .public)")
@@ -54,6 +80,7 @@ enum TunnelIntentRunner {
         // 用户主动关：先关 On-Demand 并落盘，否则规则会立刻把隧道重连回来。
         try? await mgr.setOnDemandEnabled(false)
         mgr.stop()
+        await restoreTimeZoneIfNeeded()
         await waitUntilSettled(mgr)
         WidgetRefresher.reload()
         log.info("stop: settled at \(mgr.status.rawValue)")
@@ -75,8 +102,13 @@ enum TunnelIntentRunner {
         case .connected, .connecting, .reasserting:
             try? await mgr.setOnDemandEnabled(false)
             mgr.stop()
+            await restoreTimeZoneIfNeeded()
         default:
-            try? await mgr.setOnDemandEnabled(true)
+            guard hasSavedConfiguration(mgr) else {
+                throw VPNTunnelManager.TunnelError.noCurrentNode
+            }
+            let autoStopSeconds = (savedProviderConfiguration(mgr)?["autoStopSeconds"] as? NSNumber)?.doubleValue ?? 0
+            try? await mgr.setOnDemandEnabled(autoStopSeconds <= 0)
             do {
                 try await mgr.start()
             } catch {

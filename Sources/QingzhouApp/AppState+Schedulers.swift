@@ -5,12 +5,19 @@ import QingzhouCore
 extension AppState {
     // MARK: - 调度器
 
+    /// 幂等启动后台调度：避免多 Scene（如状态栏 MenuBarExtra 与主窗口）重复拉起调度任务。
+    public func startSchedulersIfNeeded() {
+        guard !schedulersStarted else { return }
+        startSchedulers()
+    }
+
     /// 启动后台调度：根据设置定期跑自动择优 + 订阅刷新；同时启动示例连接产线（直到真隧道接入）。
     public func startSchedulers() {
         // 截图 demo 模式：一切后台调度短路（测速/择优会覆盖演示数据，adopt 会翻掉
         // 伪造的连接态，iCloud 检查可能弹恢复框），见 ScreenshotDemoMode。
         if ScreenshotDemoMode.isActive { return }
         stopSchedulers()
+        schedulersStarted = true
         measurementNetworkObserver.start { [weak self] in
             self?.measurementNetworkDidChange()
             self?.scheduleIPRefresh()
@@ -50,6 +57,7 @@ extension AppState {
     }
 
     public func stopSchedulers() {
+        schedulersStarted = false
         measurementNetworkObserver.stop()
         stopObservingVPNStatus()
         schedulerTask?.cancel()
@@ -94,8 +102,10 @@ extension AppState {
             // 那就成了「自动换节点」，与「手选、挂了就断」直接冲突。开着分流时跳过择优。
             #if os(macOS)
             let splitExitInLoop = settings.splitExitEnabled
+            let suppressScheduledDirectMeasure = isVPNRunning && settings.guardRelayEnabled
             #else
             let splitExitInLoop = false
+            let suppressScheduledDirectMeasure = false
             #endif
             if !splitExitInLoop,
                (trigger == .interval || trigger == .onAppLaunchAndInterval)
@@ -103,7 +113,8 @@ extension AppState {
                 await autoSelectBestNode(origin: .scheduled)
                 lastAutoSelect = Date()
                 lastMeasure = lastAutoSelect
-            } else if measureInterval > 0 && now.timeIntervalSince(lastMeasure) >= measureInterval {
+            } else if !suppressScheduledDirectMeasure,
+                      measureInterval > 0 && now.timeIntervalSince(lastMeasure) >= measureInterval {
                 await measureAllNodes(origin: .scheduled)
                 lastMeasure = Date()
             }
@@ -139,7 +150,7 @@ extension AppState {
             // 核心摄入永远先跑 —— 来源 App 标注只是可选增强，它的 XPC 绝不能阻塞连接列表。
             // （踩过的坑：filter 扩展关闭时 XPC await 悬死，循环卡在第一轮，连接页恒空。
             //   ⚠️ merge 时别把 ingestAccessLog 挪回 XPC 之后，这个顺序丢过一次。）
-            ingestAccessLog()
+            await ingestAccessLogAsync()
             // 回翻：连接常在 map 落盘（appex 每秒才写一次）之前就被 ingest，只在解析那刻
             // 查一次会让这批连接永远顶着裸 IP（按域名搜不到、开「忽略 IP」时整行被藏）。
             backfillDomainNames()

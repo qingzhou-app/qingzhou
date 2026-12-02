@@ -106,6 +106,18 @@ public final class AppState {
                 proxyProbeContext &+= 1
                 nodeProbeCooldown.reset()
             }
+            #if os(macOS)
+            if oldValue.followExitRegion && !settings.followExitRegion {
+                requestSystemTimeZone(nil)
+            }
+            if oldValue.followExitRegion != settings.followExitRegion || oldValue.language != settings.language {
+                syncEffectiveLanguage()
+            }
+            #else
+            if oldValue.language != settings.language {
+                syncEffectiveLanguage()
+            }
+            #endif
         }
     }
     /// App 内「发现新版本」提示的数据源（非 nil 时 RootView 弹更新 alert）。
@@ -131,6 +143,7 @@ public final class AppState {
             }
             if oldValue != isVPNRunning {
                 invalidatePublicIPInfo()
+                syncEffectiveLanguage()
                 proxyProbeContext &+= 1
                 nodeProbeCooldown.reset()
                 WidgetRefresher.reload()
@@ -172,6 +185,8 @@ public final class AppState {
     /// 当前隧道是否由自动连拉起 —— 只有自动拉起的会话才在触发 App 全退出时自动断开，
     /// 用户手动开的 VPN 不能因为关掉某个 App 被误断。任何 stop 都会清掉。
     var tunnelStartedByAutoConnect = false
+    /// FIFO 时区控制队列：确保 `SET-TZ` 与 `RESTORE` 顺序到达。
+    var timeZoneCommandTask: Task<Void, Never>?
     #endif
     /// 当前 xray-core 版本。由 app 入口注入（QingzhouApp 库本身不依赖 XrayCore，避免拖进 380MB xcframework）。
     public var coreVersion: String?
@@ -271,6 +286,7 @@ public final class AppState {
     var cloudMirrorTask: Task<Void, Never>? { cloudSyncCoordinator.mirrorTask }
 
     var schedulerTask: Task<Void, Never>?
+    var schedulersStarted = false
     /// 主actor可在await处重入：一次只允许一个直连测量轮，结果按节点身份合并。
     var directMeasurementID: UUID?
     var subscriptionRefreshIDs: [UUID: UUID] = [:]
@@ -375,6 +391,11 @@ public final class AppState {
         self.nodes = snapshot.nodes
         self.customRules = snapshot.customRules
         self.settings = snapshot.settings
+        #if os(macOS)
+        if self.settings.splitExitEnabled && self.settings.proxyMode != .rule {
+            self.settings.proxyMode = .rule
+        }
+        #endif
         self.currentNodeId = snapshot.currentNodeId
         // 域名每日历史：独立文件（敏感访问历史，不进 Snapshot / 不上云），加载后顺手滚动清理
         var history = persistence.load(DomainDailyHistory.self, name: Self.domainHistoryFile)
@@ -404,8 +425,8 @@ public final class AppState {
         if ![AppLanguage.zhHans, .zhHant, .en, .ja].contains(settings.language) {
             settings.language = .zhHans
         }
-        // 动态字符串（toast / 错误文案）的语言跟随 App 语言设置（静态 UI 靠 \.locale 环境值）
-        L10n.setLanguage(settings.language)
+        // 动态字符串（toast / 错误文案）的语言跟随有效界面语种（静态 UI 靠 \.locale 环境值）
+        syncEffectiveLanguage()
     }
 
     // MARK: - 持久化

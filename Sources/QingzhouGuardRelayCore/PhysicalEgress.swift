@@ -16,6 +16,10 @@ public final class PhysicalEgress: @unchecked Sendable {
         self.logger = logger
     }
 
+    private static let virtualInterfacePrefixes: [String] = [
+        "utun", "ipsec", "ppp", "tun", "tap", "lo", "awdl", "llw", "anpi", "ap", "bridge", "feth", "vmenet"
+    ]
+
     public func start() {
         lock.lock()
         if monitor != nil {
@@ -30,6 +34,10 @@ public final class PhysicalEgress: @unchecked Sendable {
             guard let self else { return }
             let physical = path.availableInterfaces.first {
                 $0.type == .wifi || $0.type == .wiredEthernet || $0.type == .cellular
+            } ?? path.availableInterfaces.first { iface in
+                guard iface.type == .other else { return false }
+                let lower = iface.name.lowercased()
+                return !Self.virtualInterfacePrefixes.contains { lower.hasPrefix($0) }
             }
             self.lock.lock()
             let old = self.iface?.name

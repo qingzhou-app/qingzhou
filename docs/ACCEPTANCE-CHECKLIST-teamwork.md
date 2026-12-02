@@ -23,10 +23,18 @@ sh Tools/verify-local.sh --skip-xcodebuild
 - [ ] `sh Tools/check-scripts.sh` 通过（无 `$VAR` 紧跟非 ASCII 字符）。
 - [ ] `sh -n Tools/*.sh Tools/qingzhou-guard/*.sh` 全部退出码 `0`。
 - [ ] `python3 scripts/extract-geosite-cn.py --check` 输出 `OK: Sources/QingzhouCore/Resources/geosite-cn.txt matches geosite.dat (domain=5675, full=40, regexp=3)`。
-- [ ] `swift test` 全部通过（`1,292` 项执行、`2` 项环境门控跳过、`0` 失败，覆盖 `11` 个 target）。
-- [ ] `sh Tools/qingzhou-guard/build-relay.sh` 编译成功。
-- [ ] `xcodegen generate --spec Apps/project.yml` 后，15 个受跟踪 `.entitlements` 与 `Info.plist` 无漂移。
-- [ ] 无签名 `xcodebuild`：`Qingzhou-iOS`（Simulator）与 `Qingzhou-macOS` 均 `** BUILD SUCCEEDED **`。
+- [ ] `swift test` 全部通过（`1,352` 项执行、`2` 项环境门控跳过、`0` 失败，覆盖 `11` 个 target）。
+- [ ] `sh Tools/qingzhou-guard/build-relay.sh` 编译成功；`QingzhouGuardRelayCoreTests` 在 ThreadSanitizer 下全部通过（`30` 项执行、`0` 失败、`0` 告警）。
+- [ ] `gofmt -l scripts/patches/` 无待格式化 diff；`plutil -lint Apps/App-Shared/PrivacyInfo.xcprivacy` 与 5 个 `.xcstrings` JSON 校验通过。
+- [ ] `xcodegen generate --spec Apps/project.yml` 后，受跟踪 `.entitlements` 与 `Info.plist` 无意外漂移。
+- [ ] 无签名 `xcodebuild`：`Qingzhou-iOS`（Simulator）与 `Qingzhou-macOS`（含 Tunnel/Widget 扩展）均 `** BUILD SUCCEEDED **`。
+
+### 1.1 Go / LibXray 补丁重建与系统守护重装（人工确认执行）
+
+> 以下两步涉及约 10 分钟 LibXray 重编或特权安装，自动化流程只完成了源码/脚本修复与编译门控，未在本机自动覆盖：
+
+- [ ] **重编 `Frameworks/LibXray.xcframework`**：运行 `./scripts/build-libxray.sh`（或 `--clean`），将本次新增/加固的 `scripts/patches/libxray/`（`memory_macos.go` / `qingzhou_switch.go`）与 `scripts/patches/xray-core/`（`fake.go` / `qingzhou_domain_traffic.go`）打入本地 xcframework 后再做真机打包验证。
+- [ ] **重装系统守护工具链**：运行 `sudo sh Tools/qingzhou-guard/install.sh`，将最新的 `qingzhou-relay` 二进制与 `guard-run.sh` / `enable.sh` / `off.sh` / `uninstall.sh` / `pf/qingzhou-guard.conf` 同步到 `/Library/Application Support/qingzhou-guard/`。
 
 ---
 
@@ -87,7 +95,7 @@ xcodegen generate
 open Qingzhou.xcodeproj
 ```
 
-- [ ] **Qingzhou-iOS（真机签名）**：选择 Team `UK7MME38H9` + 真机 iPhone → ⌘B / ⌘R 构建并安装成功；开关 VPN 验证隧道建立与流量转发。
+- [ ] **Qingzhou-iOS（真机签名）**：选择 Team `UK7MME38H9` + 真机 iPhone → ⌘B / ⌘R 构建并安装成功；开关 VPN 验证隧道建立与流量转发；确认 `Apps/App-Shared/PrivacyInfo.xcprivacy` 已随主 App 与 Tunnel/Widget 扩展打包入 `.ipa`。
 - [ ] **Qingzhou-macOS（真机签名）**：选择 `My Mac` → ⌘B / ⌘R 构建并安装成功；运行 `pluginkit -m -v -i com.sbraveyoung.qingzhou.mac.tunnel` 确认仅注册当前 App 内嵌扩展。
 - [ ] **`LibXray.xcframework` deployment target 告警核查**：检查 Xcode 构建日志中关于 `LibXray` `MinimumOSVersion = 100.0` / `minos` 的链接器告警；若目标最低系统版本（iOS 17 / macOS 14）真机运行有异常，按 `scripts/build-libxray.sh` 重新打包校验。
 - [ ] **App Store Connect（S4/S5 手工操作，见 `docs/APP_STORE_STEP_BY_STEP.md`）**：

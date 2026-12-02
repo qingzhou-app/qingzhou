@@ -10,6 +10,7 @@
 // 字符串都是照它抄的，对不上就是静默 "unknown method"。
 
 import Foundation
+import os
 #if canImport(LibXray)
 import LibXray
 #endif
@@ -18,7 +19,7 @@ public enum XrayCore {
 
     /// 待注入的 TUN fd（新 API 没有全局 setter，改为随 run 请求的 env 传入）。
     /// **必须在 `run(...)` 之前调用** setTunFd —— 语义与旧版保持一致。
-    private nonisolated(unsafe) static var pendingTunFd: Int32?
+    private static let pendingTunFd = OSAllocatedUnfairLock<Int32?>(initialState: nil)
 
     /// xray-core 的版本号。
     public static var version: String {
@@ -47,7 +48,11 @@ public enum XrayCore {
     /// 记下 NEPacketTunnelProvider 的 TUN file descriptor，`run(...)` 时经 env
     /// （"xray.tun.fd"）交给 xray-core 的 tun inbound。**必须在 `run(...)` 之前调用**。
     public static func setTunFd(_ fd: Int32) {
-        pendingTunFd = fd
+        pendingTunFd.withLock { $0 = fd }
+    }
+
+    public static func clearPendingTunFd() {
+        pendingTunFd.withLock { $0 = nil }
     }
 
     /// 用 JSON 字符串配置启动 xray-core。geoDir 经 env（"xray.location.asset"）传入，
@@ -57,7 +62,7 @@ public enum XrayCore {
         #if canImport(LibXray)
         var env: [String: String] = [:]
         if !geoDir.isEmpty { env["xray.location.asset"] = geoDir }
-        if let fd = pendingTunFd { env["xray.tun.fd"] = String(fd) }
+        if let fd = pendingTunFd.withLock({ $0 }) { env["xray.tun.fd"] = String(fd) }
         _ = try invoke(method: "runXrayFromJson", env: env, payload: ["configJSON": configJSON])
         #else
         throw XrayError.libXrayNotLinked
@@ -200,11 +205,45 @@ public enum XrayCore {
     /// 新版 libXray 删掉了 QueryStats 导出 —— 本来就是一次 loopback HTTP GET，
     /// 这里直接用 Foundation 实现，少一层依赖（阻塞式，调用方在轮询队列里跑）。
     public static func queryStats(metricsPort: Int) throws -> String {
-        guard let url = URL(string: "http://127.0.0.1:\(metricsPort)/debug/vars") else {
+        guard (1...65535).contains(metricsPort),
+              let url = URL(string: "http://127.0.0.1:\(metricsPort)/debug/vars") else {
             throw XrayError.invalidResponse("bad metrics port")
         }
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 2
+        config.timeoutIntervalForResource = 2
+        config.waitsForConnectivity = false
+        config.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        let session = URLSession(configuration: config)
+        let semaphore = DispatchSemaphore(value: 0)
+        let resultBox = OSAllocatedUnfairLock<Result<Data, Error>?>(initialState: nil)
+
+        let task = session.dataTask(with: url) { data, response, error in
+            let outcome: Result<Data, Error>
+            if let error {
+                outcome = .failure(error)
+            } else if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+                outcome = .failure(XrayError.libXrayError("queryStats: HTTP \(http.statusCode)"))
+            } else if let data {
+                outcome = .success(data)
+            } else {
+                outcome = .failure(XrayError.invalidResponse("empty metrics response"))
+            }
+            resultBox.withLock { $0 = outcome }
+            semaphore.signal()
+        }
+        task.resume()
+        if semaphore.wait(timeout: .now() + 2.5) == .timedOut {
+            task.cancel()
+            session.invalidateAndCancel()
+            throw XrayError.libXrayError("queryStats: timed out")
+        }
+        session.finishTasksAndInvalidate()
+        guard let result = resultBox.withLock({ $0 }) else {
+            throw XrayError.libXrayError("queryStats: missing response")
+        }
         do {
-            let data = try Data(contentsOf: url)
+            let data = try result.get()
             guard let text = String(data: data, encoding: .utf8) else {
                 throw XrayError.invalidResponse("metrics response not utf8")
             }

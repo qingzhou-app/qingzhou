@@ -62,16 +62,72 @@ extension AppState {
             connectionTracker.ageOut()
         }
         guard let url = AppGroupStorage.accessLogURL,
-              let handle = try? FileHandle(forReadingFrom: url) else { return }
+              let chunk = Self.readAccessLogChunk(url: url, fromOffset: accessLogOffset) else { return }
+        accessLogOffset = chunk.nextOffset
+        applyAccessLogEntries(chunk.entries)
+    }
+
+    func ingestAccessLogAsync() async {
+        guard let url = AppGroupStorage.accessLogURL else {
+            connectionTracker.ageOut()
+            return
+        }
+        let offset = accessLogOffset
+        let chunk = await Task.detached(priority: .utility) {
+            Self.readAccessLogChunk(url: url, fromOffset: offset)
+        }.value
+        if let chunk {
+            accessLogOffset = chunk.nextOffset
+            applyAccessLogEntries(chunk.entries)
+        }
+        connectionTracker.ageOut()
+    }
+
+    nonisolated static func readAccessLogChunk(
+        url: URL,
+        fromOffset: UInt64,
+        maxBytes: Int = 512 * 1024
+    ) -> (entries: [AccessLogEntry], nextOffset: UInt64)? {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }
-        let size = (try? handle.seekToEnd()) ?? 0
-        if size < accessLogOffset { accessLogOffset = 0 }   // 文件被新会话清空/重建 → 重头读
-        guard size > accessLogOffset else { return }        // 没有新行
-        try? handle.seek(toOffset: accessLogOffset)
+        let fileSize = (try? handle.seekToEnd()) ?? 0
+        var offset = fileSize < fromOffset ? 0 : fromOffset   // 文件被新会话清空/重建 → 重头读
+        guard fileSize > offset else { return ([], offset) }
+
+        let maxWindow = UInt64(max(4096, maxBytes))
+        let unread = fileSize - offset
+        var skippedPartialHead = false
+        if unread > maxWindow {
+            offset = fileSize - maxWindow
+            skippedPartialHead = true
+        }
+        try? handle.seek(toOffset: offset)
         let data = (try? handle.readToEnd()) ?? Data()
-        accessLogOffset = size
-        guard let text = String(data: data, encoding: .utf8) else { return }
-        let entries = AccessLogParser.parse(text)
+        guard !data.isEmpty else { return ([], offset) }
+
+        var sliceStart = 0
+        if skippedPartialHead {
+            if let nl = data.firstIndex(of: 0x0A) {
+                sliceStart = nl + 1
+            } else {
+                return ([], fileSize)
+            }
+        }
+        guard sliceStart < data.count else {
+            return ([], offset + UInt64(sliceStart))
+        }
+        // 只消费到最后一个完整换行，避免把 xray 正在写入的半行截断丢失。
+        guard let lastNewline = data[sliceStart...].lastIndex(of: 0x0A) else {
+            return ([], offset + UInt64(sliceStart))
+        }
+        let completeEnd = lastNewline + 1
+        let completeData = data[sliceStart..<completeEnd]
+        let nextOffset = offset + UInt64(completeEnd)
+        let text = String(decoding: completeData, as: UTF8.self)
+        return (AccessLogParser.parse(text), nextOffset)
+    }
+
+    private func applyAccessLogEntries(_ entries: [AccessLogEntry]) {
         guard !entries.isEmpty else { return }
         let proxyName = appliedTunnelConfiguration?.nodeName
         let resolver = currentMatchedRuleResolver()
@@ -212,6 +268,10 @@ extension AppState {
     /// 每轮上限 8：新访问域名要够快被探到（access log 2 秒一轮），首次浏览的爆发量由
     /// `ipv6ProbeScheduled` 去重 + 会话上限跨轮摊平。
     func probeIPv6OnlyCandidates() {
+        guard settings.probeIPv6OnlyDomains else { return }
+        #if os(macOS)
+        if settings.splitExitEnabled || settings.guardRelayEnabled { return }
+        #endif
         let candidates = Set(fakeDNSMap.values).union(connectionTracker.connections.map(\.targetHost))
         var picked = 0
         for host in candidates {
@@ -220,8 +280,12 @@ extension AppState {
                   !ipv6ProbeScheduled.contains(host) else { continue }
             ipv6ProbeScheduled.insert(host)
             picked += 1
+            let lowered = host.lowercased()
+            let allowDomestic = lowered == "cn" || lowered.hasSuffix(".cn")
             Task(priority: .utility) { [weak self] in
-                guard let self, let verdict = await self.ipv6Prober.classifyIfNew(host: host) else { return }
+                guard let self, let verdict = await self.ipv6Prober.classifyIfNew(
+                    host: host, allowDomesticResolver: allowDomestic
+                ) else { return }
                 if verdict == .ipv6Only {
                     self.ipv6OnlyHosts.insert(host)
                     self.logger.warn(

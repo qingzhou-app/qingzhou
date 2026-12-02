@@ -10,6 +10,7 @@
 
 #if os(iOS)
 import ActivityKit
+import QingzhouApp
 import QingzhouCore
 import SwiftUI
 import WidgetKit
@@ -133,6 +134,8 @@ struct LASpeed: View {
 
 /// phase → 图标 / 颜色 / 文案。文案查 widget 自己的 Localizable.xcstrings（跟随系统语言）。
 enum LAStatus {
+    private static let palette = JinghaiPalette(colorScheme: .dark)
+
     static func icon(_ phase: QingzhouActivityContentState.Phase) -> String {
         switch phase {
         case .connected:     "checkmark.shield.fill"
@@ -143,9 +146,9 @@ enum LAStatus {
 
     static func color(_ phase: QingzhouActivityContentState.Phase) -> Color {
         switch phase {
-        case .connected:     .green
-        case .connecting:    .orange
-        case .disconnecting: .secondary
+        case .connected:     palette.connected
+        case .connecting:    palette.warning
+        case .disconnecting: palette.offline
         }
     }
 

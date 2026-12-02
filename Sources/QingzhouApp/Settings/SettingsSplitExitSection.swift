@@ -8,14 +8,16 @@ import QingzhouCore
 /// 任何自动择优/故障切换都会破坏这个语义（AppState 在开启期间也会跳过择优）。
 struct SettingsSplitExitSection: View {
     @Bindable var state: AppState
+    @Binding var listsForDisplay: SplitExitLists?
+    @Binding var showListsSheet: Bool
+    @Binding var showPolicyGroupsSheet: Bool
     @Environment(\.locale) private var locale
+    @Environment(\.colorScheme) private var colorScheme
 
-    /// 名单查看器（sheet）。数据在打开时从 App Group 现读，避免长期占内存。
-    @State private var listsForDisplay: SplitExitLists?
-    @State private var showListsSheet = false
     /// 点了「查看名单内容」但磁盘上还没有文件 —— 显示原因，而不是把按钮藏起来。
     @State private var listsMissingHint = false
-    @State private var showPolicyGroupsSheet = false
+
+    private var palette: JinghaiPalette { JinghaiPalette(colorScheme: colorScheme) }
 
     var body: some View {
         Section("分流方案") {
@@ -35,7 +37,7 @@ struct SettingsSplitExitSection: View {
                     set: { state.setSplitExitHopNode($0) }
                 )
                 if let blocked = state.splitExitBlockedReason {
-                    Text(blocked).font(.caption2).foregroundStyle(.orange)
+                    Text(blocked).font(.caption2).foregroundStyle(palette.warning)
                 } else {
                     Text("出口的手选节点挂了就是断网，不会自动换节点、不会回落到直连。")
                         .font(.caption2).foregroundStyle(.secondary)
@@ -112,7 +114,7 @@ struct SettingsSplitExitSection: View {
             HStack {
                 Text(splitExitListsText)
                     .font(.caption2)
-                    .foregroundStyle(state.splitExitListsStatus.error == nil ? Color.secondary : Color.orange)
+                    .foregroundStyle(state.splitExitListsStatus.error == nil ? palette.secondaryText : palette.warning)
                 Spacer()
                 Button(state.splitExitListsStatus.isLoading ? LocalizedStringKey("更新中…") : LocalizedStringKey("更新名单")) {
                     Task { await state.refreshSplitExitLists(force: true) }
@@ -139,18 +141,10 @@ struct SettingsSplitExitSection: View {
             .buttonStyle(.borderless)
             if listsMissingHint {
                 Text("磁盘上还没有名单文件。先点上面的「更新名单」，成功后再看。")
-                    .font(.caption2).foregroundStyle(.orange)
+                    .font(.caption2).foregroundStyle(palette.warning)
             }
         }
         .onAppear { state.loadSplitExitListsStatus() }
-        .sheet(isPresented: $showListsSheet) {
-            if let lists = listsForDisplay {
-                SplitExitListsView(lists: lists)
-            }
-        }
-        .sheet(isPresented: $showPolicyGroupsSheet) {
-            SplitExitPolicyGroupsView(state: state)
-        }
     }
 
     private var policyGroupsSummaryText: String {

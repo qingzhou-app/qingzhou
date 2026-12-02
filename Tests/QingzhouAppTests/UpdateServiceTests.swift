@@ -135,4 +135,53 @@ final class UpdateServiceTests: XCTestCase {
         XCTAssertNil(state.availableUpdate)
         XCTAssertEqual(state.settings.ignoredUpdateVersion, "")
     }
+
+    func testDefaultStorefrontCountryExtractsRegionAndFallsBack() {
+        XCTAssertEqual(AppStoreUpdateFetcher.defaultStorefrontCountry(locale: Locale(identifier: "zh_Hans_CN")), "cn")
+        XCTAssertEqual(AppStoreUpdateFetcher.defaultStorefrontCountry(locale: Locale(identifier: "ja_JP")), "jp")
+        XCTAssertEqual(AppStoreUpdateFetcher.defaultStorefrontCountry(locale: Locale(identifier: "en")), "us")
+    }
+
+    func testFetcherSendsAppUserAgentAndStorefrontCountry() async {
+        final class RecordingHTTPClient: HTTPClient, @unchecked Sendable {
+            private let lock = NSLock()
+            private(set) var lastURL: URL?
+            private(set) var lastUA: String?
+            private func record(_ url: URL, _ userAgent: String) {
+                lock.lock(); defer { lock.unlock() }
+                lastURL = url
+                lastUA = userAgent
+            }
+            func get(_ url: URL) async throws -> (Data, [String: String]) {
+                try await get(url, userAgent: "")
+            }
+            func get(_ url: URL, userAgent: String) async throws -> (Data, [String: String]) {
+                record(url, userAgent)
+                return (Data(#"{"resultCount":1,"results":[{"version":"2.1.0"}]}"#.utf8), [:])
+            }
+        }
+        let client = RecordingHTTPClient()
+        let fetcher = AppStoreUpdateFetcher(client: client)
+        let info = await fetcher.fetchLatest(bundleId: "com.example.qingzhou", country: "jp")
+        XCTAssertEqual(info?.version, "2.1.0")
+        XCTAssertEqual(client.lastUA, AppStoreUpdateFetcher.userAgent)
+        let query = URLComponents(url: client.lastURL!, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        XCTAssertEqual(query.first(where: { $0.name == "country" })?.value, "jp")
+    }
+
+    @MainActor
+    func testCheckForAppUpdateForwardsExplicitCountry() async {
+        final class RecordingLookup: AppStoreVersionLookup, @unchecked Sendable {
+            var recordedCountry: String?
+            func fetchLatest(bundleId: String, country: String) async -> AppStoreVersionInfo? {
+                recordedCountry = country
+                return AppStoreVersionInfo(version: "1.9.0")
+            }
+        }
+        let lookup = RecordingLookup()
+        let state = makeState(lookup: lookup)
+        await state.checkForAppUpdate(bundleId: "com.example.app", currentVersion: "1.0.0", country: "cn")
+        XCTAssertEqual(lookup.recordedCountry, "cn")
+        XCTAssertEqual(state.availableUpdate?.version, "1.9.0")
+    }
 }

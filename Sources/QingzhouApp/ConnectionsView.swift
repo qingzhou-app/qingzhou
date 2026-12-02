@@ -15,6 +15,9 @@ public struct ConnectionsView: View {
     /// 「按路由筛选」（全部/直连/代理/拒绝）：与上面两个开关同级的临时状态，
     /// 经 Binding 传给域名分析页联动；离开本页自动复位为 `.all`。收进统一的「筛选」菜单里。
     @State private var routeFilter: ConnectionRouteFilter = .all
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var palette: JinghaiPalette { JinghaiPalette(colorScheme: colorScheme) }
 
     enum ConnectionFilter: String, CaseIterable, Identifiable {
         case active = "活跃"
@@ -42,11 +45,14 @@ public struct ConnectionsView: View {
             } else {
                 List(result.visible) { c in
                     connectionRow(c)
+                        .listRowBackground(palette.cardFill)
                 }
                 .listStyle(.plain)
+                .scrollContentBackground(.hidden)
             }
         }
-        .navigationTitle(AppSection.connections.localizedTitle(language: state.settings.language))
+        .background(JinghaiCanvasBackground())
+        .navigationTitle(AppSection.connections.localizedTitle(language: state.effectiveLanguage))
         .toolbar {
             ToolbarItem(placement: .secondaryAction) {
                 Button { showMonthlyTraffic = true } label: {
@@ -95,7 +101,7 @@ public struct ConnectionsView: View {
             .frame(minWidth: 480, minHeight: 560)
             #endif
         }
-        .searchable(text: $keyword, prompt: "搜索 host / route / app")
+        .searchable(text: $keyword, prompt: "搜索域名 / 路由 / 应用")
         // App Store 截图 demo 钩子（-qz-screenshot 才可达）：-qz-tab analysis 时自动弹出
         // 域名分析 sheet —— 与真实点工具栏「域名分析」到达的状态一致。
         .task {
@@ -155,15 +161,30 @@ public struct ConnectionsView: View {
                            text: L("仅 IPv6 站点（直连需要 IPv6 网络）：\(state.ipv6OnlyHosts.sorted().joined(separator: "、"))"))
             }
             // 过滤生效时的轻提示：避免用户忘了开着过滤，以为数据丢了
-            if let routeHint = routeFilter.filterHintText {
-                filterHint(icon: "line.3.horizontal.decrease.circle", text: routeHint)
-            }
-            if hiddenIPCount > 0 {
-                filterHint(icon: "eye.slash", text: L("忽略 IP：已隐藏 \(hiddenIPCount) 条纯 IP 连接"))
-            }
-            if hiddenDNSCount > 0 {
-                filterHint(icon: "point.3.filled.connected.trianglepath.dotted",
-                           text: L("隐藏 DNS：已隐藏 \(hiddenDNSCount) 条 DNS 查询"))
+            let hasActiveFilter = routeFilter != .all || hideBareIPs || hideDNS
+            if hasActiveFilter {
+                HStack(alignment: .top, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        if let routeHint = routeFilter.filterHintText {
+                            filterHint(icon: "line.3.horizontal.decrease.circle", text: routeHint)
+                        }
+                        if hiddenIPCount > 0 {
+                            filterHint(icon: "eye.slash", text: L("忽略 IP：已隐藏 \(hiddenIPCount) 条纯 IP 连接"))
+                        }
+                        if hiddenDNSCount > 0 {
+                            filterHint(icon: "point.3.filled.connected.trianglepath.dotted",
+                                       text: L("隐藏 DNS：已隐藏 \(hiddenDNSCount) 条 DNS 查询"))
+                        }
+                    }
+                    Button("重置筛选") {
+                        routeFilter = .all
+                        hideBareIPs = false
+                        hideDNS = false
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(palette.accent)
+                }
             }
         }
         .padding(.horizontal)
@@ -173,10 +194,11 @@ public struct ConnectionsView: View {
     private func filterHint(icon: String, text: String) -> some View {
         HStack(spacing: 4) {
             Image(systemName: icon).imageScale(.small)
+                .accessibilityHidden(true)
             Text(text)
         }
         .font(.caption2)
-        .foregroundStyle(.orange)
+        .foregroundStyle(palette.warning)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -214,12 +236,14 @@ public struct ConnectionsView: View {
     }
 
     private func connectionRow(_ c: Connection) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        let isRejected = DomainAnalyzer.routeCategory(c.route) == .reject
+        return VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Circle()
-                    .fill(statusDotColor(c))
-                    .frame(width: 8, height: 8)
-                Text(c.targetHost).font(.headline)
+                Image(systemName: isRejected ? "nosign" : (c.isActive ? "circle.fill" : "circle"))
+                    .font(.caption2)
+                    .foregroundStyle(statusDotColor(c))
+                    .accessibilityLabel(isRejected ? "已拒绝" : (c.isActive ? "活跃" : "已关闭"))
+                Text(c.targetHost).font(.headline).lineLimit(1)
                 Spacer()
                 // 「仅 IPv6」标注：该域名没有 IPv4 地址，直连需要 IPv6 网络 ——
                 // 用户遇到时一眼看懂是站点地址族问题，不是轻舟坏了（docs/IPV6.md）
@@ -227,8 +251,8 @@ public struct ConnectionsView: View {
                     Text("仅 IPv6")
                         .font(.caption2.monospaced().weight(.semibold))
                         .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Color.orange.opacity(0.18))
-                        .foregroundStyle(.orange)
+                        .background(palette.warningSoft)
+                        .foregroundStyle(palette.warning)
                         .clipShape(Capsule())
                         .help("该站点只有 IPv6 地址（无 A 记录）。直连需要当前网络支持 IPv6；代理访问取决于节点出口。")
                 }
@@ -237,14 +261,15 @@ public struct ConnectionsView: View {
                     Text("DNS")
                         .font(.caption2.monospaced().weight(.semibold))
                         .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Color.blue.opacity(0.18))
-                        .foregroundStyle(.blue)
+                        .background(palette.accentSoft)
+                        .foregroundStyle(palette.accent)
                         .clipShape(Capsule())
                 }
                 Text(c.type.rawValue.uppercased())
                     .font(.caption2.monospaced())
                     .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(Color.secondary.opacity(0.18))
+                    .background(palette.offlineSoft)
+                    .foregroundStyle(palette.secondaryText)
                     .clipShape(Capsule())
             }
             HStack(spacing: 6) {
@@ -287,7 +312,7 @@ public struct ConnectionsView: View {
     /// （每次重试都成新行，连接页和每日拒绝计数一起灌水），或者得给 tracker 引入
     /// 「已关闭仍去重」的特殊态。显示层修复已消除误导，域名分析的拒绝统计口径不变。
     private func statusDotColor(_ c: Connection) -> Color {
-        if DomainAnalyzer.routeCategory(c.route) == .reject { return .red }
-        return c.isActive ? .green : .secondary
+        if DomainAnalyzer.routeCategory(c.route) == .reject { return palette.danger }
+        return c.isActive ? palette.connected : palette.offline
     }
 }

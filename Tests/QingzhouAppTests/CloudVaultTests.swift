@@ -378,6 +378,47 @@ final class CloudVaultStoreTests: XCTestCase {
             XCTAssertEqual(error, .notYetDownloaded)
         }
     }
+
+    func testLogicalBackupFileNameRecognizesDownloadedAndPlaceholderAndRejectsNoise() {
+        XCTAssertEqual(
+            CloudVaultStore.logicalBackupFileName(from: "qingzhou-vault-r12-Mac.json"),
+            "qingzhou-vault-r12-Mac.json"
+        )
+        XCTAssertEqual(
+            CloudVaultStore.logicalBackupFileName(from: ".qingzhou-vault-r12-Mac.json.icloud"),
+            "qingzhou-vault-r12-Mac.json"
+        )
+        XCTAssertNil(CloudVaultStore.logicalBackupFileName(from: ".DS_Store"))
+        XCTAssertNil(CloudVaultStore.logicalBackupFileName(from: ".random-file.icloud"))
+    }
+
+    func testPruneBackupsCountsAndRemovesIcloudPlaceholders() async throws {
+        let dir = tmpDir!
+        let backupsDir = dir
+            .appendingPathComponent("Documents", isDirectory: true)
+            .appendingPathComponent(CloudVaultStore.backupsDirectoryName, isDirectory: true)
+        try FileManager.default.createDirectory(at: backupsDir, withIntermediateDirectories: true)
+
+        // 先放 5 个远端未下载的 .icloud 备份占位符（r1..r5）
+        for rev in 1...5 {
+            let placeholder = backupsDir.appendingPathComponent(".qingzhou-vault-r\(rev)-Mac.json.icloud")
+            try Data("placeholder".utf8).write(to: placeholder)
+        }
+
+        // 再保存 r6，触发 pruneBackups（保留最新 5 份：r2..r6，应删掉 r1 占位符）
+        let store = CloudVaultStore(containerProvider: { dir })
+        let doc = VaultDocument(revision: 6, modifiedAt: Date(), deviceName: "Mac", snapshot: Persistence.Snapshot())
+        try await store.save(doc)
+
+        let remaining = try FileManager.default.contentsOfDirectory(atPath: backupsDir.path)
+        XCTAssertFalse(remaining.contains(".qingzhou-vault-r1-Mac.json.icloud"))
+        XCTAssertTrue(remaining.contains(".qingzhou-vault-r2-Mac.json.icloud"))
+        XCTAssertEqual(remaining.count, CloudVaultStore.maxBackups)
+
+        // r2..r5 仅占位符在磁盘时 listBackups 不崩溃且只列出本地可读的 r6
+        let listed = await store.listBackups()
+        XCTAssertEqual(listed.map(\.header.revision), [6])
+    }
 }
 
 // MARK: - AppState 集成（注入假容器）

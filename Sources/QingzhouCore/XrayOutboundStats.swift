@@ -37,7 +37,17 @@ public struct XrayOutboundStats: Codable, Sendable, Equatable {
         self.configurationID = configurationID
     }
 
-    public var proxy: Counter { outbounds["proxy"] ?? Counter() }
+    public var proxy: Counter {
+        var up: Int64 = 0
+        var down: Int64 = 0
+        for tag in ["proxy", "exit", "hop"] {
+            if let counter = outbounds[tag] {
+                up = up.addingReportingOverflow(counter.uplinkBytes).overflow ? .max : up + counter.uplinkBytes
+                down = down.addingReportingOverflow(counter.downlinkBytes).overflow ? .max : down + counter.downlinkBytes
+            }
+        }
+        return Counter(uplinkBytes: up, downlinkBytes: down)
+    }
     public var direct: Counter { outbounds["direct"] ?? Counter() }
 
     /// 代理流量占（代理+直连）的比例，0…1；两者皆 0 时返回 nil（无意义）。

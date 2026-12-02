@@ -24,9 +24,13 @@ if [ ! -d "$LIBXRAY_DIR/.git" ]; then
   echo "==> Cloning libXray to $LIBXRAY_DIR"
   git clone "$LIBXRAY_REPO" "$LIBXRAY_DIR"
 fi
-echo "==> Pinning libXray to $LIBXRAY_REF"
-if ! git -C "$LIBXRAY_DIR" cat-file -e "$LIBXRAY_REF^{commit}" 2>/dev/null; then
-  git -C "$LIBXRAY_DIR" fetch --depth 200 origin main
+echo "==> Pinning libXray to ${LIBXRAY_REF}"
+if ! git -C "$LIBXRAY_DIR" cat-file -e "${LIBXRAY_REF}^{commit}" 2>/dev/null; then
+  git -C "$LIBXRAY_DIR" fetch --depth 200 origin main || true
+  if ! git -C "$LIBXRAY_DIR" cat-file -e "${LIBXRAY_REF}^{commit}" 2>/dev/null; then
+    echo "    commit ${LIBXRAY_REF} not in shallow fetch; fetching full origin"
+    git -C "$LIBXRAY_DIR" fetch --unshallow origin 2>/dev/null || git -C "$LIBXRAY_DIR" fetch origin
+  fi
 fi
 # 上一轮构建留下的生成物（go.mod/go.sum）和拷入的补丁文件会挡住 checkout——
 # 全部丢弃即可，它们每轮都会重新生成/重新拷贝。
@@ -58,9 +62,10 @@ go install "golang.org/x/mobile/cmd/gobind@$MOBILE_REF"
 
 # 4) 可选 --clean
 if [ "${1:-}" = "--clean" ]; then
-  echo "==> Cleaning libXray go.mod / build artifacts"
+  echo "==> Cleaning libXray go.mod / build / patched-xray-core artifacts"
   rm -f "$LIBXRAY_DIR/go.mod" "$LIBXRAY_DIR/go.sum"
   rm -rf "$LIBXRAY_DIR/LibXray.xcframework"
+  rm -rf "$LIBXRAY_DIR"/.xray-core-patched-*
 fi
 
 # 5) 准备Go env。geo数据是Apps/Tunnel-Shared/Resources的独立运行时资源，

@@ -67,6 +67,7 @@ extension AppState {
         subscriptions.removeAll { $0.id == subscription.id }
         nodes.removeAll { $0.subscriptionId == subscription.id }
         if let cn = currentNode, cn.subscriptionId == subscription.id { currentNodeId = nil }
+        clearDanglingSplitExitNodes()
         subscriptionErrors[subscription.id] = nil
         persist()
     }
@@ -104,5 +105,6 @@ extension AppState {
             currentNodeId = nil
             logger.info("Selected node gone after subscription refresh — cleared selection", category: "subscription")
         }
+        clearDanglingSplitExitNodes()
     }
 }

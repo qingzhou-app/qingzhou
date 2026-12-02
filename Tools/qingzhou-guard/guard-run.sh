@@ -15,23 +15,63 @@ PORT="$(cat "$BASE/port" 2>/dev/null || echo 10808)"
 CONTROL_PORT="$(cat "$BASE/control-port" 2>/dev/null || echo 10809)"
 ANCHOR="com.apple/qingzhou_guard"
 RENDERED="$BASE/qingzhou-guard.rendered.conf"
+LOCK_DIR="$BASE/.pf.lock"
+LOCK_HELD=0
 LAST_STATE=""
+RELAY=""
+STOPPING=0
 
 log() { echo "$(date '+%F %T') [guard-run] $*"; }
 
-# 找轻舟的 utun：它的 IPv4 地址固定是 10.0.10.1（PacketTunnelProvider 里的 NEIPv4Settings）。
-# 按地址找而不是按 utunN 序号找 —— 设备号每次连接都可能变，写死会错。
-find_tun_dev() {
-  for dev in $(ifconfig -l 2>/dev/null); do
-    case "$dev" in
-      utun*)
-        if ifconfig "$dev" 2>/dev/null | grep -q 'inet 10\.0\.10\.1 '; then
-          echo "$dev"; return 0
-        fi
-        ;;
-    esac
+release_pf_lock() {
+  if [ "$LOCK_HELD" -eq 1 ]; then
+    rm -rf "$LOCK_DIR" 2>/dev/null || true
+    LOCK_HELD=0
+  fi
+}
+
+acquire_pf_lock() {
+  tries=0
+  while ! mkdir "$LOCK_DIR" 2>/dev/null; do
+    owner_pid="$(cat "$LOCK_DIR/pid" 2>/dev/null || true)"
+    if [ -n "$owner_pid" ] && ! kill -0 "$owner_pid" 2>/dev/null; then
+      rm -rf "$LOCK_DIR" 2>/dev/null || true
+      continue
+    fi
+    tries=$((tries + 1))
+    [ "$tries" -ge 50 ] && return 1
+    sleep 0.1
   done
-  return 1
+  printf '%s\n' "$$" > "$LOCK_DIR/pid" 2>/dev/null || true
+  LOCK_HELD=1
+  return 0
+}
+
+cleanup_on_signal() {
+  STOPPING=1
+  release_pf_lock
+  if [ -n "$RELAY" ] && kill -0 "$RELAY" 2>/dev/null; then
+    kill -TERM "$RELAY" 2>/dev/null || true
+  fi
+}
+trap cleanup_on_signal INT TERM
+trap release_pf_lock EXIT
+
+# 找轻舟的 utun：它的 IPv4 地址固定是 10.0.10.1（PacketTunnelProvider 里的 NEIPv4Settings）。
+# 用单次 ifconfig -a 避免高频轮询反复 fork。
+find_tun_dev() {
+  ifconfig -a 2>/dev/null | awk '
+    /^[A-Za-z0-9_.-]+:/ {
+      dev = $1
+      sub(/:$/, "", dev)
+      in_utun = (dev ~ /^utun/)
+      next
+    }
+    in_utun && $1 == "inet" && $2 == "10.0.10.1" {
+      print dev
+      exit
+    }
+  '
 }
 
 enable_pf_with_token() {
@@ -62,16 +102,30 @@ render_rules() {
 }
 
 apply_rules() {
+  acquire_pf_lock || { log "获取 pf 锁超时"; return 1; }
+  if [ ! -f "$BASE/enabled" ]; then
+    release_pf_lock
+    LAST_STATE=""
+    return 0
+  fi
   dev="$(find_tun_dev || true)"
-  render_rules "$dev" || return 1
+  if ! render_rules "$dev"; then
+    release_pf_lock
+    return 1
+  fi
   if [ -n "$dev" ]; then
     new_state="tun:${dev}"
   else
     new_state="none"
   fi
-  pfctl -a "$ANCHOR" -f "$RENDERED" >/dev/null 2>&1 || { log "pfctl 加载失败"; return 1; }
+  if ! pfctl -a "$ANCHOR" -f "$RENDERED" >/dev/null 2>&1; then
+    release_pf_lock
+    log "pfctl 加载失败"
+    return 1
+  fi
   enable_pf_with_token
   LAST_STATE="$new_state"
+  release_pf_lock
   return 0
 }
 
@@ -89,8 +143,11 @@ log "中继已启动 pid=$RELAY"
 
 # 主循环：中继退出就跟着退出（KeepAlive 会整体重启）；
 # <= 1s 感知 utun 出现/消失/改名以及锚点被外部清空，仅在变化或缺失时重载 pfctl。
-while kill -0 "$RELAY" 2>/dev/null; do
-  sleep 1
+while [ "$STOPPING" -eq 0 ] && kill -0 "$RELAY" 2>/dev/null; do
+  sleep 1 &
+  SLEEP_PID=$!
+  wait "$SLEEP_PID" 2>/dev/null || true
+  [ "$STOPPING" -eq 1 ] && break
   if [ -f "$BASE/enabled" ]; then
     cur="$(find_tun_dev || true)"
     if [ -n "$cur" ]; then

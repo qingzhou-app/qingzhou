@@ -179,4 +179,27 @@ final class NodeMetricsHistoryTests: XCTestCase {
         XCTAssertEqual(history.samples(for: fp).count, 1)
         XCTAssertTrue(history.samples(for: "vless://u@dead.com:443").isEmpty)
     }
+
+    func testEncodedJSONDoesNotExposePlaintextCredentialsAndMigratesUnhashedFingerprints() throws {
+        var history = NodeMetricsHistory()
+        let rawSecretFP = "trojan://super-secret-password@secret.example.com:443"
+        history.recordDirect(fingerprint: rawSecretFP, latencyMs: 55, at: t0)
+        let json = String(data: try JSONEncoder().encode(history), encoding: .utf8) ?? ""
+        XCTAssertFalse(json.contains("super-secret-password"))
+        XCTAssertFalse(json.contains("secret.example.com"))
+        XCTAssertTrue(json.contains("sha256:"))
+        XCTAssertEqual(history.samples(for: rawSecretFP).first?.latencyMs, 55)
+
+        let node = Node(name: "N", protocolType: .trojan, host: "secret.example.com", port: 443, password: "pw")
+        let legacyRawData = try JSONSerialization.data(withJSONObject: [
+            "samples": [node.identityFingerprint: [["at": "2023-11-14T22:13:20Z", "latencyMs": 77]]]
+        ])
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        var migrated = try decoder.decode(NodeMetricsHistory.self, from: legacyRawData)
+        migrated.migrateLegacyIdentities(for: [node])
+        XCTAssertEqual(migrated.samples(for: node.identityFingerprint).first?.latencyMs, 77)
+        let migratedJSON = String(data: try JSONEncoder().encode(migrated), encoding: .utf8) ?? ""
+        XCTAssertFalse(migratedJSON.contains(node.identityFingerprint))
+    }
 }

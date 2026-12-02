@@ -18,6 +18,10 @@ public final class Persistence: @unchecked Sendable {
     public init(directory: URL) {
         self.directory = directory
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        var dirURL = directory
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? dirURL.setResourceValues(values)
     }
 
     private func makeEncoder() -> JSONEncoder {
@@ -55,7 +59,13 @@ public final class Persistence: @unchecked Sendable {
 
     public func save<T: Encodable>(_ value: T, name: String) throws {
         let data = try makeEncoder().encode(value)
-        try data.write(to: url(for: name), options: [.atomic])
+        let target = url(for: name)
+        #if os(iOS)
+        try data.write(to: target, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        #else
+        try data.write(to: target, options: [.atomic])
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: target.path)
+        #endif
     }
 
     public func load<T: Decodable>(_ type: T.Type, name: String) -> T? {

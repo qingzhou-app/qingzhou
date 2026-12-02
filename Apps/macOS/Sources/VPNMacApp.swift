@@ -50,7 +50,36 @@ struct VPNMacApp: App {
         logger: Logger(capacity: 10000, minimumLevel: .debug)
     )
 
-    @State private var didStart = false
+    @State private var didBootstrapMacRuntime = false
+
+    @MainActor
+    private func bootstrapIfNeeded() async {
+        state.startSchedulersIfNeeded()
+        guard !didBootstrapMacRuntime else { return }
+        didBootstrapMacRuntime = true
+        #if DEBUG
+        if CommandLine.arguments.contains("--qz-network-acceptance") {
+            Task { await NetworkAcceptanceRecorder.record(state,
+                diagnoseNodes: CommandLine.arguments.contains("--qz-diagnose-nodes")) }
+        }
+        #endif
+        state.applyMacSystemPreferences()
+        #if DEBUG
+        // 远程验收钩子（仅 DEBUG，同 iOS 壳）：`open Qingzhou.app --args --qz-lang-en`
+        // 切语言；l10n 自检日志用 `log show --predicate 'subsystem == "com.sbraveyoung.qingzhou.diag"'` 读
+        if CommandLine.arguments.contains("--qz-lang-en") {
+            state.setting(\.language).wrappedValue = .en
+        } else if CommandLine.arguments.contains("--qz-lang-zh") {
+            state.setting(\.language).wrappedValue = .zhHans
+        }
+        let diag = os.Logger(subsystem: "com.sbraveyoung.qingzhou.diag", category: "l10n")
+        diag.info("lang=\(state.settings.language.rawValue, privacy: .public) bundle=\(L10n.bundle.bundlePath, privacy: .public) 关闭→\(L("关闭"), privacy: .public) 定时=\(AutoStopPresets.label(for: 0), privacy: .public)")
+        #endif
+        if state.remoteRules.isEmpty {
+            await state.refreshRemoteRules()
+        }
+        await state.refreshPublicIPInfo()
+    }
 
     var body: some Scene {
         Window("轻舟", id: MainWindowButton.sceneID) {
@@ -60,31 +89,7 @@ struct VPNMacApp: App {
                 .environment(\.locale, LocaleResolver.locale(for: state.effectiveLanguage))
                 .environment(\.timeZone, state.displayTimeZone)
                 .task {
-                    guard !didStart else { return }
-                    didStart = true
-                    state.startSchedulers()
-                    #if DEBUG
-                    if CommandLine.arguments.contains("--qz-network-acceptance") {
-                        Task { await NetworkAcceptanceRecorder.record(state,
-                            diagnoseNodes: CommandLine.arguments.contains("--qz-diagnose-nodes")) }
-                    }
-                    #endif
-                    state.applyMacSystemPreferences()
-                    #if DEBUG
-                    // 远程验收钩子（仅 DEBUG，同 iOS 壳）：`open Qingzhou.app --args --qz-lang-en`
-                    // 切语言；l10n 自检日志用 `log show --predicate 'subsystem == "com.sbraveyoung.qingzhou.diag"'` 读
-                    if CommandLine.arguments.contains("--qz-lang-en") {
-                        state.setting(\.language).wrappedValue = .en
-                    } else if CommandLine.arguments.contains("--qz-lang-zh") {
-                        state.setting(\.language).wrappedValue = .zhHans
-                    }
-                    let diag = os.Logger(subsystem: "com.sbraveyoung.qingzhou.diag", category: "l10n")
-                    diag.info("lang=\(state.settings.language.rawValue, privacy: .public) bundle=\(L10n.bundle.bundlePath, privacy: .public) 关闭→\(L("关闭"), privacy: .public) 定时=\(AutoStopPresets.label(for: 0), privacy: .public)")
-                    #endif
-                    if state.remoteRules.isEmpty {
-                        await state.refreshRemoteRules()
-                    }
-                    await state.refreshPublicIPInfo()
+                    await bootstrapIfNeeded()
                 }
         }
         .commands {
@@ -111,6 +116,9 @@ struct VPNMacApp: App {
             // 独立 View 才能建立 @Observable 观察 —— 在这个 Scene 闭包里直接读 state
             // 不会触发重绘（状态变了图标不更新的历史 bug）。见 StatusBarIcon 注释。
             StatusBarIcon(state: state)
+                .task {
+                    await bootstrapIfNeeded()
+                }
         }
         .menuBarExtraStyle(.menu)
     }

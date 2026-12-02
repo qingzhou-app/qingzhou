@@ -66,12 +66,7 @@ public enum XrayConfigComposer {
         // Direct tunnels have no upstream node, even when an old selected node is invalid.
         var outbounds: [[String: Any]] = []
         if mode != .direct {
-            guard let data = outboundsJSON.data(using: .utf8),
-                  let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                throw Error.invalidOutboundJSON
-            }
-            outbounds = (root["outbounds"] as? [[String: Any]]) ?? []
-            guard !outbounds.isEmpty else { throw Error.noProxyOutbound }
+            outbounds = try Self.parseOutboundsArray(from: outboundsJSON)
         }
 
         // libXray 把 share link 的 fragment（节点显示名）误填进 sendThrough，
@@ -86,14 +81,12 @@ public enum XrayConfigComposer {
         // 带着它整个 outbound TLS 解析失败、xray 起不来。NodeConverter 那条路（path A）
         // 已经不再产出它，这里再递归兜底一次，把两条路径都覆盖住。
         for i in 0..<outbounds.count {
-            outbounds[i].removeValue(forKey: "sendThrough")
-            outbounds[i] = Self.stripAllowInsecure(outbounds[i])
+            outbounds[i] = Self.sanitizeOutbound(outbounds[i])
         }
 
         // libXray 给的第一个 outbound 就是用户那条链接对应的协议。打 "proxy" tag，并附带长连接 TCP keepalive。
         if !outbounds.isEmpty {
-            outbounds[0]["tag"] = "proxy"
-            outbounds[0] = XrayLongConnectionOptions.attachTCPKeepalive(to: outbounds[0])
+            outbounds[0] = Self.preparePrimaryProxyOutbound(outbounds[0])
         }
         // 之后所有规则 / 全局走 "proxy"，直连走 "direct"，拒绝走 "reject"。
         // Resolve real A + AAAA at the socket dialer, independently of the FakeDNS address.
@@ -208,7 +201,53 @@ public enum XrayConfigComposer {
         return String(data: out, encoding: .utf8) ?? "{}"
     }
 
-    // MARK: - 防御性清理
+    // MARK: - 防御性清理 & 主代理 outbound 抽取
+
+    /// 从 `NodeConverter.toOutboundsJSON` / `libXray.convertShareLinks` 的 JSON 输出中
+    /// 抽取首个代理 outbound，清洗 `sendThrough`/`allowInsecure`，设 `tag = "proxy"` 并附加 TCP keepalive。
+    /// `compose(...)` 与 `PacketTunnelProvider.switchNode(...)` 共用此逻辑，保证原地热切换与全量启动配置一致。
+    public static func extractPrimaryProxyOutbound(from outboundsJSON: String) throws -> [String: Any] {
+        let outbounds = try parseOutboundsArray(from: outboundsJSON)
+        return preparePrimaryProxyOutbound(sanitizeOutbound(outbounds[0]))
+    }
+
+    public static func extractPrimaryProxyOutboundJSON(from outboundsJSON: String) throws -> String {
+        let outbound = try extractPrimaryProxyOutbound(from: outboundsJSON)
+        let data = try JSONSerialization.data(withJSONObject: outbound, options: [.sortedKeys])
+        return String(data: data, encoding: .utf8) ?? "{}"
+    }
+
+    private static func parseOutboundsArray(from outboundsJSON: String) throws -> [[String: Any]] {
+        guard let data = outboundsJSON.data(using: .utf8),
+              let raw = try? JSONSerialization.jsonObject(with: data) else {
+            throw Error.invalidOutboundJSON
+        }
+        let outbounds: [[String: Any]]
+        if let root = raw as? [String: Any] {
+            guard let list = root["outbounds"] as? [[String: Any]] else {
+                throw Error.invalidOutboundJSON
+            }
+            outbounds = list
+        } else if let list = raw as? [[String: Any]] {
+            outbounds = list
+        } else {
+            throw Error.invalidOutboundJSON
+        }
+        guard !outbounds.isEmpty else { throw Error.noProxyOutbound }
+        return outbounds
+    }
+
+    private static func sanitizeOutbound(_ outbound: [String: Any]) -> [String: Any] {
+        var cleaned = outbound
+        cleaned.removeValue(forKey: "sendThrough")
+        return stripAllowInsecure(cleaned)
+    }
+
+    private static func preparePrimaryProxyOutbound(_ outbound: [String: Any]) -> [String: Any] {
+        var prepared = outbound
+        prepared["tag"] = "proxy"
+        return XrayLongConnectionOptions.attachTCPKeepalive(to: prepared)
+    }
 
     /// 递归剔除任意层级里名为 `allowInsecure` 的 key。allowInsecure 只是 TLS 校验开关，
     /// 移除它等价于"按默认校验证书"，对证书合法的节点（绝大多数）没有副作用；对自签节点

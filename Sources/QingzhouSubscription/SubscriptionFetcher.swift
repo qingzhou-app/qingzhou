@@ -99,7 +99,8 @@ public actor SubscriptionFetcher {
     }
 
     public func refresh(_ subscription: Subscription) async throws -> (updated: Subscription, payload: SubscriptionPayload) {
-        logger?.info("Refreshing subscription \(subscription.name) (\(subscription.url))", category: "subscription")
+        let host = subscription.url.host ?? "redacted"
+        logger?.info("Refreshing subscription \(subscription.name) (\(host))", category: "subscription")
         var best: (updated: Subscription, payload: SubscriptionPayload)?
         var lastError: Error?
 

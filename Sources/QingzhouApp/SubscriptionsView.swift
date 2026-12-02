@@ -11,19 +11,28 @@ public struct SubscriptionsView: View {
     @State private var refreshingId: UUID?
     @State private var isRefreshingAll = false
     @State private var qrShareSub: Subscription?
+    @State private var deleteTarget: Subscription?
     #if os(iOS)
     @State private var showScanner: Bool = false
     #endif
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var palette: JinghaiPalette { JinghaiPalette(colorScheme: colorScheme) }
 
     public init(state: AppState) { self.state = state }
 
     public var body: some View {
+        let canAdd = !newURL.trimmingCharacters(in: .whitespaces).isEmpty
         List {
             Section("添加订阅") {
                 TextField("名称（可选）", text: $newName)
                 TextField("URL", text: $newURL)
-                    .textFieldStyle(.roundedBorder)
                     .font(.body.monospaced())
+                    #if os(iOS)
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    #endif
+                    .autocorrectionDisabled()
                 HStack {
                     Button {
                         Task { await addAndRefresh() }
@@ -34,7 +43,8 @@ public struct SubscriptionsView: View {
                             Label("添加并刷新", systemImage: "plus.circle")
                         }
                     }
-                    .disabled(newURL.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .foregroundStyle(canAdd ? palette.accent : palette.offline)
+                    .disabled(!canAdd)
 
                     #if os(iOS)
                     Spacer()
@@ -44,30 +54,34 @@ public struct SubscriptionsView: View {
                         Label("扫码", systemImage: "qrcode.viewfinder")
                     }
                     .buttonStyle(.borderless)
+                    .foregroundStyle(palette.accent)
                     #endif
                 }
                 if let err = addError {
-                    Text(err).foregroundStyle(.red).font(.caption)
+                    Text(err).foregroundStyle(palette.danger).font(.caption)
                 }
             }
 
             if state.subscriptions.isEmpty {
                 Section {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Label("暂无订阅", systemImage: "tray").foregroundStyle(.secondary)
+                    ContentUnavailableView {
+                        Label("暂无订阅", systemImage: "tray")
+                    } description: {
                         Text("粘贴一个订阅 URL，添加并刷新后会自动解析里面的节点。")
-                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                }
+            } else {
+                Section("已有订阅") {
+                    ForEach(state.subscriptions) { sub in
+                        subscriptionRow(sub)
                     }
                 }
             }
-
-            Section("已有订阅") {
-                ForEach(state.subscriptions) { sub in
-                    subscriptionRow(sub)
-                }
-            }
         }
-        .navigationTitle(AppSection.subscriptions.localizedTitle(language: state.settings.language))
+        .jinghaiListSurface()
+        .navigationTitle(AppSection.subscriptions.localizedTitle(language: state.effectiveLanguage))
         // iOS 下拉刷新；macOS List 没有下拉手势，靠工具栏「全部刷新」按钮
         .refreshable { await refreshAll() }
         .toolbar {
@@ -85,7 +99,29 @@ public struct SubscriptionsView: View {
                 .help("依次刷新所有订阅")
             }
         }
-        .sheet(item: $qrShareSub) { sub in qrShareSheet(sub) }
+        .confirmationDialog(
+            "确定删除此订阅？",
+            isPresented: Binding(
+                get: { deleteTarget != nil },
+                set: { if !$0 { deleteTarget = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: deleteTarget
+        ) { sub in
+            Button("删除", role: .destructive) {
+                state.removeSubscription(sub)
+                deleteTarget = nil
+            }
+            Button("取消", role: .cancel) {
+                deleteTarget = nil
+            }
+        } message: { sub in
+            Text("删除订阅「\(sub.name)」会一并移除其关联的 \(sub.nodeCount) 个节点，此操作不可撤销。")
+        }
+        .sheet(item: $qrShareSub) { sub in
+            qrShareSheet(sub)
+                .toastOverlay(state: state)
+        }
         #if os(iOS)
         .sheet(isPresented: $showScanner) { scannerSheet }
         #endif
@@ -120,7 +156,7 @@ public struct SubscriptionsView: View {
                     ProgressView().controlSize(.small)
                 }
             }
-            Text(sub.url.absoluteString)
+            Text(SubscriptionURLFormatter.redactedDisplay(sub.url))
                 .font(.caption.monospaced()).foregroundStyle(.secondary)
                 .lineLimit(1).truncationMode(.middle)
             HStack(spacing: 12) {
@@ -133,6 +169,7 @@ public struct SubscriptionsView: View {
             .font(.caption2).foregroundStyle(.secondary)
             if let u = sub.usedBytes, let t = sub.totalBytes {
                 ProgressView(value: Double(u), total: Double(max(t, 1)))
+                    .tint(palette.accent)
                 Text("\(ByteFormatter.format(u)) / \(ByteFormatter.format(t))")
                     .font(.caption2.monospaced()).foregroundStyle(.secondary)
             }
@@ -141,8 +178,10 @@ public struct SubscriptionsView: View {
                     .font(.caption2).foregroundStyle(.secondary)
             }
             if let err = state.subscriptionErrors[sub.id] {
-                Text("⚠️ \(err)")
-                    .font(.caption2).foregroundStyle(.red).lineLimit(2)
+                Label(err, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption2)
+                    .foregroundStyle(palette.danger)
+                    .lineLimit(2)
             }
             HStack(spacing: 14) {
                 Button {
@@ -153,34 +192,51 @@ public struct SubscriptionsView: View {
                     }
                 } label: {
                     compactLabel("刷新", systemImage: "arrow.clockwise")
+                        #if os(iOS)
+                        .frame(minHeight: 36)
+                        #endif
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
+                .foregroundStyle(palette.accent)
                 .disabled(refreshingId != nil)
 
                 Button {
                     qrShareSub = sub
                 } label: {
                     compactLabel("分享", systemImage: "qrcode")
+                        #if os(iOS)
+                        .frame(minHeight: 36)
+                        #endif
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
+                .foregroundStyle(palette.accent)
 
                 #if os(macOS)
                 Button {
                     copyToPasteboard(sub.url.absoluteString)
+                    state.showToast(L("已复制"))
                 } label: {
                     compactLabel("复制 URL", systemImage: "doc.on.doc")
                 }
                 .buttonStyle(.borderless)
+                .foregroundStyle(palette.accent)
                 #endif
 
                 Spacer()
 
                 Button(role: .destructive) {
-                    state.removeSubscription(sub)
+                    deleteTarget = sub
                 } label: {
                     compactLabel("删除", systemImage: "trash")
+                        #if os(iOS)
+                        .frame(minHeight: 36)
+                        #endif
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
+                .foregroundStyle(palette.danger)
             }
             .padding(.top, 2)
         }
@@ -191,16 +247,21 @@ public struct SubscriptionsView: View {
         VStack(spacing: 14) {
             Text(sub.name).font(.headline)
             QRCodeView(text: sub.url.absoluteString, size: 240)
-            Text(sub.url.absoluteString)
+            Text(SubscriptionURLFormatter.redactedDisplay(sub.url))
                 .font(.caption2.monospaced()).lineLimit(2).truncationMode(.middle)
-                .textSelection(.enabled).foregroundStyle(.secondary).padding(.horizontal)
-            HStack {
-                Button("复制 URL") { copyToPasteboard(sub.url.absoluteString) }
+                .foregroundStyle(.secondary).padding(.horizontal)
+            HStack(spacing: 12) {
+                Button("复制 URL") {
+                    copyToPasteboard(sub.url.absoluteString)
+                    state.showToast(L("已复制"))
+                }
                 Button("完成") { qrShareSub = nil }
             }
         }
         .padding()
+        #if os(macOS)
         .frame(minWidth: 320, minHeight: 360)
+        #endif
     }
 
     /// 逐个刷新全部订阅（串行，避免并发打爆网络/机场限频）。

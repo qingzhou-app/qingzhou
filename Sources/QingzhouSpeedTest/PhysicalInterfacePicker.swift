@@ -33,6 +33,7 @@ public enum PhysicalInterfacePicker {
     /// awdl（AirDrop）、llw（低延迟 WLAN，随 awdl 出现）、lo（环回）、bridge（虚拟机桥接）。
     private static let virtualNamePrefixes: [String] = [
         "utun", "ipsec", "ppp", "tun", "tap", "awdl", "llw", "lo", "bridge",
+        "anpi", "ap", "stf", "gif", "feth", "pktap", "vmenet", "vmnet",
     ]
 
     /// 返回应绑定的候选下标；nil = 没有合适的物理接口，调用方应报告接口不可用。
@@ -77,7 +78,7 @@ actor DirectInterfaceResolver {
         let task = Task { await Self.snapshotAndPick() }
         inFlight = task
         let picked = await task.value
-        cached = (picked, clock.now)
+        cached = picked.map { ($0, clock.now) }
         inFlight = nil
         return picked
     }

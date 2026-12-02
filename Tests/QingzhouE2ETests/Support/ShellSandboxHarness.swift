@@ -129,6 +129,16 @@ final class ShellSandboxHarness: @unchecked Sendable {
           fi
           exit 0
         fi
+        if [ "${1:-}" = "-a" ]; then
+          echo "lo0: flags=8049<UP,LOOPBACK,RUNNING,MULTICAST> mtu 16384"
+          echo "\tinet 127.0.0.1 netmask 0xff000000"
+          echo "en0: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500"
+          for u in $UTUNS; do
+            echo "${u}: flags=8051<UP,POINTOPOINT,RUNNING,MULTICAST> mtu 1500"
+            echo "\tinet 10.0.10.1 --> 10.0.10.1 netmask 0xffff0000"
+          done
+          exit 0
+        fi
         for u in $UTUNS; do
           if [ "${1:-}" = "$u" ]; then
             echo "${u}: flags=8051<UP,POINTOPOINT,RUNNING,MULTICAST> mtu 1500"

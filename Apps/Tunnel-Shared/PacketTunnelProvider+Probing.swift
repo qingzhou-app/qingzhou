@@ -32,29 +32,26 @@ extension PacketTunnelProvider {
             let decoder = JSONDecoder()
             decoder.dateDecodingStrategy = .iso8601
             let node = try decoder.decode(Node.self, from: data)
-            let outbound = try NodeConverter.toOutboundDict(node)
+            let splitExit = splitExitNodes.withLock { $0 }
+            let relay = guardRelay.withLock { $0 }
+            let hopForPing: Node? = if let splitExit,
+                node.id == splitExit.exit.id || node.identityFingerprint == splitExit.exit.identityFingerprint {
+                splitExit.hop
+            } else {
+                nil
+            }
             stage = .resourceLimited
             guard let port = try XrayCore.getFreePorts(1).first else {
                 throw NSError(domain: "com.sbraveyoung.qingzhou.tunnel", code: 1007,
                               userInfo: [NSLocalizedDescriptionKey: "拿不到空闲端口"])
             }
-            // 极简 ping 配置：socks in + 节点 out，无 routing / dns / geo —— 临时实例
-            // 不加载 geo 数据，起得快（<100ms）、内存占用最小。Go http client 经 socks5
-            // 把域名透传给 xray，由节点侧解析，无需本地 DNS。
-            let config: [String: Any] = [
-                "log": ["loglevel": "warning"],
-                "inbounds": [[
-                    "tag": "ping-in",
-                    "protocol": "socks",
-                    "listen": "127.0.0.1",
-                    "port": port,
-                    "settings": ["udp": false] as [String: Any]
-                ] as [String: Any]],
-                "outbounds": [outbound]
-            ]
-            let configJSON = String(
-                data: try JSONSerialization.data(withJSONObject: config),
-                encoding: .utf8) ?? "{}"
+            stage = .invalidConfiguration
+            let configJSON = try PingConfigBuilder.makeConfigJSON(
+                node: node,
+                socksPort: port,
+                hopNode: hopForPing,
+                guardRelay: relay
+            )
             // LibXray 目前未分拆启动/请求错误，不能进一步归因为凭据、出口或目标故障。
             stage = .probeFailed
             let ms = try XrayCore.ping(

@@ -68,9 +68,9 @@ targets:
       # - *.xcstrings 字符串目录必须走 **Copy Resources**（SPM 包里 Text("中文") 默认查
       #   Bundle.main，目录放 app target 包内代码零改动即命中翻译）
       - path: App-Shared
-        excludes: ["*.xcstrings"]
+        excludes: ["*.xcstrings", "*.xcprivacy"]
       - path: App-Shared
-        includes: ["*.xcstrings"]
+        includes: ["*.xcstrings", "*.xcprivacy"]
         buildPhase: resources
     info:
       path: iOS/Info.plist
@@ -159,9 +159,9 @@ targets:
       - path: macOS/Resources
       # 同 iOS：App-Shared 源码编译 + 字符串目录走资源（见 Qingzhou-iOS 的注释）
       - path: App-Shared
-        excludes: ["*.xcstrings"]
+        excludes: ["*.xcstrings", "*.xcprivacy"]
       - path: App-Shared
-        includes: ["*.xcstrings"]
+        includes: ["*.xcstrings", "*.xcprivacy"]
         buildPhase: resources
     info:
       path: macOS/Info.plist
@@ -169,6 +169,8 @@ targets:
         CFBundleDisplayName: 轻舟
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        LSApplicationCategoryType: public.app-category.utilities
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
         # 不要在 dock 显示，只在状态栏 —— 想要常规窗口模式把这行删掉
         # LSUIElement: true
@@ -255,6 +257,8 @@ targets:
       - path: Tunnel-Shared
         includes: ["*.xcstrings"]
         buildPhase: resources
+      - path: App-Shared/PrivacyInfo.xcprivacy
+        buildPhase: resources
       - path: Tunnel-iOS
     info:
       path: Tunnel-iOS/Info.plist
@@ -296,6 +300,8 @@ targets:
         excludes: ["*.xcstrings"]
       - path: Tunnel-Shared
         includes: ["*.xcstrings"]
+        buildPhase: resources
+      - path: App-Shared/PrivacyInfo.xcprivacy
         buildPhase: resources
       - path: Tunnel-macOS
     info:
@@ -346,6 +352,8 @@ targets:
     platform: iOS
     sources:
       - path: Widget-Shared
+      - path: App-Shared/PrivacyInfo.xcprivacy
+        buildPhase: resources
     info:
       path: Widget-iOS/Info.plist
       properties:
@@ -385,6 +393,8 @@ targets:
     platform: macOS
     sources:
       - path: Widget-Shared
+      - path: App-Shared/PrivacyInfo.xcprivacy
+        buildPhase: resources
     info:
       path: Widget-macOS/Info.plist
       properties:
@@ -424,6 +434,8 @@ targets:
     platform: macOS
     sources:
       - path: Filter-macOS
+      - path: App-Shared/PrivacyInfo.xcprivacy
+        buildPhase: resources
     info:
       path: Filter-macOS/Info.plist
       properties:

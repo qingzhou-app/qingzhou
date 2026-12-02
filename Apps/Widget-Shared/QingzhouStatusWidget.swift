@@ -80,8 +80,10 @@ struct QingzhouStatusWidget: Widget {
 
 struct QingzhouStatusView: View {
     @Environment(\.widgetFamily) private var family
+    @Environment(\.colorScheme) private var colorScheme
     let entry: QingzhouStatusEntry
 
+    private var palette: JinghaiPalette { JinghaiPalette(colorScheme: colorScheme) }
     private var snapshot: VPNWidgetSnapshot { entry.snapshot }
 
     // String(localized:)：computed String 走 verbatim，不包一层进不了字符串目录。
@@ -107,11 +109,11 @@ struct QingzhouStatusView: View {
     }
 
     private var statusColor: Color {
-        if snapshot.isStalled { return .orange }
+        if snapshot.isStalled { return palette.warning }
         switch snapshot.phase {
-        case .connected:     return .green
-        case .transitioning: return .orange
-        case .disconnected:  return .secondary
+        case .connected:     return palette.connected
+        case .transitioning: return palette.warning
+        case .disconnected:  return palette.offline
         }
     }
 
@@ -167,7 +169,7 @@ struct QingzhouStatusView: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
-            .tint(snapshot.phase == .disconnected ? .accentColor : .gray)
+            .tint(snapshot.phase == .disconnected ? palette.accent : palette.offline)
             .disabled(snapshot.phase == .transitioning)
         }
     }
@@ -207,7 +209,7 @@ struct QingzhouStatusView: View {
                 .frame(width: 72, height: 60)
             }
             .buttonStyle(.borderedProminent)
-            .tint(snapshot.phase == .disconnected ? .accentColor : .gray)
+            .tint(snapshot.phase == .disconnected ? palette.accent : palette.offline)
             .disabled(snapshot.phase == .transitioning)
         }
     }
@@ -218,7 +220,7 @@ struct QingzhouStatusView: View {
             medium
             Divider()
             VStack(alignment: .leading, spacing: 6) {
-                Label("更多玩法", systemImage: "sparkles")
+                Label("更多玩法", systemImage: "bolt.badge.automatic")
                     .font(.subheadline.weight(.semibold))
                 Group {
                     Text("• 快捷指令：搜「轻舟」，开 / 关 / 切换、状态判断")

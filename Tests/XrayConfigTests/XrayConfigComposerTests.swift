@@ -528,6 +528,63 @@ final class XrayConfigComposerTests: XCTestCase {
         )
     }
 
+    // MARK: - extractPrimaryProxyOutboundJSON（switchNode 原地热换用）
+
+    func testExtractPrimaryProxyOutboundJSONAcrossAllNodeConverterProtocols() throws {
+        let nodes: [Node] = [
+            Node(name: "tr", protocolType: .trojan, host: "tr.example.com", port: 443, password: "pw", parameters: ["sni": "tr.example.com"]),
+            Node(name: "vm", protocolType: .vmess, host: "vm.example.com", port: 443, uuid: "11111111-2222-3333-4444-555555555555", cipher: "auto", alterId: 0),
+            Node(name: "vl", protocolType: .vless, host: "vl.example.com", port: 443, uuid: "22222222-3333-4444-5555-666666666666", parameters: ["security": "tls"]),
+            Node(name: "ss", protocolType: .shadowsocks, host: "ss.example.com", port: 8388, password: "secret", cipher: "aes-256-gcm"),
+            Node(name: "hy", protocolType: .hysteria2, host: "hy.example.com", port: 443, password: "pw"),
+            Node(name: "s5", protocolType: .socks5, host: "198.51.100.1", port: 1080, password: "p", parameters: ["username": "u"]),
+        ]
+        for node in nodes {
+            let outboundsJSON = try NodeConverter.toOutboundsJSON(node)
+            let extracted = try XrayConfigComposer.extractPrimaryProxyOutboundJSON(from: outboundsJSON)
+            let obj = try parse(extracted)
+            XCTAssertEqual(obj["tag"] as? String, "proxy", "\(node.protocolType) missing tag=proxy")
+            let stream = obj["streamSettings"] as? [String: Any]
+            let sockopt = stream?["sockopt"] as? [String: Any]
+            if node.protocolType == .hysteria2 {
+                XCTAssertNil(sockopt?["tcpKeepAliveIdle"], "hysteria2 must not gain TCP keepalive")
+            } else {
+                XCTAssertEqual(sockopt?["tcpKeepAliveIdle"] as? Int, 15, "\(node.protocolType) missing tcpKeepAliveIdle")
+                XCTAssertEqual(sockopt?["tcpKeepAliveInterval"] as? Int, 15, "\(node.protocolType) missing tcpKeepAliveInterval")
+            }
+        }
+    }
+
+    func testExtractPrimaryProxyOutboundStripsSendThroughAndNestedAllowInsecure() throws {
+        let dirtyJSON = #"""
+        {
+          "outbounds": [
+            {
+              "tag": "legacy",
+              "protocol": "trojan",
+              "sendThrough": "日本-Node:1.0",
+              "settings": {"servers": [{"address": "example.com", "port": 443, "password": "pw"}]},
+              "streamSettings": {
+                "security": "tls",
+                "tlsSettings": {"serverName": "example.com", "allowInsecure": true}
+              }
+            }
+          ]
+        }
+        """#
+        let extracted = try XrayConfigComposer.extractPrimaryProxyOutboundJSON(from: dirtyJSON)
+        let obj = try parse(extracted)
+        XCTAssertEqual(obj["tag"] as? String, "proxy")
+        XCTAssertNil(obj["sendThrough"])
+        XCTAssertFalse(extracted.contains("allowInsecure"))
+    }
+
+    func testExtractPrimaryProxyOutboundRejectsInvalidOrEmptyJSON() {
+        XCTAssertThrowsError(try XrayConfigComposer.extractPrimaryProxyOutboundJSON(from: "not json"))
+        XCTAssertThrowsError(try XrayConfigComposer.extractPrimaryProxyOutboundJSON(from: #"{"outbounds":[]}"#))
+        XCTAssertThrowsError(try XrayConfigComposer.extractPrimaryProxyOutboundJSON(from: #"[]"#))
+    }
+
     // MARK: - helpers
 
     private func parse(_ s: String) throws -> [String: Any] {

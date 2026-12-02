@@ -8,6 +8,9 @@ import SwiftUI
 /// 入口：设置 → 自动化 → 「自动化玩法指南」。
 public struct AutomationGuideView: View {
     @Environment(\.openURL) private var openURL
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var palette: JinghaiPalette { JinghaiPalette(colorScheme: colorScheme) }
 
     public init() {}
 
@@ -24,6 +27,7 @@ public struct AutomationGuideView: View {
             macSurfacesSection
             #endif
         }
+        .jinghaiListSurface()
         .formStyle(.grouped)
         .navigationTitle("自动化玩法")
     }
@@ -142,7 +146,8 @@ public struct AutomationGuideView: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: icon)
                 .frame(width: 22)
-                .foregroundStyle(.tint)
+                .foregroundStyle(palette.accent)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.body)
                 Text(detail).font(.caption).foregroundStyle(.secondary)
@@ -155,8 +160,8 @@ public struct AutomationGuideView: View {
             Text("\(n)")
                 .font(.caption.bold().monospacedDigit())
                 .frame(width: 20, height: 20)
-                .background(Circle().fill(Color.accentColor.opacity(0.18)))
-                .foregroundStyle(Color.accentColor)
+                .background(Circle().fill(palette.accentSoft))
+                .foregroundStyle(palette.accent)
             Text(text)
         }
     }

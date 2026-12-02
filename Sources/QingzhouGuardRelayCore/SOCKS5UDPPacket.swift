@@ -13,16 +13,32 @@ import Foundation
 /// ```
 enum SOCKS5UDPPacket {
     enum Destination: Equatable, Sendable {
-        case ipv4(in_addr, String)
+        case ipv4(in_addr)
         case domain(String)
-        case ipv6(in6_addr, String)
+        case ipv6(in6_addr)
+
+        var formattedHost: String {
+            switch self {
+            case .ipv4(let addr): return SOCKS5UDPPacket.formatIPv4(addr)
+            case .domain(let host): return host
+            case .ipv6(let addr): return SOCKS5UDPPacket.formatIPv6(addr)
+            }
+        }
 
         static func == (lhs: Destination, rhs: Destination) -> Bool {
             switch (lhs, rhs) {
-            case (.ipv4(_, let a), .ipv4(_, let b)): return a == b
-            case (.domain(let a), .domain(let b)): return a == b
-            case (.ipv6(_, let a), .ipv6(_, let b)): return a == b
-            default: return false
+            case (.ipv4(let a), .ipv4(let b)):
+                return a.s_addr == b.s_addr
+            case (.domain(let a), .domain(let b)):
+                return a == b
+            case (.ipv6(let a), .ipv6(let b)):
+                return withUnsafeBytes(of: a) { ab in
+                    withUnsafeBytes(of: b) { bb in
+                        ab.count == bb.count && memcmp(ab.baseAddress, bb.baseAddress, ab.count) == 0
+                    }
+                }
+            default:
+                return false
             }
         }
     }
@@ -52,9 +68,8 @@ enum SOCKS5UDPPacket {
             }
             let port = UInt16(data[start + 8]) << 8 | UInt16(data[start + 9])
             guard port > 0 else { return nil }
-            let ip = formatIPv4(addr)
             let payload = data[(start + 10)...]
-            return Parsed(destination: .ipv4(addr, ip), port: port, payload: Data(payload))
+            return Parsed(destination: .ipv4(addr), port: port, payload: Data(payload))
 
         case 0x03:
             guard data.count >= 5 else { return nil }
@@ -78,9 +93,8 @@ enum SOCKS5UDPPacket {
             }
             let port = UInt16(data[start + 20]) << 8 | UInt16(data[start + 21])
             guard port > 0 else { return nil }
-            let ip = formatIPv6(addr)
             let payload = data[(start + 22)...]
-            return Parsed(destination: .ipv6(addr, ip), port: port, payload: Data(payload))
+            return Parsed(destination: .ipv6(addr), port: port, payload: Data(payload))
 
         default:
             return nil

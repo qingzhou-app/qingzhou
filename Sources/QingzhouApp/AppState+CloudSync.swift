@@ -50,6 +50,11 @@ extension AppState {
         nodes = snapshot.nodes
         customRules = snapshot.customRules
         settings = snapshot.settings
+        #if os(macOS)
+        if settings.splitExitEnabled && settings.proxyMode != .rule {
+            settings.proxyMode = .rule
+        }
+        #endif
         currentNodeId = snapshot.currentNodeId ?? preservedCurrentId
         if let id = currentNodeId, !nodes.contains(where: { $0.id == id }) {
             currentNodeId = nil

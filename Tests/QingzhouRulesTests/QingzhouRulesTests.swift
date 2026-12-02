@@ -245,4 +245,16 @@ final class QingzhouRulesTests: XCTestCase {
         XCTAssertEqual(results.count, 1)
         XCTAssertEqual(results[0].type, .final)
     }
+
+    func testCIDRRejectsMalformedIPv4AndIPv6Shapes() {
+        XCTAssertNil(CIDR.ipv4ToUInt32("1..2.3.4"))
+        XCTAssertNil(CIDR.ipv4ToUInt32("1.2.3.+4"))
+        XCTAssertNil(CIDR.ipv4ToUInt32("١.2.3.4"))
+        XCTAssertNil(CIDR.ipv6Components("2001:db8:::1"))
+        XCTAssertNil(CIDR.ipv6Components("2001::1::2"))
+        XCTAssertNil(CIDR.ipv6Components("2001::1:"))
+        XCTAssertNil(CIDR.ipv6Components(":1::2"))
+        XCTAssertNil(CIDR.ipv6Components("00001::1"))
+        XCTAssertNotNil(CIDR.ipv6Components("2001:db8::1"))
+    }
 }

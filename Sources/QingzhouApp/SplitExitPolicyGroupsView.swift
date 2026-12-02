@@ -13,6 +13,10 @@ struct SplitExitPolicyGroupsView: View {
 
     @State private var editingGroup: SplitExitPolicyGroup?
     @State private var isCreatingNew = false
+    @State private var deleteIndex: Int?
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var palette: JinghaiPalette { JinghaiPalette(colorScheme: colorScheme) }
 
     private var groups: [SplitExitPolicyGroup] {
         state.settings.splitExitPolicyGroups
@@ -35,9 +39,10 @@ struct SplitExitPolicyGroupsView: View {
                     Text("按从上到下顺序优先匹配；「仅走跳板」仍经由 root 中继与断网开关保护，不会回退直连。")
                 }
             }
+            .jinghaiListSurface()
             .navigationTitle("自定义分流策略组")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .automatic) {
                     Button("添加策略组") {
                         isCreatingNew = true
                         editingGroup = SplitExitPolicyGroup(name: "", target: .hop)
@@ -45,6 +50,27 @@ struct SplitExitPolicyGroupsView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完成") { dismiss() }
+                }
+            }
+            .confirmationDialog(
+                "确定删除此策略组？",
+                isPresented: Binding(
+                    get: { deleteIndex != nil },
+                    set: { if !$0 { deleteIndex = nil } }
+                ),
+                titleVisibility: .visible,
+                presenting: deleteIndex
+            ) { index in
+                Button("删除策略组", role: .destructive) {
+                    var updated = groups
+                    if index < updated.count {
+                        updated.remove(at: index)
+                        state.setSplitExitPolicyGroups(updated)
+                    }
+                    deleteIndex = nil
+                }
+                Button("取消", role: .cancel) {
+                    deleteIndex = nil
                 }
             }
             .sheet(item: $editingGroup) { draft in
@@ -79,14 +105,15 @@ struct SplitExitPolicyGroupsView: View {
             )) {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
+                        let badgeColor = group.target.badgeColor(palette: palette)
                         Text(group.name.isEmpty ? L("未命名策略组") : group.name)
                             .font(.body)
                         Text(group.target.localizedTitle)
                             .font(.caption2.weight(.medium))
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
-                            .background(group.target.badgeColor.opacity(0.16), in: Capsule())
-                            .foregroundStyle(group.target.badgeColor)
+                            .background(badgeColor.opacity(0.16), in: Capsule())
+                            .foregroundStyle(badgeColor)
                     }
                     Text(groupSummary(group))
                         .font(.caption2)
@@ -104,6 +131,8 @@ struct SplitExitPolicyGroupsView: View {
                 Image(systemName: "arrow.up")
             }
             .buttonStyle(.borderless)
+            .accessibilityLabel("上移")
+            .help("上移")
             .disabled(index == 0)
 
             Button {
@@ -112,6 +141,8 @@ struct SplitExitPolicyGroupsView: View {
                 Image(systemName: "arrow.down")
             }
             .buttonStyle(.borderless)
+            .accessibilityLabel("下移")
+            .help("下移")
             .disabled(index + 1 >= groups.count)
 
             Button("编辑") {
@@ -121,14 +152,13 @@ struct SplitExitPolicyGroupsView: View {
             .buttonStyle(.borderless)
 
             Button(role: .destructive) {
-                var updated = groups
-                guard index < updated.count else { return }
-                updated.remove(at: index)
-                state.setSplitExitPolicyGroups(updated)
+                deleteIndex = index
             } label: {
                 Image(systemName: "trash")
             }
             .buttonStyle(.borderless)
+            .accessibilityLabel("删除策略组")
+            .help("删除策略组")
         }
         .padding(.vertical, 2)
     }
@@ -176,6 +206,9 @@ private struct SplitExitPolicyGroupEditorSheet: View {
     private let isNew: Bool
     let onSave: (SplitExitPolicyGroup) -> Void
     let onCancel: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var palette: JinghaiPalette { JinghaiPalette(colorScheme: colorScheme) }
 
     init(
         draft: SplitExitPolicyGroup,
@@ -216,32 +249,53 @@ private struct SplitExitPolicyGroupEditorSheet: View {
 
                 Section("匹配规则（每行或逗号分隔一条）") {
                     LabeledContent("域名后缀") {
-                        TextEditor(text: $domainsText)
-                            .font(.caption.monospaced())
-                            .frame(minHeight: 54)
+                        VStack(alignment: .leading, spacing: 4) {
+                            TextEditor(text: $domainsText)
+                                .font(.caption.monospaced())
+                                .frame(minHeight: 54)
+                            validationHint(invalidDomains, message: "将忽略无效域名")
+                        }
                     }
                     LabeledContent("精确域名") {
-                        TextEditor(text: $fullDomainsText)
-                            .font(.caption.monospaced())
-                            .frame(minHeight: 44)
+                        VStack(alignment: .leading, spacing: 4) {
+                            TextEditor(text: $fullDomainsText)
+                                .font(.caption.monospaced())
+                                .frame(minHeight: 44)
+                            validationHint(invalidFullDomains, message: "将忽略无效精确域名")
+                        }
                     }
                     LabeledContent("关键字") {
-                        TextEditor(text: $keywordsText)
-                            .font(.caption.monospaced())
-                            .frame(minHeight: 40)
+                        VStack(alignment: .leading, spacing: 4) {
+                            TextEditor(text: $keywordsText)
+                                .font(.caption.monospaced())
+                                .frame(minHeight: 40)
+                            validationHint(invalidKeywords, message: "关键字不能包含点或非法字符，将忽略")
+                        }
                     }
                     LabeledContent("GeoSite 分类") {
-                        TextEditor(text: $geoSitesText)
-                            .font(.caption.monospaced())
-                            .frame(minHeight: 40)
+                        VStack(alignment: .leading, spacing: 4) {
+                            TextEditor(text: $geoSitesText)
+                                .font(.caption.monospaced())
+                                .frame(minHeight: 40)
+                            validationHint(invalidGeoSites, message: "未知 GeoSite 分类将被忽略")
+                        }
                     }
                     LabeledContent("网段 (CIDR)") {
-                        TextEditor(text: $cidrsText)
-                            .font(.caption.monospaced())
-                            .frame(minHeight: 44)
+                        VStack(alignment: .leading, spacing: 4) {
+                            TextEditor(text: $cidrsText)
+                                .font(.caption.monospaced())
+                                .frame(minHeight: 44)
+                            validationHint(invalidCIDRs, message: "将忽略无效 CIDR 网段")
+                        }
+                    }
+                    if hasAnyToken && !hasValidRule {
+                        Text("至少填写一条有效规则后才能保存")
+                            .font(.caption2)
+                            .foregroundStyle(palette.warning)
                     }
                 }
             }
+            .jinghaiListSurface()
             .formStyle(.grouped)
             .navigationTitle(isNew ? LocalizedStringKey("新建分流策略组") : LocalizedStringKey("编辑分流策略组"))
             .toolbar {
@@ -263,19 +317,80 @@ private struct SplitExitPolicyGroupEditorSheet: View {
                         )
                         onSave(saved)
                     }
-                    .disabled(!hasAnyRule)
+                    .disabled(!hasValidRule)
                 }
             }
         }
         .frame(minWidth: 500, minHeight: 480)
     }
 
-    private var hasAnyRule: Bool {
-        !Self.parseTokens(domainsText).isEmpty
-            || !Self.parseTokens(fullDomainsText).isEmpty
-            || !Self.parseTokens(keywordsText).isEmpty
-            || !Self.parseTokens(geoSitesText).isEmpty
-            || !Self.parseTokens(cidrsText).isEmpty
+    @ViewBuilder
+    private func validationHint(_ invalid: [String], message: LocalizedStringKey) -> some View {
+        if !invalid.isEmpty {
+            let preview = invalid.prefix(2).joined(separator: ", ") + (invalid.count > 2 ? " …" : "")
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(message)
+                Text(preview).monospaced()
+            }
+            .font(.caption2)
+            .foregroundStyle(palette.warning)
+        }
+    }
+
+    private var domainTokens: [String] { Self.parseTokens(domainsText) }
+    private var fullDomainTokens: [String] { Self.parseTokens(fullDomainsText) }
+    private var keywordTokens: [String] { Self.parseTokens(keywordsText) }
+    private var geoSiteTokens: [String] { Self.parseTokens(geoSitesText) }
+    private var cidrTokens: [String] { Self.parseTokens(cidrsText) }
+
+    private var invalidDomains: [String] {
+        domainTokens.filter { Self.sanitizedDomainToken($0, stripWildcardPrefix: true) == nil }
+    }
+    private var invalidFullDomains: [String] {
+        fullDomainTokens.filter { Self.sanitizedDomainToken($0, stripWildcardPrefix: false) == nil }
+    }
+    private var invalidKeywords: [String] {
+        keywordTokens.filter {
+            guard let normalized = Self.sanitizedDomainToken($0, stripWildcardPrefix: false) else { return true }
+            return normalized.contains(".")
+        }
+    }
+    private var invalidGeoSites: [String] {
+        geoSiteTokens.filter { raw in
+            var v = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if v.hasPrefix("geosite:") { v = String(v.dropFirst("geosite:".count)) }
+            return v.isEmpty || !GeoDataBundle.supportsGeoSite(v)
+        }
+    }
+    private var invalidCIDRs: [String] {
+        cidrTokens.filter { SplitExitListParser.normalizeCIDR($0) == nil }
+    }
+
+    private var totalTokenCount: Int {
+        domainTokens.count + fullDomainTokens.count + keywordTokens.count + geoSiteTokens.count + cidrTokens.count
+    }
+
+    private var totalInvalidCount: Int {
+        invalidDomains.count + invalidFullDomains.count + invalidKeywords.count + invalidGeoSites.count + invalidCIDRs.count
+    }
+
+    private var hasAnyToken: Bool { totalTokenCount > 0 }
+    private var hasValidRule: Bool { totalTokenCount > totalInvalidCount }
+
+    private static func sanitizedDomainToken(_ raw: String, stripWildcardPrefix: Bool) -> String? {
+        var v = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if stripWildcardPrefix, v.hasPrefix("+.") || v.hasPrefix("*.") {
+            v.removeFirst(2)
+        }
+        while v.hasSuffix(".") {
+            v.removeLast()
+        }
+        guard !v.isEmpty else { return nil }
+        let forbidden = CharacterSet(charactersIn: " ,/\\:@\"'*").union(.whitespacesAndNewlines)
+        guard v.rangeOfCharacter(from: forbidden) == nil else { return nil }
+        let labels = v.split(separator: ".", omittingEmptySubsequences: false)
+        guard !labels.isEmpty, labels.allSatisfy({ !$0.isEmpty }) else { return nil }
+        return v
     }
 
     private static func parseTokens(_ raw: String) -> [String] {
@@ -295,12 +410,12 @@ private extension SplitExitPolicyTarget {
         }
     }
 
-    var badgeColor: Color {
+    func badgeColor(palette: JinghaiPalette) -> Color {
         switch self {
-        case .exit:   return .blue
-        case .hop:    return .purple
-        case .direct: return .green
-        case .reject: return .red
+        case .exit:   return palette.accent
+        case .hop:    return palette.moonAccent
+        case .direct: return palette.connected
+        case .reject: return palette.danger
         }
     }
 }

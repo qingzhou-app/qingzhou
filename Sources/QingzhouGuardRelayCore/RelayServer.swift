@@ -3,6 +3,9 @@ import Network
 
 /// 封装转发监听器与控制监听器的完整中继服务。
 public final class RelayServer: @unchecked Sendable {
+    public static let maxClientSessions = 512
+    public static let maxControlSessions = 16
+
     public let config: RelayConfig
     public let creds: RelayAuthCredentials
     public let logger: RelayLogger
@@ -71,6 +74,8 @@ public final class RelayServer: @unchecked Sendable {
                 fState.signaled = true
                 fState.lock.unlock()
                 if shouldSignal { forwardReadySem.signal() }
+            case .waiting(let error):
+                logger.log("forward listener waiting — \(error)")
             case .failed(let error):
                 logger.log("FATAL: listener failed — \(error)")
                 fState.lock.lock()
@@ -86,6 +91,11 @@ public final class RelayServer: @unchecked Sendable {
         }
 
         fListener.newConnectionHandler = { [self] connection in
+            guard clientRegistry.count < Self.maxClientSessions else {
+                logger.log("连接数达到上限（\(Self.maxClientSessions)），拒绝新转发连接")
+                connection.cancel()
+                return
+            }
             ClientSession(
                 connection,
                 creds: creds.forwarding,
@@ -137,7 +147,9 @@ public final class RelayServer: @unchecked Sendable {
                     cState.signaled = true
                     cState.lock.unlock()
                     if shouldSignal { cReadySem.signal() }
-                case .failed(let error):
+                case .waiting(let error):
+                logger.log("forward listener waiting — \(error)")
+            case .failed(let error):
                     logger.log("控制端口失败：\(error)")
                     cState.lock.lock()
                     cState.error = error
@@ -150,6 +162,11 @@ public final class RelayServer: @unchecked Sendable {
                 }
             }
             cListener.newConnectionHandler = { [self] connection in
+                guard controlRegistry.count < Self.maxControlSessions else {
+                    logger.log("控制连接数达到上限（\(Self.maxControlSessions)），拒绝新控制连接")
+                    connection.cancel()
+                    return
+                }
                 ControlSession(
                     connection,
                     creds: creds.control,
@@ -179,6 +196,12 @@ public final class RelayServer: @unchecked Sendable {
         forwardListener = nil
         controlListener?.cancel()
         controlListener = nil
+        for session in clientRegistry.snapshot() {
+            session.close()
+        }
+        for session in controlRegistry.snapshot() {
+            session.close()
+        }
         physicalEgress.stop()
     }
 }

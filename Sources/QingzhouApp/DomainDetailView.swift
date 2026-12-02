@@ -10,6 +10,9 @@ import QingzhouCore
 struct DomainDetailView: View {
     @Bindable var state: AppState
     let stat: DomainStat
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var palette: JinghaiPalette { JinghaiPalette(colorScheme: colorScheme) }
 
     var body: some View {
         List {
@@ -24,13 +27,13 @@ struct DomainDetailView: View {
                         Text("追踪器")
                             .font(.caption).fontWeight(.medium)
                             .padding(.horizontal, 6).padding(.vertical, 1)
-                            .background(DomainAnalysisView.trackerColor.opacity(0.16), in: Capsule())
-                            .foregroundStyle(DomainAnalysisView.trackerColor)
+                            .background(palette.trackerSoft, in: Capsule())
+                            .foregroundStyle(palette.trackerAccent)
                     }
                 }
                 LabeledContent("命中规则") {
                     if DomainAnalyzer.isUnmatchedRule(stat.lastMatchedRule) {
-                        Text("未命中规则（默认策略）").foregroundStyle(.orange)
+                        Text("未命中规则（默认策略）").foregroundStyle(palette.warning)
                     } else {
                         Text(L10n.lookup(stat.lastMatchedRule))
                             .font(.caption.monospaced())
@@ -44,14 +47,15 @@ struct DomainDetailView: View {
 
             Section("一键规则") {
                 HStack(spacing: 10) {
-                    quickButton("直连", .green, .direct)
-                    quickButton("代理", .blue, .proxy)
-                    quickButton("拒绝", .red, .reject)
+                    quickButton("直连", palette.connected, .direct)
+                    quickButton("代理", palette.accent, .proxy)
+                    quickButton("拒绝", palette.danger, .reject)
                 }
                 Text("为 \(stat.domain) 添加 DOMAIN-SUFFIX 规则（覆盖全部子域名），VPN 运行中立即生效。")
                     .font(.caption2).foregroundStyle(.secondary)
             }
         }
+        .jinghaiListSurface()
         .navigationTitle(stat.domain)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -98,8 +102,8 @@ struct DomainDetailView: View {
             VStack {
                 Spacer(minLength: 0)
                 Capsule()
-                    .fill(count == 0 ? AnyShapeStyle(Color.secondary.opacity(0.18))
-                                     : AnyShapeStyle(Color.accentColor.opacity(0.85)))
+                    .fill(count == 0 ? AnyShapeStyle(palette.offlineSoft)
+                                     : AnyShapeStyle(palette.accent.opacity(0.85)))
                     .frame(width: 12, height: h)
                     .frame(maxWidth: .infinity)   // 柱居中
             }
@@ -122,17 +126,6 @@ struct DomainDetailView: View {
     }
 
     private func routeBadge(_ r: DomainRoute) -> some View {
-        let info: (String, Color)
-        switch r {
-        case .proxy:  info = (L("代理"), .blue)
-        case .direct: info = (L("直连"), .green)
-        case .reject: info = (L("拒绝"), .red)
-        case .mixed:  info = (L("混合"), .orange)
-        }
-        return Text(info.0)
-            .font(.caption).fontWeight(.medium)
-            .padding(.horizontal, 6).padding(.vertical, 1)
-            .background(info.1.opacity(0.16), in: Capsule())
-            .foregroundStyle(info.1)
+        JinghaiRouteBadge(route: r, colorScheme: colorScheme)
     }
 }

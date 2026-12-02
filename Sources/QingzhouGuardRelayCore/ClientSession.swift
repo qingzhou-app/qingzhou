@@ -26,6 +26,12 @@ public final class SessionRegistry<Session: AnyObject>: @unchecked Sendable {
         defer { lock.unlock() }
         return sessions.count
     }
+
+    public func snapshot() -> [Session] {
+        lock.lock()
+        defer { lock.unlock() }
+        return Array(sessions.values)
+    }
 }
 
 /// 单个 SOCKS5 CONNECT 转发会话。
@@ -505,7 +511,7 @@ public final class ClientSession: @unchecked Sendable {
         }
         do {
             let relay = try UDPRelaySession(
-                interface: iface,
+                egressProvider: egressProvider,
                 requirePhysicalInterface: requirePhysicalInterface,
                 dns: dns,
                 logger: logger

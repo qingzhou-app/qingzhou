@@ -22,11 +22,11 @@ enum SystemProxyChecker {
             return nil
         }
         func hit(_ enableKey: CFString, _ hostKey: CFString, _ portKey: CFString, _ label: String) -> String? {
-            guard (settings[enableKey as String] as? Int) == 1 else { return nil }
+            guard (settings[enableKey as String] as? NSNumber)?.boolValue == true else { return nil }
             let host = (settings[hostKey as String] as? String) ?? ""
             guard !host.isEmpty else { return nil }
-            let port = (settings[portKey as String] as? Int) ?? 0
-            return "\(label) \(host):\(port)"
+            let port = (settings[portKey as String] as? NSNumber)?.intValue ?? 0
+            return port > 0 ? "\(label) \(host):\(port)" : "\(label) \(host)"
         }
         var hits: [String] = []
         if let h = hit(kCFNetworkProxiesHTTPEnable, kCFNetworkProxiesHTTPProxy, kCFNetworkProxiesHTTPPort, "HTTP") {

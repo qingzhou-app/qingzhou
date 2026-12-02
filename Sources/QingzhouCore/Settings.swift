@@ -118,6 +118,8 @@ public struct Settings: Codable, Sendable {
     public var guardRelayEnabled: Bool
     /// 分流方案自定义策略组（按数组顺序 first-match 生效；默认空）。
     public var splitExitPolicyGroups: [SplitExitPolicyGroup]
+    /// 后台查询新访问域名的真实 A/AAAA 记录以标注「仅 IPv6」站点（会额外触发 DoH 查询，默认关闭）。
+    public var probeIPv6OnlyDomains: Bool
 
     public init(
         proxyMode: ProxyMode = .rule,
@@ -150,7 +152,8 @@ public struct Settings: Codable, Sendable {
         splitExitHopNodeID: UUID? = nil,
         followExitRegion: Bool = false,
         guardRelayEnabled: Bool = false,
-        splitExitPolicyGroups: [SplitExitPolicyGroup] = []
+        splitExitPolicyGroups: [SplitExitPolicyGroup] = [],
+        probeIPv6OnlyDomains: Bool = false
     ) {
         self.proxyMode = proxyMode
         self.autoSelectTrigger = autoSelectTrigger
@@ -183,6 +186,7 @@ public struct Settings: Codable, Sendable {
         self.followExitRegion = followExitRegion
         self.guardRelayEnabled = guardRelayEnabled
         self.splitExitPolicyGroups = splitExitPolicyGroups
+        self.probeIPv6OnlyDomains = probeIPv6OnlyDomains
     }
 
     /// 旧版没有这些 interval 字段；解码时给个默认值。
@@ -208,6 +212,7 @@ public struct Settings: Codable, Sendable {
         case followExitRegion
         case guardRelayEnabled
         case splitExitPolicyGroups
+        case probeIPv6OnlyDomains
     }
 
     public init(from decoder: Decoder) throws {
@@ -252,5 +257,44 @@ public struct Settings: Codable, Sendable {
         self.followExitRegion = try c.decodeIfPresent(Bool.self, forKey: .followExitRegion) ?? false
         self.guardRelayEnabled = try c.decodeIfPresent(Bool.self, forKey: .guardRelayEnabled) ?? false
         self.splitExitPolicyGroups = (try? c.decodeIfPresent([SplitExitPolicyGroup].self, forKey: .splitExitPolicyGroups)) ?? []
+        self.probeIPv6OnlyDomains = try c.decodeIfPresent(Bool.self, forKey: .probeIPv6OnlyDomains) ?? false
+    }
+
+    /// 确定性编码：把 Set 类型字段（`excludedRegions` / `autoConnectApps`）先排序，
+    /// 保证同内容的 `Settings` 每次 JSON 编码输出一致（如 iCloud payload 哈希/变更比较）。
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(proxyMode, forKey: .proxyMode)
+        try c.encode(autoSelectTrigger, forKey: .autoSelectTrigger)
+        try c.encode(autoSelectIntervalSeconds, forKey: .autoSelectIntervalSeconds)
+        try c.encode(autoSelectUsesProxiedLatency, forKey: .autoSelectUsesProxiedLatency)
+        try c.encode(proxiedTestTarget, forKey: .proxiedTestTarget)
+        try c.encode(preferLowerRate, forKey: .preferLowerRate)
+        try c.encode(scoringProfile, forKey: .scoringProfile)
+        try c.encode(autoMeasureIntervalSeconds, forKey: .autoMeasureIntervalSeconds)
+        try c.encode(subscriptionRefreshIntervalSeconds, forKey: .subscriptionRefreshIntervalSeconds)
+        try c.encode(nodeSortOrder, forKey: .nodeSortOrder)
+        try c.encode(excludedRegions.sorted(), forKey: .excludedRegions)
+        try c.encodeIfPresent(preferredRegion, forKey: .preferredRegion)
+        try c.encodeIfPresent(ruleSourceURL, forKey: .ruleSourceURL)
+        try c.encode(launchAtLogin, forKey: .launchAtLogin)
+        try c.encode(logLevel, forKey: .logLevel)
+        try c.encode(theme, forKey: .theme)
+        try c.encode(language, forKey: .language)
+        try c.encode(autoConnectOnAppLaunch, forKey: .autoConnectOnAppLaunch)
+        try c.encode(autoConnectApps.sorted(), forKey: .autoConnectApps)
+        try c.encode(iCloudSyncEnabled, forKey: .iCloudSyncEnabled)
+        try c.encode(autoStopSeconds, forKey: .autoStopSeconds)
+        try c.encode(ignoredUpdateVersion, forKey: .ignoredUpdateVersion)
+        try c.encode(showLiveActivity, forKey: .showLiveActivity)
+        try c.encode(autoFailoverAlert, forKey: .autoFailoverAlert)
+        try c.encode(quicPolicy, forKey: .quicPolicy)
+        try c.encode(splitExitEnabled, forKey: .splitExitEnabled)
+        try c.encodeIfPresent(splitExitExitNodeID, forKey: .splitExitExitNodeID)
+        try c.encodeIfPresent(splitExitHopNodeID, forKey: .splitExitHopNodeID)
+        try c.encode(followExitRegion, forKey: .followExitRegion)
+        try c.encode(guardRelayEnabled, forKey: .guardRelayEnabled)
+        try c.encode(splitExitPolicyGroups, forKey: .splitExitPolicyGroups)
+        try c.encode(probeIPv6OnlyDomains, forKey: .probeIPv6OnlyDomains)
     }
 }

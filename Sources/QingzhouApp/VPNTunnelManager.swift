@@ -64,9 +64,9 @@ public final class VPNTunnelManager: ProxiedLatencyProbing {
 
     // Extension 的 Bundle Identifier，必须和 project.yml 里 VPN-Tunnel-* target 的 PRODUCT_BUNDLE_IDENTIFIER 一致
     #if os(iOS)
-    private let providerBundleId = "com.sbraveyoung.qingzhou.ios.tunnel"
+    private static let providerBundleId = "com.sbraveyoung.qingzhou.ios.tunnel"
     #else
-    private let providerBundleId = "com.sbraveyoung.qingzhou.mac.tunnel"
+    private static let providerBundleId = "com.sbraveyoung.qingzhou.mac.tunnel"
     #endif
 
     public init(logger: Logger? = nil) {
@@ -80,10 +80,14 @@ public final class VPNTunnelManager: ProxiedLatencyProbing {
     /// 从系统偏好里加载（或创建）VPN 配置。
     public func load() async throws {
         do {
+            if let old = observer {
+                NotificationCenter.default.removeObserver(old)
+                observer = nil
+            }
             let managers = try await NETunnelProviderManager.loadAllFromPreferences()
             // 同一 providerBundleId 只保留一份；多了清理掉
             let mine = managers.filter {
-                ($0.protocolConfiguration as? NETunnelProviderProtocol)?.providerBundleIdentifier == providerBundleId
+                ($0.protocolConfiguration as? NETunnelProviderProtocol)?.providerBundleIdentifier == Self.providerBundleId
             }
             self.manager = mine.first ?? NETunnelProviderManager()
             // 监听状态变化
@@ -99,6 +103,20 @@ public final class VPNTunnelManager: ProxiedLatencyProbing {
         } catch {
             throw TunnelError.underlying(error)
         }
+    }
+
+    /// 无副作用读取当前系统 VPN 状态与配置节点名（不注册通知监听；供 Widget 快照使用）。
+    public static func readCurrentSnapshot() async -> (status: NEVPNStatus, nodeName: String?) {
+        guard let managers = try? await NETunnelProviderManager.loadAllFromPreferences() else {
+            return (.invalid, nil)
+        }
+        let mine = managers.first {
+            ($0.protocolConfiguration as? NETunnelProviderProtocol)?.providerBundleIdentifier == Self.providerBundleId
+        }
+        let status = mine?.connection.status ?? .disconnected
+        let nodeName = (mine?.protocolConfiguration as? NETunnelProviderProtocol)?
+            .providerConfiguration?["nodeName"] as? String
+        return (status, nodeName)
     }
 
     /// 把当前选中节点的配置写入 system preferences。
@@ -120,6 +138,7 @@ public final class VPNTunnelManager: ProxiedLatencyProbing {
         rules: [Rule] = [],
         autoStopSeconds: TimeInterval = 0,
         blockQUIC: Bool = true,
+        autoFailoverAlert: Bool = false,
         description: String = "VPN",
         splitExitExit: Node? = nil,
         splitExitHop: Node? = nil,
@@ -127,83 +146,29 @@ public final class VPNTunnelManager: ProxiedLatencyProbing {
         splitExitPolicyGroups: [SplitExitPolicyGroup] = []
     ) async throws {
         onConfigureAttempt?()
-        guard mode == .direct || node != nil || splitExitExit != nil else { throw TunnelError.noCurrentNode }
-        let node = mode == .direct ? nil : node
+        let built = try Self.makeProviderConfiguration(
+            node: node,
+            mode: mode,
+            shareLink: shareLink,
+            rules: rules,
+            autoStopSeconds: autoStopSeconds,
+            blockQUIC: blockQUIC,
+            autoFailoverAlert: autoFailoverAlert,
+            splitExitExit: splitExitExit,
+            splitExitHop: splitExitHop,
+            guardRelay: guardRelay,
+            splitExitPolicyGroups: splitExitPolicyGroups,
+            logger: logger
+        )
+        let effectiveNode = built.effectiveNode
         if manager == nil { try await load() }
         guard let manager = manager else { throw TunnelError.managerNotLoaded }
 
         let proto = NETunnelProviderProtocol()
-        proto.providerBundleIdentifier = providerBundleId
+        proto.providerBundleIdentifier = Self.providerBundleId
         // serverAddress 只是给系统设置 UI 用的 display 字段，不参与真实连接
-        proto.serverAddress = node?.host ?? "Direct"
-
-        // 把 Node 序列化成 JSON 字符串 —— providerConfiguration 是 plist 字典，不接受
-        // 任意 Swift Codable。先 encode 到 Data 再转 String。
-        func encodeNode(_ n: Node?) -> String {
-            guard let n else { return "" }
-            do {
-                let encoder = JSONEncoder()
-                encoder.dateEncodingStrategy = .iso8601
-                let data = try encoder.encode(n)
-                return String(data: data, encoding: .utf8) ?? ""
-            } catch {
-                // 极少触发 —— Node 的字段都是基础类型。真出错就只走 shareLink 路。
-                logger?.warn("encode node failed: \(error); falling back to shareLink only", category: "tunnel")
-                return ""
-            }
-        }
-        let nodeJSON = encodeNode(node)
-
-        // 分流方案：出口 + 跳板两个节点**必须**一起给。缺一个就不开分流 ——
-        // 只有出口没跳板会让住宅代理从本机直连（国内连不上，且暴露真实 IP），
-        // 那不是"退化"，是错的行为。
-        let splitExitActive = splitExitExit != nil && splitExitHop != nil
-
-        // 把启动信息塞进 providerConfiguration —— 系统保存在 VPN preferences 里，
-        // Extension 启动时通过 protocolConfiguration.providerConfiguration 读出来。
-        // 不再需要 App Group 共享存储，因此不会触发「访问其他 App 数据」隐私弹窗。
-        var providerConfig: [String: Any] = [
-            "requestID": UUID().uuidString,
-            "nodeJSON": nodeJSON,
-            "shareLink": shareLink,  // fallback 通道
-            "nodeId": node?.id.uuidString ?? "",
-            "nodeName": node?.name ?? L("直连"),
-            "proxyMode": mode.rawValue,
-            // 定时自动关闭（秒，0=不启用）。**始终写**（而不是 >0 才写）——
-            // 覆盖掉上一次连接残留的旧值，否则关掉定时后旧配置还会到点断 VPN。
-            "autoStopSeconds": autoStopSeconds,
-            // 阻断 QUIC（reject UDP 443）。plist 用 NSNumber(Bool) 落 VPN preferences；
-            // 扩展 startTunnel 读 providerConfig["blockQUIC"] as? Bool ?? true。**始终写**，
-            // 覆盖旧值，否则关掉后旧配置还会继续阻断。
-            "blockQUIC": NSNumber(value: blockQUIC)
-        ]
-        // 分流方案：**始终写**这三个 key（关闭时写 false / 空串），否则上一次开过的
-        // 出口/跳板会残留在 VPN preferences 里，被下一次连接误用。
-        providerConfig["splitExit"] = NSNumber(value: splitExitActive)
-        providerConfig["exitNodeJSON"] = splitExitActive ? encodeNode(splitExitExit) : ""
-        providerConfig["hopNodeJSON"] = splitExitActive ? encodeNode(splitExitHop) : ""
-        // root 中继凭据（只传转发凭据，不传控制凭据）。同样**始终写**（空串表示不用），避免上一轮的凭据残留。
-        providerConfig["guardRelayJSON"] = (splitExitActive ? guardRelay?.forwardingOnly.jsonString : nil) ?? ""
-        // 分流策略组：**始终写**（关闭或空时写空串），避免上一次配置的策略组残留。
-        let policyGroupsJSON: String
-        if splitExitActive, !splitExitPolicyGroups.isEmpty,
-           let data = try? JSONEncoder().encode(splitExitPolicyGroups),
-           let text = String(data: data, encoding: .utf8) {
-            if data.count > Self.inlineRulesLimit {
-                logger?.warn("splitExitPolicyGroupsJSON size \(data.count)B exceeds 200KB inline threshold", category: "tunnel")
-            }
-            policyGroupsJSON = text
-        } else {
-            policyGroupsJSON = ""
-        }
-        providerConfig["splitExitPolicyGroupsJSON"] = policyGroupsJSON
-        // 用户规则：压缩内联（Data 是合法 plist 类型）；超大时写 App Group 文件传路径。
-        switch makeRulesPayload(rules) {
-        case .inline(let gz):  providerConfig["userRulesGZ"] = gz
-        case .file(let path):  providerConfig["userRulesPath"] = path
-        case .none:            break
-        }
-        proto.providerConfiguration = providerConfig
+        proto.serverAddress = effectiveNode?.host ?? "Direct"
+        proto.providerConfiguration = built.providerConfig
 
         manager.protocolConfiguration = proto
         manager.localizedDescription = description
@@ -226,11 +191,99 @@ public final class VPNTunnelManager: ProxiedLatencyProbing {
         do {
             try await manager.saveToPreferences()
             try await manager.loadFromPreferences()  // 重读，否则 connection 是旧的
-            configuredRequestID = (providerConfig["requestID"] as? String).flatMap(UUID.init(uuidString:))
-            logger?.info("Saved tunnel configuration: \(node?.name ?? "direct")", category: "tunnel")
+            configuredRequestID = (built.providerConfig["requestID"] as? String).flatMap(UUID.init(uuidString:))
+            logger?.info("Saved tunnel configuration: \(effectiveNode?.name ?? "direct")", category: "tunnel")
         } catch let error as NSError {
             throw Self.translate(error)
         }
+    }
+
+    /// 构建写入 `NETunnelProviderProtocol.providerConfiguration` 的纯配置字典（不依赖系统 VPN 管理器）。
+    static func makeProviderConfiguration(
+        node: Node?,
+        mode: ProxyMode,
+        shareLink: String,
+        rules: [Rule] = [],
+        autoStopSeconds: TimeInterval = 0,
+        blockQUIC: Bool = true,
+        autoFailoverAlert: Bool = false,
+        splitExitExit: Node? = nil,
+        splitExitHop: Node? = nil,
+        guardRelay: GuardRelayCredentials? = nil,
+        splitExitPolicyGroups: [SplitExitPolicyGroup] = [],
+        logger: Logger? = nil
+    ) throws -> (providerConfig: [String: Any], effectiveNode: Node?, effectiveMode: ProxyMode) {
+        // 分流方案：出口 + 跳板两个节点**必须**一起给，且有效模式强制为 .rule（即便调用方或
+        // 云同步残留传入 .direct），避免扩展按分流跑但元数据和回执报成直连。
+        let splitExitActive = splitExitExit != nil && splitExitHop != nil
+        let effectiveMode: ProxyMode = splitExitActive ? .rule : mode
+        let effectiveNode = splitExitActive ? splitExitExit : (effectiveMode == .direct ? nil : node)
+        guard effectiveMode == .direct || effectiveNode != nil else { throw TunnelError.noCurrentNode }
+
+        // 把 Node 序列化成 JSON 字符串 —— providerConfiguration 是 plist 字典，不接受
+        // 任意 Swift Codable。先 encode 到 Data 再转 String。
+        func encodeNode(_ n: Node?) -> String {
+            guard let n else { return "" }
+            do {
+                let encoder = JSONEncoder()
+                encoder.dateEncodingStrategy = .iso8601
+                let data = try encoder.encode(n)
+                return String(data: data, encoding: .utf8) ?? ""
+            } catch {
+                // 极少触发 —— Node 的字段都是基础类型。真出错就只走 shareLink 路。
+                logger?.warn("encode node failed: \(error); falling back to shareLink only", category: "tunnel")
+                return ""
+            }
+        }
+        let nodeJSON = encodeNode(effectiveNode)
+
+        // 把启动信息塞进 providerConfiguration —— 系统保存在 VPN preferences 里，
+        // Extension 启动时通过 protocolConfiguration.providerConfiguration 读出来。
+        // 不再需要 App Group 共享存储，因此不会触发「访问其他 App 数据」隐私弹窗。
+        var providerConfig: [String: Any] = [
+            "requestID": UUID().uuidString,
+            "nodeJSON": nodeJSON,
+            "shareLink": shareLink,  // fallback 通道
+            "nodeId": effectiveNode?.id.uuidString ?? "",
+            "nodeName": effectiveNode?.name ?? L("直连"),
+            "proxyMode": effectiveMode.rawValue,
+            // 定时自动关闭（秒，0=不启用）。**始终写**（而不是 >0 才写）——
+            // 覆盖掉上一次连接残留的旧值，否则关掉定时后旧配置还会到点断 VPN。
+            "autoStopSeconds": autoStopSeconds,
+            // 阻断 QUIC（reject UDP 443）。plist 用 NSNumber(Bool) 落 VPN preferences；
+            // 扩展 startTunnel 读 providerConfig["blockQUIC"] as? Bool ?? true。**始终写**，
+            // 覆盖旧值，否则关掉后旧配置还会继续阻断。
+            "blockQUIC": NSNumber(value: blockQUIC),
+            // 节点故障提醒：分流模式下结构性禁用，避免误弹窗与触发单节点切换。
+            "autoFailoverAlert": NSNumber(value: splitExitActive ? false : autoFailoverAlert)
+        ]
+        // 分流方案：**始终写**这三个 key（关闭时写 false / 空串），否则上一次开过的
+        // 出口/跳板会残留在 VPN preferences 里，被下一次连接误用。
+        providerConfig["splitExit"] = NSNumber(value: splitExitActive)
+        providerConfig["exitNodeJSON"] = splitExitActive ? encodeNode(splitExitExit) : ""
+        providerConfig["hopNodeJSON"] = splitExitActive ? encodeNode(splitExitHop) : ""
+        // root 中继凭据（只传转发凭据，不传控制凭据）。同样**始终写**（空串表示不用），避免上一轮的凭据残留。
+        providerConfig["guardRelayJSON"] = (splitExitActive ? guardRelay?.forwardingOnly.jsonString : nil) ?? ""
+        // 分流策略组：**始终写**（关闭或空时写空串），避免上一次配置的策略组残留。
+        let policyGroupsJSON: String
+        if splitExitActive, !splitExitPolicyGroups.isEmpty,
+           let data = try? JSONEncoder().encode(splitExitPolicyGroups),
+           let text = String(data: data, encoding: .utf8) {
+            if data.count > Self.inlineRulesLimit {
+                logger?.warn("splitExitPolicyGroupsJSON size \(data.count)B exceeds 200KB inline threshold", category: "tunnel")
+            }
+            policyGroupsJSON = text
+        } else {
+            policyGroupsJSON = ""
+        }
+        providerConfig["splitExitPolicyGroupsJSON"] = policyGroupsJSON
+        // 用户规则：压缩内联（Data 是合法 plist 类型）；超大时写 App Group 文件传路径。
+        switch makeRulesPayload(rules, logger: logger) {
+        case .inline(let gz):  providerConfig["userRulesGZ"] = gz
+        case .file(let path):  providerConfig["userRulesPath"] = path
+        case .none:            break
+        }
+        return (providerConfig, effectiveNode, effectiveMode)
     }
 
     /// 原地无感重配：给**运行中**的扩展发新配置，扩展只重启 xray（不重连 VPN、不动 TUN）。
@@ -245,7 +298,7 @@ public final class VPNTunnelManager: ProxiedLatencyProbing {
             "proxyMode": mode.rawValue
         ]
         // 消息体是 JSON（[String: String]），二进制走 base64；超大规则集同样降级为文件路径
-        switch makeRulesPayload(rules) {
+        switch Self.makeRulesPayload(rules, logger: logger) {
         case .inline(let gz):  msg["userRulesGZ"] = gz.base64EncodedString()
         case .file(let path):  msg["userRulesPath"] = path
         case .none:            break
@@ -404,7 +457,7 @@ public final class VPNTunnelManager: ProxiedLatencyProbing {
                 msg["splitExitPolicyGroupsJSON"] = ""
             }
         }
-        switch makeRulesPayload(rules) {
+        switch Self.makeRulesPayload(rules, logger: logger) {
         case .inline(let gz):  msg["userRulesGZ"] = gz.base64EncodedString()
         case .file(let path):  msg["userRulesPath"] = path
         case .none:            break
@@ -515,7 +568,7 @@ public final class VPNTunnelManager: ProxiedLatencyProbing {
 
     /// [Rule] → 传输 payload。编码失败 / 无处可写时返回 .none 并记日志 ——
     /// 规则传不过去只是分流退化为内置规则，绝不能阻断 VPN 启动。
-    private func makeRulesPayload(_ rules: [Rule]) -> RulesPayload {
+    private static func makeRulesPayload(_ rules: [Rule], logger: Logger? = nil) -> RulesPayload {
         guard !rules.isEmpty else { return .none }
         let gz: Data
         do {

@@ -22,6 +22,9 @@ public struct DomainAnalysisView: View {
     /// 跟随运行时开关而不是编译期 flag —— 用户在设置里关掉标注后，这个 tab 应当消失。
     @State private var appTabAvailable = false
     #endif
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var palette: JinghaiPalette { JinghaiPalette(colorScheme: colorScheme) }
 
     public init(state: AppState, routeFilter: Binding<ConnectionRouteFilter>,
                 hideBareIPs: Binding<Bool>, hideDNS: Binding<Bool>) {
@@ -101,12 +104,14 @@ public struct DomainAnalysisView: View {
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                             .imageScale(.small).foregroundStyle(.secondary)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("清除搜索")
                 }
             }
             .padding(.horizontal, 8).padding(.vertical, 5)
-            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+            .background(palette.cardElevated, in: RoundedRectangle(cornerRadius: JinghaiPalette.badgeCornerRadius, style: .continuous))
             .listRowSeparator(.hidden)
 
             // DoH 检测：裸 IP 连接占比异常高时说明原因（可关闭，与连接页共用会话级状态）
@@ -148,7 +153,9 @@ public struct DomainAnalysisView: View {
                             }
                         } header: {
                             HStack(spacing: 4) {
-                                Image(systemName: "sparkles")
+                                Image(systemName: "clock.badge.plus")
+                                    .foregroundStyle(palette.accent)
+                                    .accessibilityHidden(true)
                                 Text("今日新增 · \(newToday.count) 个域名（30 天内首次出现）")
                             }
                             .textCase(nil)
@@ -186,10 +193,11 @@ public struct DomainAnalysisView: View {
                 if let modeNotice {
                     HStack(spacing: 4) {
                         Image(systemName: "info.circle").imageScale(.small)
+                            .accessibilityHidden(true)
                         Text(modeNotice)
                     }
                     .font(.caption2)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(palette.warning)
                     .listRowSeparator(.hidden)
                 }
                 // 可合并规则：规则表自身的收敛建议，不依赖连接数据、不受代理模式影响（不弱化）
@@ -223,6 +231,7 @@ public struct DomainAnalysisView: View {
                 #endif
             }
         }
+        .jinghaiListSurface()
         .navigationTitle("域名分析")
         // 域名行 → 趋势详情（本页在 ConnectionsView 的 sheet 内、外层已有 NavigationStack，直接 push）
         .navigationDestination(item: $selectedStat) { s in
@@ -268,36 +277,41 @@ public struct DomainAnalysisView: View {
     // MARK: - rows
 
     private func domainRow(_ s: DomainStat) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 8) {
-                routeBadge(s.route)
-                Text(s.domain).font(.subheadline).fontWeight(.medium).lineLimit(1)
-                // 追踪器徽章（灰紫色，与建议页「建议拒绝」同色系）
-                if TrackerDomains.isTracker(s.domain) {
-                    Text("追踪器")
-                        .font(.caption2).fontWeight(.medium)
-                        .padding(.horizontal, 6).padding(.vertical, 1)
-                        .background(Self.trackerColor.opacity(0.16), in: Capsule())
-                        .foregroundStyle(Self.trackerColor)
+        Button {
+            selectedStat = s
+        } label: {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 8) {
+                    routeBadge(s.route)
+                    Text(s.domain).font(.subheadline).fontWeight(.medium).lineLimit(1)
+                        .foregroundStyle(palette.primaryText)
+                    // 追踪器徽章（静海深靛蓝，和路由徽章明确区隔）
+                    if TrackerDomains.isTracker(s.domain) {
+                        Text("追踪器")
+                            .font(.caption2).fontWeight(.medium)
+                            .padding(.horizontal, 6).padding(.vertical, 1)
+                            .background(palette.trackerSoft, in: Capsule())
+                            .foregroundStyle(palette.trackerAccent)
+                    }
+                    Spacer()
+                    // 流量字节在接上 QueryStats 前恒 0，不显示假 0B；先用连接次数当主指标
+                    Text("\(s.connectionCount) 次").font(.caption.monospaced()).foregroundStyle(.secondary)
+                    // 可点进详情的示意（List 行手动 push 没有系统自带的 chevron）
+                    Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
                 }
-                Spacer()
-                // 流量字节在接上 QueryStats 前恒 0，不显示假 0B；先用连接次数当主指标
-                Text("\(s.connectionCount) 次").font(.caption.monospaced()).foregroundStyle(.secondary)
-                // 可点进详情的示意（List 行手动 push 没有系统自带的 chevron）
-                Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
-            }
-            HStack(spacing: 8) {
-                if DomainAnalyzer.isUnmatchedRule(s.lastMatchedRule) {
-                    Text("未命中规则（默认策略）").font(.caption2).foregroundStyle(.orange)
-                } else {
-                    Text(L10n.lookup(s.lastMatchedRule)).font(.caption2.monospaced()).foregroundStyle(.tertiary).lineLimit(1)
+                HStack(spacing: 8) {
+                    if DomainAnalyzer.isUnmatchedRule(s.lastMatchedRule) {
+                        Text("未命中规则（默认策略）").font(.caption2).foregroundStyle(palette.warning)
+                    } else {
+                        Text(L10n.lookup(s.lastMatchedRule)).font(.caption2.monospaced()).foregroundStyle(.tertiary).lineLimit(1)
+                    }
                 }
             }
+            .padding(.vertical, 2)
+            .contentShape(Rectangle())
         }
-        .padding(.vertical, 2)
-        // 点击进趋势详情；长按菜单 / 左滑 / 右键的一键规则不受影响
-        .contentShape(Rectangle())
-        .onTapGesture { selectedStat = s }
+        .buttonStyle(.plain)
         // 一键规则：iOS 长按/左滑，macOS 右键 →「加入直连 / 代理 / 拒绝」
         .quickRuleActions(host: s.domain, state: state)
     }
@@ -362,7 +376,8 @@ public struct DomainAnalysisView: View {
     /// 合并是放宽匹配（DOMAIN 精确 → SUFFIX 覆盖子域名），文案里说明白，由用户决定。
     private func mergeRow(_ m: RuleMergeSuggestion) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "arrow.triangle.merge").foregroundStyle(.purple).font(.title3)
+            Image(systemName: "arrow.triangle.merge").foregroundStyle(palette.accent).font(.title3)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(m.domain).font(.subheadline).fontWeight(.medium)
                 ForEach(m.rules) { r in
@@ -371,7 +386,7 @@ public struct DomainAnalysisView: View {
                         .lineLimit(1).truncationMode(.middle)
                 }
                 Text("→ \(m.mergedLineForm)")
-                    .font(.caption2.monospaced()).foregroundStyle(.purple)
+                    .font(.caption2.monospaced()).foregroundStyle(palette.accent)
                     .lineLimit(1).truncationMode(.middle)
                 Text("同域名 \(m.rules.count) 条同目标规则，可收敛为一条后缀规则（覆盖全部子域名）")
                     .font(.caption).foregroundStyle(.secondary)
@@ -431,41 +446,28 @@ public struct DomainAnalysisView: View {
         ContentUnavailableView.search(text: keyword)
     }
 
-    /// 过滤生效轻提示行（List 行，橙色小字），路由/忽略 IP/隐藏 DNS 共用。
+    /// 过滤生效轻提示行（List 行，警告色小字），路由/忽略 IP/隐藏 DNS 共用。
     private func filterHintRow(icon: String, text: String) -> some View {
         HStack(spacing: 4) {
             Image(systemName: icon).imageScale(.small)
+                .accessibilityHidden(true)
             Text(text)
         }
         .font(.caption2)
-        .foregroundStyle(.orange)
+        .foregroundStyle(palette.warning)
         .listRowSeparator(.hidden)
     }
 
     private func routeBadge(_ r: DomainRoute) -> some View {
-        let info: (String, Color)
-        switch r {
-        case .proxy:  info = (L("代理"), .blue)
-        case .direct: info = (L("直连"), .green)
-        case .reject: info = (L("拒绝"), .red)
-        case .mixed:  info = (L("混合"), .orange)
-        }
-        return Text(info.0)
-            .font(.caption2).fontWeight(.medium)
-            .padding(.horizontal, 6).padding(.vertical, 1)
-            .background(info.1.opacity(0.16), in: Capsule())
-            .foregroundStyle(info.1)
+        JinghaiRouteBadge(route: r, colorScheme: colorScheme)
     }
 
     private func badge(for kind: RuleSuggestion.Kind) -> (String, Color) {
         switch kind {
-        case .shouldProxy:  return ("arrow.up.right.circle", .blue)
-        case .shouldDirect: return ("arrow.down.right.circle", .green)
-        case .shouldReject: return ("nosign", Self.trackerColor)
-        case .unmatched:    return ("questionmark.circle", .orange)
+        case .shouldProxy:  return ("arrow.up.right.circle", palette.accent)
+        case .shouldDirect: return ("arrow.down.right.circle", palette.connected)
+        case .shouldReject: return ("nosign", palette.trackerAccent)
+        case .unmatched:    return ("questionmark.circle", palette.warning)
         }
     }
-
-    /// 追踪器徽章的灰紫色：比 .purple 更沉一点，和路由徽章的红/绿/蓝区分开、不抢眼。
-    static let trackerColor = Color(red: 0.55, green: 0.48, blue: 0.72)
 }

@@ -12,6 +12,7 @@ struct SettingsMacIntegrationSection: View {
             Toggle("开机自启", isOn: state.setting(\.launchAtLogin))
             Button("立即应用") {
                 state.applyMacSystemPreferences()
+                state.showToast(L("已应用系统设置"))
             }
             autoConnectRows
             // 「来源 App 标注」入口暂时隐藏（功能搁置，见 FeatureFlags.sourceAppLabeling）。
@@ -65,6 +66,7 @@ struct SettingsMacIntegrationSection: View {
                         Image(systemName: "minus.circle.fill").foregroundStyle(.secondary)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("移除 \(info.name)")
                     .help("移除")
                 }
             }

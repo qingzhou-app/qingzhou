@@ -36,25 +36,34 @@ extension AppState {
         return .current
     }
 
+    /// 同步动态文本本地化语种（toast / 错误文案）与 `effectiveLanguage`。
+    func syncEffectiveLanguage() {
+        L10n.setLanguage(effectiveLanguage)
+    }
+
     /// 请求 root 侧（中继的控制端口）改系统时区。传 nil = 还原到原时区。
     ///
     /// 为什么走 TCP 而不是 App Group 文件：
     /// App Group 受 TCC 保护，launchd 起的 guard 进程没有「完全磁盘访问权限」读不到
     /// （实测：guard-run.sh 在 FDA 列表里是灰的，无法授权）。网络连接不受 TCC 限制，
     /// 所以改用回环 TCP 控制端口，由 root 的中继直接执行 systemsetup。
+    /// 通过 `timeZoneCommandTask` FIFO 串行化，保证 `SET-TZ` 与 `RESTORE` 不会乱序竞态。
     public func requestSystemTimeZone(_ timezoneID: String?) {
         #if os(macOS)
         guard let creds = GuardRelayCredentials.load(),
               creds.hasValidControlCredentials else { return }
         let command = timezoneID.map { "SET-TZ \($0)" } ?? "RESTORE"
         let log = self.logger
-        Task.detached(priority: .utility) {
+        let previous = timeZoneCommandTask
+        let task = Task.detached(priority: .utility) {
+            _ = await previous?.value
             do {
                 try await Self.sendControlCommand(command, creds: creds)
             } catch {
                 log.warn("时区指令发送失败：\(error.localizedDescription)", category: "region")
             }
         }
+        timeZoneCommandTask = task
         #endif
     }
 
@@ -63,6 +72,33 @@ extension AppState {
                                                creds: GuardRelayCredentials,
                                                port: UInt16? = nil,
                                                timeoutSeconds: TimeInterval = 3) async throws {
+        _ = try await performControlExchange(
+            command,
+            creds: creds,
+            port: port,
+            timeoutSeconds: timeoutSeconds,
+            acceptPrefixOK: false
+        )
+    }
+
+    /// 连控制端口查询当前 guard 状态（`STATUS`，返回 `OK tz=... orig=...`）。
+    nonisolated static func queryControlStatus(creds: GuardRelayCredentials,
+                                               port: UInt16? = nil,
+                                               timeoutSeconds: TimeInterval = 2) async throws -> String {
+        try await performControlExchange(
+            "STATUS",
+            creds: creds,
+            port: port,
+            timeoutSeconds: timeoutSeconds,
+            acceptPrefixOK: true
+        )
+    }
+
+    nonisolated private static func performControlExchange(_ command: String,
+                                                           creds: GuardRelayCredentials,
+                                                           port: UInt16?,
+                                                           timeoutSeconds: TimeInterval,
+                                                           acceptPrefixOK: Bool) async throws -> String {
         if let cu = creds.controlUsername,
            cu.contains(where: { $0.isWhitespace || $0.isNewline || $0 == ":" }) {
             throw URLError(.badURL)
@@ -82,18 +118,19 @@ extension AppState {
         let host = creds.host.isEmpty ? "127.0.0.1" : creds.host
         let timeout = max(0.1, timeoutSeconds)
 
-        try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
+        return try await withCheckedThrowingContinuation { (cont: CheckedContinuation<String, Error>) in
             DispatchQueue.global(qos: .utility).async {
                 do {
-                    try Self.performControlCommandSync(
+                    let reply = try Self.performControlExchangeSync(
                         command,
                         host: host,
                         port: targetPort,
                         username: control.username,
                         password: control.password,
-                        timeoutSeconds: timeout
+                        timeoutSeconds: timeout,
+                        acceptPrefixOK: acceptPrefixOK
                     )
-                    cont.resume(returning: ())
+                    cont.resume(returning: reply)
                 } catch {
                     cont.resume(throwing: error)
                 }
@@ -101,14 +138,15 @@ extension AppState {
         }
     }
 
-    nonisolated private static func performControlCommandSync(
+    nonisolated private static func performControlExchangeSync(
         _ command: String,
         host: String,
         port: UInt16,
         username: String,
         password: String,
-        timeoutSeconds: TimeInterval
-    ) throws {
+        timeoutSeconds: TimeInterval,
+        acceptPrefixOK: Bool
+    ) throws -> String {
         let fd = socket(AF_INET, SOCK_STREAM, 0)
         guard fd >= 0 else { throw URLError(.cannotConnectToHost) }
         defer { Darwin.close(fd) }
@@ -197,6 +235,10 @@ extension AppState {
 
         try writeAll(command)
         let reply = try readLine()
-        guard reply == "OK" else { throw URLError(.badServerResponse) }
+        let isValid = acceptPrefixOK
+            ? (reply == "OK" || reply.hasPrefix("OK "))
+            : (reply == "OK")
+        guard isValid else { throw URLError(.badServerResponse) }
+        return reply
     }
 }

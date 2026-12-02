@@ -79,4 +79,42 @@ final class DomainBackfillTests: XCTestCase {
         state.backfillDomainNames()
         XCTAssertEqual(state.connections.first?.targetHost, "5.6.7.8")
     }
+
+    func testReadAccessLogChunkPreservesPartialTrailingLineAndBoundsOversizedBacklog() throws {
+        try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+        let logURL = tmpDir.appendingPathComponent("access.log")
+        let l1 = "2026/12/01 10:00:00 from 10.0.10.1:50001 accepted tcp:one.example.com:443 [tun-in -> proxy]\n"
+        let partialPrefix = "2026/12/01 10:00:01 from 10.0.10.1:50002 accepted tcp:two.example"
+        try Data((l1 + partialPrefix).utf8).write(to: logURL)
+
+        let first = try XCTUnwrap(AppState.readAccessLogChunk(url: logURL, fromOffset: 0))
+        XCTAssertEqual(first.entries.map(\.targetHost), ["one.example.com"])
+        XCTAssertEqual(first.nextOffset, UInt64(l1.utf8.count))
+
+        let rest = ".com:443 [tun-in -> direct]\n"
+        let handle = try FileHandle(forWritingTo: logURL)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data(rest.utf8))
+        try handle.close()
+
+        let second = try XCTUnwrap(AppState.readAccessLogChunk(url: logURL, fromOffset: first.nextOffset))
+        XCTAssertEqual(second.entries.map(\.targetHost), ["two.example.com"])
+
+        // Bounded tail read: write >4096 bytes of lines and read with maxBytes: 4096
+        let filler = String(
+            repeating: "2026/12/01 10:00:02 from 10.0.10.1:50003 accepted tcp:bulk.example.com:443 [tun-in -> proxy]\n",
+            count: 60
+        )
+        let finalLine = "2026/12/01 10:00:03 from 10.0.10.1:50004 accepted tcp:tail.example.com:443 [tun-in -> proxy]\n"
+        try Data((filler + finalLine).utf8).write(to: logURL)
+        let bounded = try XCTUnwrap(AppState.readAccessLogChunk(url: logURL, fromOffset: 0, maxBytes: 4096))
+        XCTAssertEqual(bounded.entries.last?.targetHost, "tail.example.com")
+        XCTAssertLessThan(bounded.entries.count, 61)
+        XCTAssertTrue(bounded.entries.allSatisfy { $0.targetHost.hasSuffix(".example.com") })
+
+        // File truncation resets offset back to 0 cleanly
+        try Data(l1.utf8).write(to: logURL)
+        let truncated = try XCTUnwrap(AppState.readAccessLogChunk(url: logURL, fromOffset: 999_999))
+        XCTAssertEqual(truncated.entries.map(\.targetHost), ["one.example.com"])
+    }
 }

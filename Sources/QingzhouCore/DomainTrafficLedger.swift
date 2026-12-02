@@ -94,15 +94,24 @@ public struct DomainTrafficLedger: Codable, Sendable, Equatable {
         return DomainAnalyzer.registrableDomain(host)
     }
 
+    private static func normalizedRoute(_ route: String) -> String? {
+        switch route {
+        case "proxy", "exit", "hop": return "proxy"
+        case "direct": return "direct"
+        default: return nil
+        }
+    }
+
     @discardableResult
     public mutating func ingest(_ snapshot: DomainTrafficSnapshot, at date: Date, calendar: Calendar = .current, vpnSessionID: String? = nil) -> Bool {
         guard !snapshot.session.isEmpty, snapshot.session.count < 128, snapshot.entries.count <= 1024,
               lastObservedAt.map({ date > $0 }) ?? true,
               snapshot.entries.allSatisfy({ $0.upload >= 0 && $0.download >= 0 && $0.domain.count <= 253
-                  && ($0.route == "proxy" || $0.route == "direct") }) else { return false }
+                  && Self.normalizedRoute($0.route) != nil }) else { return false }
         var normalized: [String: DomainTrafficBytes] = [:]
         for entry in snapshot.entries {
-            let key = Self.domain(entry.domain) + "\u{1f}" + entry.route
+            guard let normalizedRoute = Self.normalizedRoute(entry.route) else { continue }
+            let key = Self.domain(entry.domain) + "\u{1f}" + normalizedRoute
             normalized[key, default: .init()].add(.init(upload: entry.upload, download: entry.download))
         }
         let sameSession = session == snapshot.session
@@ -140,15 +149,21 @@ public struct DomainTrafficLedger: Codable, Sendable, Equatable {
         if daysStorage == nil { daysStorage = [:] }
         daysStorage?[dayKey] = day
         currentSession?.lastObservedAt = date
+        // 保留近 31 天 / 6 个月，同时允许 +2 天 / +1 个月时区回退容差（例如从 UTC+8 切到 UTC-8 时，
+        // 本地日键倒退 1 天或月初倒退 1 个月，不得把当天/当月已记录流量误删）。
         if let cutoffDate = calendar.date(byAdding: .day, value: -30, to: date) {
             let cutoff = Self.dayKey(cutoffDate, calendar: calendar)
-            daysStorage = days.filter { $0.key >= cutoff && $0.key <= dayKey }
+            let upperDate = calendar.date(byAdding: .day, value: 2, to: date) ?? date
+            let upper = Self.dayKey(upperDate, calendar: calendar)
+            daysStorage = days.filter { $0.key >= cutoff && $0.key <= upper }
         }
         session = snapshot.session
         lastObservedAt = date
         if let cutoffDate = calendar.date(byAdding: .month, value: -5, to: date) {
             let cutoff = Self.monthKey(cutoffDate, calendar: calendar)
-            months = months.filter { $0.key >= cutoff && $0.key <= monthKey }
+            let upperDate = calendar.date(byAdding: .month, value: 1, to: date) ?? date
+            let upper = Self.monthKey(upperDate, calendar: calendar)
+            months = months.filter { $0.key >= cutoff && $0.key <= upper }
         }
         return true
     }

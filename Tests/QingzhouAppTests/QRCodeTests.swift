@@ -20,4 +20,11 @@ final class QRCodeTests: XCTestCase {
         let img = QRCode.generate(from: "", size: 100)
         XCTAssertNotNil(img)
     }
+
+    func testGenerateRejectsNonPositiveOrNonFiniteSize() {
+        XCTAssertNil(QRCode.generate(from: "hello", size: 0))
+        XCTAssertNil(QRCode.generate(from: "hello", size: -20))
+        XCTAssertNil(QRCode.generate(from: "hello", size: .nan))
+        XCTAssertNil(QRCode.generate(from: "hello", size: .infinity))
+    }
 }

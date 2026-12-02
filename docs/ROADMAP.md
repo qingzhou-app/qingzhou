@@ -2,9 +2,13 @@
 
 > 这是 commercial App Store VPN 产品的 6 个月 part-time 路线图。MVP 目标是 W9-10 上架。
 
-## 当前工程状态（2026-11-25，`master/teamwork`：build 38 + `feat/split-exit` 集成与 M1–M5 加固）
+## 当前工程状态（2026-12-02，`master/teamwork`：build 38 + `feat/split-exit` 集成、M1–M5 与全栈深度加固）
 
-- **版本源与当前分支**：`Apps/project.yml`，当前版本 **`1.0(38)`**，集成分支 `master/teamwork`（以 `baseline/2026-11-24-build38` `74fe8841` 为基线合并 `feat/split-exit` `c6a908e1`，并完成 M1–M5 加固重构）。
+- **版本源与当前分支**：`Apps/project.yml`，当前版本 **`1.0(38)`**，集成分支 `master/teamwork`（以 `baseline/2026-11-24-build38` `74fe8841` 为基线合并 `feat/split-exit` `c6a908e1`，并完成 M1–M5 及全栈深度优化）。
+- **2026-12-02 全栈深度加固与合规收口**：
+  - 修复核心 correctness/状态一致性：`switchNode` 出站 JSON 提取与清洗、分流切换模式互斥与故障切换隔离、`MeasurementNetworkObserver` 首轮虚拟接口基线污染、`DomainTrafficLedger` 跨时区上界裁剪、仅 IPv6 探测与 FakeDNS 污染门控（默认关闭，尊重设置）、日志/调试配置敏感凭据脱敏、`VPNTunnelManager` 单例观察者泄漏、Tunnel 桥接 `iovec`/`writev` 栈缓冲、`XrayCore` `pendingTunFd` 与 `queryStats` 有界超时、流式 SHA256 `GeoDataManager`、`AccessLog` 离线分块读取、Widget/LiveActivity/Intent 生命周期同步，以及 `ClashConfigParser` / `Socks5Parser` / `Hysteria2Converter` / `CIDR` 边界修复。
+  - 修复 macOS 菜单栏状态初始化（`startSchedulersIfNeeded` / `bootstrapIfNeeded`）、`qingzhou-guard` 控制口 `STATUS` 探测与安装脚本 `pf` `no state` / 回退规则、`CloudVaultStore` `.icloud` 占位符备份处理、`Settings` 确定性编码、App Store 地区码与 UA 对齐。
+  - 新增 `Apps/App-Shared/PrivacyInfo.xcprivacy` 隐私清单（挂载全部 7 个 Xcode target）、macOS 导出合规元数据、`.github/workflows/ci.yml` 非特权 CI 门控，并移除孤立旧 entitlements 文件 `Apps/VPN-iOS.entitlements`。
 - **build 35–38（`baseline/2026-11-24-build38`，`8bbe74c9` / `74fe8841`）**：
   - build 35–36：公网 IP 双路径（物理接口直连与固定代理入口分离）、节点 TCP A + AAAA 并发探测。
   - build 37：无节点直连模式、会话/日度/月度域名流量账本（`DomainTrafficLedger` / `DomainTrafficRecorder`）与持久化。
@@ -15,8 +19,13 @@
   - **M3（P2 优化与拆分）**：`Sources/QingzhouCore/Resources/geosite-cn.txt` + `GeoSiteCNMatcher` 前置去重（保持 `QingzhouApp` 不依赖 `XrayCore`）；通用 `SplitExitPolicyGroup` 替代硬编码站点规则；拆分 `AppState.swift`、`PacketTunnelProvider.swift`、`SettingsView.swift` 并通过 `xcodegen generate` 同步。
   - **M4（文档与验收工程）**：路径脱敏、技术文档同步、新增本地脚本 `Tools/verify-local.sh` 与 `sudo` 交互脚本 `Tools/verify-guard-e2e.sh`，以及总验收清单 [docs/ACCEPTANCE-CHECKLIST-teamwork.md](ACCEPTANCE-CHECKLIST-teamwork.md)。
   - **M5（E2E 与 Tier 5 对抗加固）**：新增 65 项黑盒端到端测试套件（`Tests/QingzhouE2ETests/`），并修复 `ClientSession`/`ControlSession` 半关闭 drain、`startTunnel` 无 `currentNodeId` 分流启动、`effBlockQUIC` 与 `testNode`/`performTest` 负载校验、`setGuardRelayEnabled` 重连联动、凭据空白/换行校验及分流名单等量刷新内容比对。
-- **本地验证实况（M5）**：`swift test` 1,292 项执行（覆盖 11 个 SPM target、2 项环境门控跳过、0 失败，含 `QingzhouE2ETests` 65 项与 `QingzhouGuardRelayCoreTests` 24 项含 TSan），`Qingzhou-iOS`（Simulator）与 `Qingzhou-macOS` 无签名构建通过，`xcstringstool compile` 20/20 通过，`extract-geosite-cn.py --check` 通过。
-- **待人工 / 真机 / 特权环境验收**：统一收敛在 [docs/ACCEPTANCE-CHECKLIST-teamwork.md](ACCEPTANCE-CHECKLIST-teamwork.md)（含 `sudo` `qingzhou-guard` E2E、真机签名构建与 50 MiB NE 内存实测、build 38 双栈 IPv6 与历史遗留手工核对、S4/S5 App Store Connect 上架操作与 `git push` 命令）。
+- **本地验证实况（当前工作区）**：`swift test` `1,352` 项执行（覆盖 11 个 SPM target、2 项环境门控跳过、0 失败，含 `QingzhouE2ETests` 与 `QingzhouGuardRelayCoreTests` TSan `30` 项 `0` 告警），`Qingzhou-macOS` 无签名构建通过（含 Tunnel/Widget 扩展），`Apps/Tunnel-Shared/*.swift` Swift 6 类型检查通过，`gofmt` / `plutil` / `extract-geosite-cn.py --check` / `check-scripts.sh` / `build-relay.sh` 全部通过。
+- **待人工 / 真机 / 特权环境验收与后续 TODO**：统一收敛在 [docs/ACCEPTANCE-CHECKLIST-teamwork.md](ACCEPTANCE-CHECKLIST-teamwork.md)，重点包括：
+  1. 本机提交当前工作区改动（`git add && git commit`），并在核验后按需推送 `master/teamwork`（禁止 `--tags`）；
+  2. 执行 `./scripts/build-libxray.sh` 将本次 Go 补丁更新打入 `Frameworks/LibXray.xcframework`；
+  3. 执行 `sudo sh Tools/qingzhou-guard/install.sh` 与 `sudo sh Tools/verify-guard-e2e.sh` 重装并验收守护脚本与 `pf`；
+  4. Xcode 真机签名构建（iOS/macOS）、50 MiB NE 内存实测、build 38 双栈实网与 ASC 元数据提交；
+  5. 复查并清理本地 4 个历史 `archive/*` 临时标签，避免长期滞留。
 
 > 以下保留 build 20–34 与早期 Sprint 的历史归档记录（请勿将历史未勾项直接当作当前待办）：
 

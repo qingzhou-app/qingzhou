@@ -3,6 +3,11 @@ import QingzhouCore
 
 public struct SettingsView: View {
     @Bindable var state: AppState
+    #if os(macOS)
+    @State private var splitExitListsForDisplay: SplitExitLists?
+    @State private var showSplitExitListsSheet = false
+    @State private var showPolicyGroupsSheet = false
+    #endif
 
     public init(state: AppState) { self.state = state }
 
@@ -10,7 +15,12 @@ public struct SettingsView: View {
         Form {
             SettingsProxySection(state: state)
             #if os(macOS)
-            SettingsSplitExitSection(state: state)
+            SettingsSplitExitSection(
+                state: state,
+                listsForDisplay: $splitExitListsForDisplay,
+                showListsSheet: $showSplitExitListsSheet,
+                showPolicyGroupsSheet: $showPolicyGroupsSheet
+            )
             SettingsGuardSection()
             #endif
             SettingsAutoSelectSection(state: state)
@@ -29,8 +39,9 @@ public struct SettingsView: View {
         // 收起态 Picker 的**值文案**（L() 预解析的 String）残留旧语种（真机踩过：
         // 切 English 后「定时关闭」的值仍显示「关闭」）。静态 Text 靠 \.locale 环境值
         // 自动刷新不受影响，但 String 值内容不变时 cell 未必重渲染 —— id 直接换树。
-        .id(state.settings.language)
-        .navigationTitle(AppSection.settings.localizedTitle(language: state.settings.language))
+        .id(state.effectiveLanguage)
+        .jinghaiListSurface()
+        .navigationTitle(AppSection.settings.localizedTitle(language: state.effectiveLanguage))
         .formStyle(.grouped)
         // 「立即恢复」的版本选择 sheet。两条呈现纪律（复验 #18 两轮打回换来的）：
         // 1. 挂在 Form 顶层，**不要挂进 Section** —— iOS 的 Form 是惰性容器（UICollectionView），
@@ -44,6 +55,16 @@ public struct SettingsView: View {
         }) {
             SettingsCloudVersionPicker(state: state)
         }
+        #if os(macOS)
+        .sheet(isPresented: $showSplitExitListsSheet) {
+            if let lists = splitExitListsForDisplay {
+                SplitExitListsView(lists: lists)
+            }
+        }
+        .sheet(isPresented: $showPolicyGroupsSheet) {
+            SplitExitPolicyGroupsView(state: state)
+        }
+        #endif
     }
 
     /// 「上次采样」的人话时间差（转发给 SettingsDiagnosticsSection，保持既有测试接口）。
@@ -80,7 +101,13 @@ public struct SettingsView: View {
     private var aboutSection: some View {
         Section("关于") {
             LabeledContent("App 版本", value: appVersion)
+            #if os(iOS)
+            DisclosureGroup("技术信息") {
+                LabeledContent("数据目录", value: dataDir).font(.caption.monospaced())
+            }
+            #else
             LabeledContent("数据目录", value: dataDir).font(.caption.monospaced())
+            #endif
             Link("GitHub 仓库", destination: URL(string: "https://github.com/qingzhou-app/qingzhou")!)
         }
     }

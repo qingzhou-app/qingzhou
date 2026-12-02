@@ -50,8 +50,14 @@ extension AppState {
         currentNodeId = node.id
         logger.info("Selected node \(node.name)", category: "app")
         persist()
+        // 分流方案的出口不由 currentNodeId 决定，选普通节点时不触发多余的隧道重连。
+        #if os(macOS)
+        let splitExitActive = settings.splitExitEnabled
+        #else
+        let splitExitActive = false
+        #endif
         // 手动切节点时若 VPN 在跑，也热切换立即生效（只换节点 → 走原地换出口快路径）
-        if changed {
+        if changed && !splitExitActive {
             Task { await reapplyRunningTunnel(scope: .nodeOnly) }
         }
     }
@@ -118,11 +124,36 @@ extension AppState {
         updated.observedBandwidthAt = sameConnection ? live.observedBandwidthAt : nil
         nodes[index] = updated
         persist()
+        if isVPNRunning && !sameConnection {
+            #if os(macOS)
+            let affectsSplitExit = settings.splitExitEnabled
+                && (updated.id == settings.splitExitExitNodeID || updated.id == settings.splitExitHopNodeID)
+            let affectsCurrent = !settings.splitExitEnabled && updated.id == currentNodeId
+            let shouldReapply = affectsSplitExit || affectsCurrent
+            #else
+            let shouldReapply = updated.id == currentNodeId
+            #endif
+            if shouldReapply {
+                Task { await reapplyRunningTunnel(scope: .full) }
+            }
+        }
     }
 
     public func removeNode(_ node: Node) {
         nodes.removeAll { $0.id == node.id }
         if currentNodeId == node.id { currentNodeId = nil }
+        clearDanglingSplitExitNodes()
         persist()
+    }
+
+    func clearDanglingSplitExitNodes() {
+        #if os(macOS)
+        if let exitId = settings.splitExitExitNodeID, !nodes.contains(where: { $0.id == exitId }) {
+            settings.splitExitExitNodeID = nil
+        }
+        if let hopId = settings.splitExitHopNodeID, !nodes.contains(where: { $0.id == hopId }) {
+            settings.splitExitHopNodeID = nil
+        }
+        #endif
     }
 }

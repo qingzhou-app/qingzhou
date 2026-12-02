@@ -114,4 +114,21 @@ final class Socks5ParserTests: XCTestCase {
         XCTAssertEqual(node.parameters["username"], "u1")
         XCTAssertEqual(node.password, "p1")
     }
+
+    func testURLFragmentDoesNotDoublePercentDecode() throws {
+        let node = try ProxyURLParser.parse("socks5://user:pass@1.2.3.4:1080#50%25off%20vip")
+        XCTAssertEqual(node.name, "50%off vip")
+        let unicodeMixed = try ProxyURLParser.parse("socks5://user:pass@1.2.3.4:1080#住宅%2050%25off")
+        XCTAssertEqual(unicodeMixed.name, "住宅 50%off")
+    }
+
+    func testFourFieldBracketedIPv6WithColonPassword() throws {
+        let node = try ProxyURLParser.parse("[2001:db8::1]:1080:alice:p:a:s:s#v6node")
+        XCTAssertEqual(node.protocolType, .socks5)
+        XCTAssertEqual(node.host, "2001:db8::1")
+        XCTAssertEqual(node.port, 1080)
+        XCTAssertEqual(node.parameters["username"], "alice")
+        XCTAssertEqual(node.password, "p:a:s:s")
+        XCTAssertEqual(node.name, "v6node")
+    }
 }

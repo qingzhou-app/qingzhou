@@ -61,6 +61,14 @@ sleep 1
 echo "==> 5/5 删除文件"
 rm -rf "$BASE"
 rm -f /var/log/qingzhou-relay.log /var/log/qingzhou-relay.log.1 /var/log/qingzhou-guard.log
+TARGET_USER="${SUDO_USER:-$(stat -f %Su /dev/console 2>/dev/null || true)}"
+if [ -n "$TARGET_USER" ]; then
+  TARGET_HOME="$(dscl . -read "/Users/${TARGET_USER}" NFSHomeDirectory 2>/dev/null | awk '{print $2}')"
+  if [ -z "$TARGET_HOME" ]; then
+    TARGET_HOME="/Users/${TARGET_USER}"
+  fi
+  rm -f "${TARGET_HOME}/Library/Group Containers/group.com.sbraveyoung.qingzhou/guard-relay.json"
+fi
 
 echo
 echo "已卸载。残留检查："

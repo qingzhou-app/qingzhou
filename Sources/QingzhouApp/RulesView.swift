@@ -11,23 +11,71 @@ public struct RulesView: View {
     @State private var newNoResolve: Bool = false
     @State private var addError: String?
     @State private var refreshing = false
+    @State private var showAddRule = false
+    @State private var deleteTarget: Rule?
     /// 远程规则一次渲染多少条。远程规则动辄几千上万条，一次性铺开会卡住列表；
     /// 但"只能看前 200 条"也说不过去 —— 所以给「再显示 N 条」和「全部显示」。
     @State private var remoteLimit = 200
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var palette: JinghaiPalette { JinghaiPalette(colorScheme: colorScheme) }
 
     public init(state: AppState) { self.state = state }
 
     public var body: some View {
+        let customFiltered = engine.search(keyword: searchText).filter { rule in
+            state.customRules.contains(where: { $0.id == rule.id })
+        }
+        let remoteFiltered = engine.search(keyword: searchText).filter { rule in
+            state.remoteRules.contains(where: { $0.id == rule.id })
+        }
         ScrollViewReader { scrollProxy in
             List {
                 statusSection
-                addSection
-                customSection
-                    .id("qz-rules-custom")   // App Store 截图 demo 的滚动锚点（无副作用）
-                remoteSection
+                if !searchText.isEmpty && customFiltered.isEmpty && remoteFiltered.isEmpty {
+                    ContentUnavailableView.search(text: searchText)
+                        .listRowBackground(Color.clear)
+                } else {
+                    customSection(filtered: customFiltered)
+                        .id("qz-rules-custom")   // App Store 截图 demo 的滚动锚点（无副作用）
+                    remoteSection(filtered: remoteFiltered)
+                }
             }
-            .navigationTitle(AppSection.rules.localizedTitle(language: state.settings.language))
+            .jinghaiListSurface()
+            .navigationTitle(AppSection.rules.localizedTitle(language: state.effectiveLanguage))
             .searchable(text: $searchText, prompt: "搜索规则")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        showAddRule = true
+                    } label: {
+                        Label("添加规则", systemImage: "plus")
+                    }
+                    .help("添加自定义规则")
+                }
+            }
+            .sheet(isPresented: $showAddRule) {
+                addRuleSheet
+            }
+            .confirmationDialog(
+                "确定删除此规则？",
+                isPresented: Binding(
+                    get: { deleteTarget != nil },
+                    set: { if !$0 { deleteTarget = nil } }
+                ),
+                titleVisibility: .visible,
+                presenting: deleteTarget
+            ) { rule in
+                Button("删除规则", role: .destructive) {
+                    state.removeCustomRule(rule)
+                    deleteTarget = nil
+                }
+                Button("取消", role: .cancel) {
+                    deleteTarget = nil
+                }
+            } message: { rule in
+                Text(verbatim: rule.lineForm)
+            }
             // 规则添加成功一记 .success（iOS 触觉；macOS no-op）。用条数增长当触发器 ——
             // 删除（减少）不响，避免误报
             .sensoryFeedback(.success, trigger: state.customRules.count) { old, new in new > old }
@@ -36,8 +84,7 @@ public struct RulesView: View {
                     await refreshRemote()
                 }
             }
-            // App Store 截图 demo 钩子（-qz-screenshot 才可达）：添加表单占半屏，
-            // -qz-scroll <y> 把「自定义规则」区滚到画面主体 —— 真实下滑即达的状态。
+            // App Store 截图 demo 钩子（-qz-screenshot 才可达）：滚动到自定义规则区。
             .task {
                 if let y = ScreenshotDemoMode.scrollAnchorY {
                     try? await Task.sleep(for: .milliseconds(700))
@@ -47,13 +94,36 @@ public struct RulesView: View {
         }
     }
 
+    private var addRuleSheet: some View {
+        NavigationStack {
+            Form {
+                addSection
+            }
+            .jinghaiListSurface()
+            .formStyle(.grouped)
+            .navigationTitle("添加自定义规则")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") {
+                        showAddRule = false
+                        addError = nil
+                    }
+                }
+            }
+        }
+        #if os(macOS)
+        .frame(minWidth: 460, minHeight: 420)
+        #endif
+    }
+
     private var engine: RuleEngine { state.currentRuleEngine() }
 
     private var statusSection: some View {
         Section {
             HStack {
                 Image(systemName: "list.bullet.rectangle")
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(palette.accent)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading) {
                     Text("当前生效规则").font(.subheadline.bold())
                     Text("自定义 \(state.customRules.count) · 远程 \(state.remoteRules.count)")
@@ -68,7 +138,6 @@ public struct RulesView: View {
                     text: state.setting(\.ruleSourceURL).mapURL()
                 )
                 .font(.caption.monospaced())
-                .textFieldStyle(.roundedBorder)
                 Button {
                     Task { await refreshRemote() }
                 } label: {
@@ -76,9 +145,15 @@ public struct RulesView: View {
                         ProgressView().controlSize(.small)
                     } else {
                         Image(systemName: "arrow.clockwise")
+                            #if os(iOS)
+                            .frame(minWidth: 44, minHeight: 44)
+                            #endif
+                            .contentShape(Rectangle())
                     }
                 }
                 .buttonStyle(.borderless)
+                .foregroundStyle(palette.accent)
+                .accessibilityLabel("刷新远程规则")
                 .disabled(refreshing)
             }
         }
@@ -93,14 +168,14 @@ public struct RulesView: View {
             ProgressView().controlSize(.small)
         case let .success(at, count):
             Text("\(count) 条 · \(at.formatted(.relative(presentation: .named)))")
-                .font(.caption2).foregroundStyle(.green)
+                .font(.caption2).foregroundStyle(palette.connected)
         case let .failure(message):
-            Text(message).font(.caption2).foregroundStyle(.red).lineLimit(1)
+            Text(message).font(.caption2).foregroundStyle(palette.danger).lineLimit(1)
         }
     }
 
     private var addSection: some View {
-        Section("添加自定义规则") {
+        Section {
             // 类型下拉 —— RuleType 是 CaseIterable，直接遍历
             Picker("类型", selection: $newType) {
                 ForEach(visibleRuleTypes, id: \.self) { type in
@@ -114,7 +189,6 @@ public struct RulesView: View {
             // FINAL 类型不需要 value（它就是"以上全没命中时怎么走"）
             if newType != .final {
                 TextField(Self.placeholder(for: newType), text: $newValue)
-                    .textFieldStyle(.roundedBorder)
                     .font(.body.monospaced())
                     #if os(iOS)
                     .autocapitalization(.none)
@@ -132,7 +206,7 @@ public struct RulesView: View {
                 } else if !v.isEmpty && !GeoDataBundle.supportsGeoIP(v) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("「\(v)」需下载完整版 geo 数据后才会生效（内置精简版仅含 cn / private）")
-                            .font(.caption2).foregroundStyle(.orange)
+                            .font(.caption2).foregroundStyle(palette.warning)
                         geoDownloadControl
                     }
                 } else {
@@ -147,18 +221,18 @@ public struct RulesView: View {
                 let v = newValue.trimmingCharacters(in: .whitespaces)
                 if !v.isEmpty && !GeoDataBundle.supportsGeoSite(v) {
                     Text("「\(v)」不在内置 geosite 分类白名单里，这条规则会被跳过。")
-                        .font(.caption2).foregroundStyle(.orange)
+                        .font(.caption2).foregroundStyle(palette.warning)
                 }
             }
 
             if newType == .processName {
                 Text("PROCESS-NAME 仅用于本机规则模拟与命中归因，xray TUN 隧道不匹配进程名。")
-                    .font(.caption2).foregroundStyle(.orange)
+                    .font(.caption2).foregroundStyle(palette.warning)
             }
 
             if newType == .userAgent {
                 Text("USER-AGENT 仅用于本机规则模拟，xray TUN 隧道无法匹配 HTTP User-Agent。")
-                    .font(.caption2).foregroundStyle(.orange)
+                    .font(.caption2).foregroundStyle(palette.warning)
             }
 
             if supportsNoResolve {
@@ -177,20 +251,24 @@ public struct RulesView: View {
             }
             .pickerStyle(.segmented)
 
+            let canAdd = newType == .final || !newValue.trimmingCharacters(in: .whitespaces).isEmpty
             Button {
                 addCustomRule()
             } label: {
                 Label("添加规则", systemImage: "plus.circle")
             }
-            .disabled(newType != .final && newValue.trimmingCharacters(in: .whitespaces).isEmpty)
+            .foregroundStyle(canAdd ? palette.accent : palette.offline)
+            .disabled(!canAdd)
 
             if let err = addError {
-                Text(err).font(.caption).foregroundStyle(.red)
+                Text(err).font(.caption).foregroundStyle(palette.danger)
             }
             // 实时预览生成的规则行 —— 让懂语法的用户能确认
             Text("预览：\(previewLine)")
                 .font(.caption2.monospaced())
                 .foregroundStyle(.secondary)
+        } header: {
+            Text("规则详情")
         }
     }
 
@@ -228,6 +306,7 @@ public struct RulesView: View {
         newValue = ""
         newNoResolve = false
         addError = nil
+        showAddRule = false
     }
 
     private static func displayName(for type: RuleType) -> LocalizedStringKey {
@@ -268,11 +347,8 @@ public struct RulesView: View {
         }
     }
 
-    private var customSection: some View {
+    private func customSection(filtered: [Rule]) -> some View {
         Section("自定义规则（优先匹配）") {
-            let filtered = engine.search(keyword: searchText).filter { rule in
-                state.customRules.contains(where: { $0.id == rule.id })
-            }
             if filtered.isEmpty {
                 Text(searchText.isEmpty ? LocalizedStringKey("暂无自定义规则") : LocalizedStringKey("无匹配规则"))
                     .foregroundStyle(.secondary).font(.caption)
@@ -284,11 +360,8 @@ public struct RulesView: View {
         }
     }
 
-    private var remoteSection: some View {
+    private func remoteSection(filtered: [Rule]) -> some View {
         Section("远程规则") {
-            let filtered = engine.search(keyword: searchText).filter { rule in
-                state.remoteRules.contains(where: { $0.id == rule.id })
-            }
             if filtered.isEmpty {
                 Text(state.remoteRules.isEmpty ? LocalizedStringKey("尚未加载远程规则") : LocalizedStringKey("无匹配规则"))
                     .foregroundStyle(.secondary).font(.caption)
@@ -360,7 +433,7 @@ public struct RulesView: View {
                 }
                 .buttonStyle(.borderless)
                 if case .failed(let message) = state.geoData.phase {
-                    Text(message).font(.caption2).foregroundStyle(.red)
+                    Text(message).font(.caption2).foregroundStyle(palette.danger)
                 }
             }
         }
@@ -374,20 +447,20 @@ public struct RulesView: View {
                     .font(.caption.monospaced()).lineLimit(1).truncationMode(.middle)
                 if isIneffectiveGeoIP(rule) {
                     Text("需下载完整版 geo 数据，该规则暂不生效")
-                        .font(.caption2).foregroundStyle(.orange)
+                        .font(.caption2).foregroundStyle(palette.warning)
                 } else if isIneffectiveGeoSite(rule) {
                     Text("不在内置 geosite 分类白名单里，xray 隧道将跳过此规则")
-                        .font(.caption2).foregroundStyle(.orange)
+                        .font(.caption2).foregroundStyle(palette.warning)
                 } else if rule.type == .processName {
                     Text("仅本机规则模拟生效，xray TUN 隧道不匹配进程名")
-                        .font(.caption2).foregroundStyle(.orange)
+                        .font(.caption2).foregroundStyle(palette.warning)
                 } else if rule.type == .userAgent {
                     Text("仅本机规则模拟生效，xray TUN 隧道不匹配 User-Agent")
-                        .font(.caption2).foregroundStyle(.orange)
+                        .font(.caption2).foregroundStyle(palette.warning)
                 }
                 if rule.noResolve && rule.type != .final {
                     Text("含 no-resolve（xray 隧道无单条开关，规则模式按 IPIfNonMatch 处理）")
-                        .font(.caption2).foregroundStyle(.orange)
+                        .font(.caption2).foregroundStyle(palette.warning)
                 }
                 // 命中计数只给自定义规则：远程规则整包换源，id 不稳定，计数没有参考价值
                 if isCustom {
@@ -397,11 +470,17 @@ public struct RulesView: View {
             Spacer()
             if isCustom {
                 Button {
-                    state.removeCustomRule(rule)
+                    deleteTarget = rule
                 } label: {
                     Image(systemName: "trash")
+                        #if os(iOS)
+                        .frame(minWidth: 44, minHeight: 44)
+                        #endif
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
+                .foregroundStyle(palette.danger)
+                .accessibilityLabel("删除规则")
             }
         }
     }
@@ -417,7 +496,7 @@ public struct RulesView: View {
                 .font(.caption2).foregroundStyle(.secondary)
             if state.ruleHitStats.isIdleCandidate(rule.id) {
                 Text("· 长期未命中，可考虑删除")
-                    .font(.caption2).foregroundStyle(.orange.opacity(0.85))
+                    .font(.caption2).foregroundStyle(palette.warning.opacity(0.9))
             }
         }
     }
@@ -428,15 +507,11 @@ public struct RulesView: View {
             .frame(width: 22, height: 22)
             .background(color(for: target).opacity(0.22))
             .foregroundStyle(color(for: target))
-            .clipShape(RoundedRectangle(cornerRadius: 5))
+            .clipShape(RoundedRectangle(cornerRadius: JinghaiPalette.badgeCornerRadius, style: .continuous))
     }
 
     private func color(for target: RuleTarget) -> Color {
-        switch target {
-        case .proxy:  return .blue
-        case .direct: return .green
-        case .reject: return .red
-        }
+        palette.routeColor(for: target)
     }
 
     private func refreshRemote() async {

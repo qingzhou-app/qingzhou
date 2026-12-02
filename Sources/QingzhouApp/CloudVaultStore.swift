@@ -171,25 +171,44 @@ public actor CloudVaultStore: CloudVaultAccess {
         return digits.isEmpty ? nil : Int(digits)
     }
 
+    /// 把目录里的原始文件名还原成备份的逻辑文件名：
+    /// - 已下载：`qingzhou-vault-r12-Mac.json` → 原样返回
+    /// - iCloud 未下载占位符：`.qingzhou-vault-r12-Mac.json.icloud` → 剥去前导 `.` 与尾缀 `.icloud`
+    /// - 其它无关文件 → `nil`
+    static func logicalBackupFileName(from rawName: String) -> String? {
+        if revision(fromFileName: rawName) != nil {
+            return rawName
+        }
+        guard rawName.hasPrefix("."), rawName.hasSuffix(".icloud") else { return nil }
+        let inner = String(rawName.dropFirst(1).dropLast(".icloud".count))
+        return revision(fromFileName: inner) != nil ? inner : nil
+    }
+
     /// 只保留 revision 最新的 `maxBackups` 份。
     private func pruneBackups() {
         guard let dir = backupsDirectoryURL(),
               let names = try? FileManager.default.contentsOfDirectory(atPath: dir.path)
         else { return }
-        let backups = names
-            .compactMap { name -> (name: String, revision: Int)? in
-                guard let rev = Self.revision(fromFileName: name) else { return nil }
-                return (name, rev)
-            }
-            .sorted { $0.revision > $1.revision }
+        var byLogical: [String: (revision: Int, rawNames: [String])] = [:]
+        for rawName in names {
+            guard let logical = Self.logicalBackupFileName(from: rawName),
+                  let rev = Self.revision(fromFileName: logical)
+            else { continue }
+            var entry = byLogical[logical] ?? (revision: rev, rawNames: [])
+            entry.rawNames.append(rawName)
+            byLogical[logical] = entry
+        }
+        let backups = byLogical.values.sorted { $0.revision > $1.revision }
         guard backups.count > Self.maxBackups else { return }
         for stale in backups.dropFirst(Self.maxBackups) {
-            let url = dir.appendingPathComponent(stale.name)
-            var coordinationError: NSError?
-            NSFileCoordinator().coordinate(
-                writingItemAt: url, options: .forDeleting, error: &coordinationError
-            ) { actualURL in
-                try? FileManager.default.removeItem(at: actualURL)
+            for rawName in stale.rawNames {
+                let url = dir.appendingPathComponent(rawName)
+                var coordinationError: NSError?
+                NSFileCoordinator().coordinate(
+                    writingItemAt: url, options: .forDeleting, error: &coordinationError
+                ) { actualURL in
+                    try? FileManager.default.removeItem(at: actualURL)
+                }
             }
         }
     }
@@ -199,19 +218,28 @@ public actor CloudVaultStore: CloudVaultAccess {
         guard let dir = backupsDirectoryURL(),
               let names = try? FileManager.default.contentsOfDirectory(atPath: dir.path)
         else { return [] }
-        // 新设备 / 重装：备份文件可能还是未下载的占位符，先触发下载（本轮读不到就先缺席）
+        // 新设备 / 重装：备份文件可能还是未下载的 `.xxx.icloud` 占位符，先还原逻辑文件名并触发下载
         let fm = FileManager.default
-        return names
-            .filter { Self.revision(fromFileName: $0) != nil }
-            .compactMap { name -> BackupEntry? in
-                let url = dir.appendingPathComponent(name)
+        let logicalNames = Set(names.compactMap { Self.logicalBackupFileName(from: $0) })
+        return logicalNames
+            .compactMap { logicalName -> BackupEntry? in
+                let url = dir.appendingPathComponent(logicalName)
+                let placeholder = dir.appendingPathComponent(".\(logicalName).icloud")
+                if !fm.fileExists(atPath: url.path), fm.fileExists(atPath: placeholder.path) {
+                    if fm.isUbiquitousItem(at: url) {
+                        try? fm.startDownloadingUbiquitousItem(at: url)
+                    } else if fm.isUbiquitousItem(at: placeholder) {
+                        try? fm.startDownloadingUbiquitousItem(at: placeholder)
+                    }
+                    return nil
+                }
                 if fm.isUbiquitousItem(at: url) {
                     try? fm.startDownloadingUbiquitousItem(at: url)
                 }
                 guard let data = try? Data(contentsOf: url),
                       let header = try? VaultDocument.decodeHeader(from: data)
                 else { return nil }
-                return BackupEntry(fileName: name, header: header)
+                return BackupEntry(fileName: logicalName, header: header)
             }
             .sorted { $0.header.revision > $1.header.revision }
     }
