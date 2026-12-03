@@ -104,7 +104,7 @@ This is a BYO (bring-your-own-server) VPN client built on the open-source xray-c
 - No account system; no IAP; completely free.
 - Uses NEPacketTunnelProvider (Network Extension entitlement enabled on org team UK7MME38H9).
 - For review testing, please import the dedicated private review node/subscription below:
-  [用户 TODO：填写一条审核期全程保活的测试订阅 URL 或 3 个稳定节点分享链接]
+  [已保存在本地 gitignore 文件 build/app-store-review-notes.txt；因本仓库公开托管 GitHub Pages，切勿把真实节点凭证写入仓库]
 - Verification steps: Open 订阅 (Subscriptions) or 节点 (Nodes) -> paste link -> return to 首页 (Home) -> toggle VPN ON -> verify public IP & open any webpage in Safari.
 - Privacy: No data collected (matches App Privacy declaration & PrivacyInfo.xcprivacy).
 ```
@@ -140,7 +140,7 @@ This is a BYO (bring-your-own-server) VPN client built on the open-source xray-c
 
 ## 提交前待用户完成清单
 
-1. 提供一条审核期保活的测试订阅或 3 个测试节点链接 → 填入 ASC App Review 备注。
+1. ~~提供一条审核期保活的测试订阅或 3 个测试节点链接 → 填入 ASC App Review 备注。~~ 已备妥在本地 gitignored 文件 `build/app-store-review-notes.txt`（请保持审核期间节点在线，提审时直接复制粘贴到 ASC Review Notes；勿入库）。
 2. 确认 GitHub Pages（`main /docs`）已开启并可访问 `docs/PRIVACY.md`（若仓库目前为 private，按审核需要转为 public 或托管隐私页）。
 3. 确认是否需要先执行 `./scripts/build-libxray.sh` 将最新 Go 补丁重编进 `Frameworks/LibXray.xcframework`，再归档上传 `1.0 (39)` 至 TestFlight / App Store Connect。
 4. 在 Apple Developer / Xcode 确认 `Apple Distribution` 签名证书就位，并在 ASC 补齐截图、17+ 分级与审核备注后点击提交审核。

@@ -591,20 +591,42 @@ struct TrafficDAGModel: Equatable, Sendable {
             return [:]
         }
 
-        let hPad: CGFloat = 10
-        let vPad: CGFloat = 10
-        let usableW = max(20, size.width - hPad * 2)
-        let usableH = max(20, size.height - vPad * 2)
         let cols = model.columnCount
+        let vPad: CGFloat = 10
+        let usableH = max(20, size.height - vPad * 2)
 
-        let minGapX: CGFloat = cols >= 4 ? 22 : 28
-        let rawNodeW = (usableW - minGapX * CGFloat(max(0, cols - 1))) / CGFloat(cols)
-        let nodeW = min(max(32, rawNodeW), 148)
-        let actualGapX = cols > 1
-            ? max(8, (usableW - nodeW * CGFloat(cols)) / CGFloat(cols - 1))
-            : 0
-        let totalUsedW = nodeW * CGFloat(cols) + actualGapX * CGFloat(max(0, cols - 1))
-        let startX = hPad + max(0, (usableW - totalUsedW) * 0.5)
+        let colWidths: [CGFloat]
+        let colXs: [CGFloat]
+        if cols == 3 {
+            let threeColPad: CGFloat = size.width < 420 ? 8 : 10
+            let threeColUsableW = max(20, size.width - threeColPad * 2)
+            let colWeights: [CGFloat] = [0.29, 0.27, 0.44]
+            let maxColWidths: [CGFloat] = [140, 132, 176]
+            let gap0Min: CGFloat = size.width < 420 ? 14 : 24
+            let gap1Min: CGFloat = size.width < 420 ? 36 : 38
+            let availNodeW = max(96, threeColUsableW - gap0Min - gap1Min)
+            let widths = zip(colWeights, maxColWidths).map { w, maxW in min(max(32, availNodeW * w), maxW) }
+            let extraGap = max(0, threeColUsableW - widths.reduce(0, +) - gap0Min - gap1Min)
+            let gap0 = gap0Min + extraGap * 0.4
+            let gap1 = gap1Min + extraGap * 0.6
+            let totalUsedW = widths.reduce(0, +) + gap0 + gap1
+            let startX = threeColPad + max(0, (threeColUsableW - totalUsedW) * 0.5)
+            colWidths = widths
+            colXs = [startX, startX + widths[0] + gap0, startX + widths[0] + gap0 + widths[1] + gap1]
+        } else {
+            let hPad: CGFloat = 10
+            let usableW = max(20, size.width - hPad * 2)
+            let minGapX: CGFloat = cols >= 4 ? 22 : 28
+            let rawNodeW = (usableW - minGapX * CGFloat(max(0, cols - 1))) / CGFloat(cols)
+            let nodeW = min(max(32, rawNodeW), 148)
+            let actualGapX = cols > 1
+                ? max(8, (usableW - nodeW * CGFloat(cols)) / CGFloat(cols - 1))
+                : 0
+            let totalUsedW = nodeW * CGFloat(cols) + actualGapX * CGFloat(max(0, cols - 1))
+            let startX = hPad + max(0, (usableW - totalUsedW) * 0.5)
+            colWidths = Array(repeating: nodeW, count: cols)
+            colXs = (0..<cols).map { startX + CGFloat($0) * (nodeW + actualGapX) }
+        }
 
         var grouped: [Int: [TrafficDAGNode]] = [:]
         for node in model.nodes {
@@ -626,7 +648,8 @@ struct TrafficDAGModel: Equatable, Sendable {
                 : 0
             let colH = nodeH * CGFloat(count) + effectiveGapY * CGFloat(max(0, count - 1))
             let startY = vPad + max(0, (usableH - colH) * 0.5)
-            let x = startX + CGFloat(col) * (nodeW + actualGapX)
+            let x = colXs[col]
+            let nodeW = colWidths[col]
 
             for (idx, node) in colNodes.enumerated() {
                 let y = startY + CGFloat(idx) * (nodeH + effectiveGapY)
@@ -708,7 +731,7 @@ struct TrafficDAGView: View {
         switch model.columnCount {
         case 5:  return 700
         case 4:  return 580
-        case 3:  return 450
+        case 3:  return 360
         default: return 300
         }
     }
@@ -732,6 +755,7 @@ struct TrafficDAGView: View {
                                     let isDimmed = highlighted.map { !$0.nodes.contains(node.id) } ?? false
                                     dagNodeCard(
                                         node: node,
+                                        cardWidth: rect.width,
                                         isSelected: selectedNodeID == node.id,
                                         isDimmed: isDimmed
                                     )
@@ -876,9 +900,9 @@ struct TrafficDAGView: View {
                     let resolved = ctx.resolve(text)
                     let textSize = resolved.measure(in: size)
                     let pillRect = CGRect(
-                        x: mid.x - textSize.width * 0.5 - 4,
+                        x: mid.x - textSize.width * 0.5 - 3,
                         y: mid.y - textSize.height * 0.5 - 1.5,
-                        width: textSize.width + 8,
+                        width: textSize.width + 6,
                         height: textSize.height + 3
                     )
                     ctx.fill(
@@ -898,7 +922,9 @@ struct TrafficDAGView: View {
         .allowsHitTesting(false)
     }
 
-    private func dagNodeCard(node: TrafficDAGNode, isSelected: Bool, isDimmed: Bool) -> some View {
+    private func dagNodeCard(node: TrafficDAGNode, cardWidth: CGFloat, isSelected: Bool, isDimmed: Bool) -> some View {
+        let isCompact = cardWidth < 118
+        let showBadge = !(isCompact && node.role == .localIngress)
         let roleColor = nodeColor(for: node)
         let borderColor: Color = isSelected
             ? roleColor
@@ -919,8 +945,9 @@ struct TrafficDAGView: View {
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(palette.secondaryText)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.80)
                     Spacer(minLength: 2)
-                    if let badge = node.badge, !badge.isEmpty {
+                    if showBadge, let badge = node.badge, !badge.isEmpty {
                         Text(verbatim: badge)
                             .font(.caption2.monospaced().weight(.bold))
                             .lineLimit(1)
@@ -936,15 +963,17 @@ struct TrafficDAGView: View {
                     .font(.caption.monospaced().weight(.semibold))
                     .foregroundStyle(node.isWarning ? palette.warning : palette.primaryText)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.80)
 
-                if let metricText = nodeMetricSummary(node) {
+                if let metricText = Self.metricSummary(for: node, compactWidth: cardWidth) {
                     Text(verbatim: metricText)
                         .font(.caption2.monospaced())
                         .foregroundStyle(palette.secondaryText)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.75)
                 }
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, cardWidth < 144 ? 6 : 8)
             .padding(.vertical, 6)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .background(
@@ -1038,7 +1067,15 @@ struct TrafficDAGView: View {
         }
     }
 
-    private func nodeMetricSummary(_ node: TrafficDAGNode) -> String? {
+    nonisolated static func metricSummary(for node: TrafficDAGNode, compactWidth: CGFloat? = nil) -> String? {
+        if let compactWidth {
+            if compactWidth < 148, let ip = node.exitIP, !ip.isEmpty, node.bytes > 0 {
+                return "\(ip) · \(ByteFormatter.format(node.bytes))"
+            }
+            if compactWidth < 110, node.bytes > 0 {
+                return ByteFormatter.format(node.bytes)
+            }
+        }
         var parts: [String] = []
         if let ip = node.exitIP, !ip.isEmpty {
             parts.append(ip)

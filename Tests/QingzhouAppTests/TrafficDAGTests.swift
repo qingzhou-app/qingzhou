@@ -372,4 +372,114 @@ final class TrafficDAGTests: XCTestCase {
         let refreshingByID = Dictionary(uniqueKeysWithValues: refreshing.nodes.map { ($0.id, $0) })
         XCTAssertEqual(refreshingByID["direct"]?.subtitle, L("查询中…"))
     }
+
+    func testCompactThreeColumnLayoutFitsIPhoneWidthWithoutOverlapOrClipping() throws {
+        let node = Node(name: "🇭🇰 香港 IEPL-01", protocolType: .trojan, host: "hk.example.net", port: 443, lastLatencyMs: 32)
+        let ruleConfig = AppliedTunnelConfiguration(node: node, mode: .rule, blockQUIC: true)
+        let outboundStats = XrayOutboundStats(outbounds: [
+            "proxy": .init(uplinkBytes: 96_000_000, downlinkBytes: 1_620_000_000),
+            "direct": .init(uplinkBytes: 58_000_000, downlinkBytes: 742_000_000),
+        ])
+        let connections = [
+            Connection(targetHost: "doubleclick.net", sourceAddress: "192.168.1.23:51201", targetAddress: "doubleclick.net:443", type: .https, route: "REJECT", matchedRule: "DOMAIN-SUFFIX"),
+        ]
+        let model = TrafficDAGModel.build(
+            isVPNRunning: true,
+            proxyMode: .rule,
+            isSplitExitLocked: false,
+            splitExitPair: nil,
+            guardRelayEnabled: false,
+            hasHopPolicyGroup: false,
+            appliedConfig: ruleConfig,
+            currentNode: node,
+            runningNode: node,
+            directIP: PublicIPInfo(ip: "101.87.164.52", country: "China", city: "上海", countryCode: "CN"),
+            proxyIP: PublicIPInfo(ip: "45.154.23.108", country: "Hong Kong", city: "Kwun Tong", countryCode: "HK"),
+            trafficLatest: TrafficStats(uploadBytes: 190_000_000, downloadBytes: 2_820_000_000, uploadSpeedBps: 463_000, downloadSpeedBps: 7_080_000),
+            outboundStats: outboundStats,
+            connections: connections
+        )
+        XCTAssertEqual(model.columnCount, 3)
+
+        for canvasSize in [CGSize(width: 360, height: 224), CGSize(width: 380, height: 224)] {
+            let bounds = CGRect(origin: .zero, size: canvasSize)
+            let frames = TrafficDAGModel.layout(model: model, size: canvasSize)
+            XCTAssertEqual(Set(frames.keys), Set(["local", "router", "proxy", "direct", "reject"]))
+
+            let rects = Array(frames.values)
+            for rect in rects {
+                XCTAssertGreaterThan(rect.width, 0)
+                XCTAssertGreaterThan(rect.height, 0)
+                XCTAssertTrue(bounds.contains(rect), "Rect \(rect) exceeds canvas \(bounds)")
+            }
+            for i in 0..<rects.count {
+                for j in (i + 1)..<rects.count {
+                    XCTAssertFalse(rects[i].intersects(rects[j]), "Rects \(rects[i]) and \(rects[j]) overlap")
+                }
+            }
+
+            let routerRect = try XCTUnwrap(frames["router"])
+            let proxyRect = try XCTUnwrap(frames["proxy"])
+            XCTAssertGreaterThan(proxyRect.width, routerRect.width, "Exit column should be wider than router column on \(canvasSize.width)pt canvas")
+            XCTAssertGreaterThanOrEqual(proxyRect.minX - routerRect.maxX, 35.5, "Router-to-exit gap must clear percentage pill")
+        }
+
+        let localNode = try XCTUnwrap(model.nodes.first { $0.id == "local" })
+        let proxyNode = try XCTUnwrap(model.nodes.first { $0.id == "proxy" })
+        XCTAssertEqual(TrafficDAGView.metricSummary(for: localNode, compactWidth: 90), "2.80 GB")
+        XCTAssertEqual(TrafficDAGView.metricSummary(for: proxyNode, compactWidth: 138), "45.154.23.108 · 1.60 GB")
+        XCTAssertEqual(TrafficDAGView.metricSummary(for: proxyNode, compactWidth: 160), "45.154.23.108 · 1.60 GB · 32ms")
+    }
+
+    @MainActor
+    func testScreenshotDemoModePopulatesAppliedConfigAndIPsWithoutStalePlaceholders() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer {
+            L10n.setLanguage(.zhHans)
+            try? FileManager.default.removeItem(at: dir)
+        }
+
+        let zhState = AppState(persistence: Persistence(directory: dir.appendingPathComponent("zh")))
+        ScreenshotDemoMode.populateDemoState(into: zhState, isEnglish: false, startLiveLoop: false)
+
+        XCTAssertTrue(zhState.isVPNRunning)
+        XCTAssertEqual(zhState.appliedTunnelConfiguration?.nodeID, zhState.currentNodeId)
+        XCTAssertEqual(zhState.appliedTunnelConfiguration?.nodeName, zhState.currentNode?.name)
+        XCTAssertEqual(zhState.proxyIPInfo?.ip, "45.154.23.108")
+        XCTAssertEqual(zhState.proxyIPInfo?.countryCode, "HK")
+        XCTAssertEqual(zhState.directIPInfo?.ip, "101.87.164.52")
+        XCTAssertEqual(zhState.directIPInfo?.countryCode, "CN")
+        XCTAssertNotEqual(zhState.cloudSyncStatus, .unknown)
+
+        let zhDAG = TrafficDAGModel.build(
+            isVPNRunning: zhState.isVPNRunning,
+            proxyMode: zhState.settings.proxyMode,
+            isSplitExitLocked: false,
+            splitExitPair: nil,
+            guardRelayEnabled: false,
+            hasHopPolicyGroup: false,
+            appliedConfig: zhState.appliedTunnelConfiguration,
+            currentNode: zhState.currentNode,
+            runningNode: zhState.runningNode,
+            directIP: zhState.directIPInfo,
+            proxyIP: zhState.proxyIPInfo,
+            trafficLatest: zhState.trafficHistory.latest,
+            outboundStats: zhState.outboundStats,
+            connections: zhState.connections
+        )
+        let zhByID = Dictionary(uniqueKeysWithValues: zhDAG.nodes.map { ($0.id, $0) })
+        XCTAssertEqual(zhByID["direct"]?.subtitle, "101.87.164.52")
+        XCTAssertEqual(zhByID["direct"]?.badge, "CN")
+        XCTAssertEqual(zhByID["proxy"]?.badge, "HK")
+        XCTAssertEqual(zhByID["proxy"]?.exitIP, "45.154.23.108")
+        zhState.persistence.waitForPendingWritesForTesting()
+
+        let enState = AppState(persistence: Persistence(directory: dir.appendingPathComponent("en")))
+        ScreenshotDemoMode.populateDemoState(into: enState, isEnglish: true, startLiveLoop: false)
+        XCTAssertEqual(enState.settings.language, .en)
+        XCTAssertEqual(enState.appliedTunnelConfiguration?.nodeName, enState.currentNode?.name)
+        XCTAssertEqual(enState.directIPInfo?.city, "Shanghai")
+        XCTAssertEqual(enState.directIPInfo?.countryCode, "CN")
+        enState.persistence.waitForPendingWritesForTesting()
+    }
 }

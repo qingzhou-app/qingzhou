@@ -1,4 +1,5 @@
 import Foundation
+import NetworkExtension
 import QingzhouCore
 
 /// App Store 截图专用 demo 模式（fastlane snapshot 的思路）。
@@ -76,10 +77,19 @@ enum ScreenshotDemoMode {
     private static var isEnglish: Bool {
         Locale.preferredLanguages.first?.lowercased().hasPrefix("en") ?? false
     }
-    private static func T(_ zh: String, _ en: String) -> String { isEnglish ? en : zh }
 
     static func applyIfRequested(to state: AppState) {
         guard isActive else { return }
+        populateDemoState(into: state, isEnglish: isEnglish, now: Date(), startLiveLoop: true)
+    }
+
+    static func populateDemoState(
+        into state: AppState,
+        isEnglish: Bool,
+        now: Date = Date(),
+        startLiveLoop: Bool = true
+    ) {
+        func T(_ zh: String, _ en: String) -> String { isEnglish ? en : zh }
 
         // UI 语言是 App 内设置（默认 zh-Hans），不吃 -AppleLanguages —— en 截图必须
         // 把设置一并切过去（根视图的 \.locale 环境值 + L10n 动态字符串都由它驱动）。
@@ -87,7 +97,6 @@ enum ScreenshotDemoMode {
         state.settings.language = isEnglish ? .en : .zhHans
         L10n.setLanguage(state.settings.language)
 
-        let now = Date()
         let subID = UUID()
         state.subscriptions = [
             Subscription(
@@ -179,16 +188,6 @@ enum ScreenshotDemoMode {
         // 不会真跑（真跑会拿假 host 测速把演示延迟洗掉）。
         state.settings.autoSelectTrigger = .onAppLaunchAndInterval
 
-        // 公网 IP 卡片：注入演示值。真实刷新会把本机真实出口 IP 截进 App Store 图（隐私）,
-        // refreshPublicIPInfo 已在 demo 下短路。
-        state.proxyIPInfo = PublicIPInfo(
-            ip: "45.154.23.108", country: "Hong Kong", city: "Kwun Tong", isp: "IEPL Network Ltd."
-        )
-        state.directIPInfo = PublicIPInfo(
-            ip: "101.87.164.52", country: "China", region: "Shanghai",
-            city: T("上海", "Shanghai"), isp: "China Telecom"
-        )
-
         // 代理/直连流量拆分（首页流量卡的「代理 / 直连」行）：真实来源是扩展轮询 xray
         // QueryStats 写 App Group，模拟器没有 —— 注入与会话累计量级一致的演示值。
         state.outboundStats = XrayOutboundStats(
@@ -203,11 +202,39 @@ enum ScreenshotDemoMode {
             state.activeSection = section
         }
 
+        // 先设 isVPNRunning = true 再写会话与双出口 IP：isVPNRunning.didSet 会在状态翻转时
+        // 触发 invalidatePublicIPInfo()，后写才能保住 demo IP 不被清空。
+        let startedAt = now.addingTimeInterval(-(2 * 3600 + 47 * 60))
+        let demoApplied = AppliedTunnelConfiguration(
+            node: current,
+            mode: state.settings.proxyMode,
+            blockQUIC: state.effectiveBlockQUIC(for: current)
+        )
+        let demoSession = TunnelSessionInfo(
+            startedAt: startedAt,
+            autoStopSeconds: 0,
+            appliedConfiguration: demoApplied
+        )
+        state.isVPNRunning = true
+        state.tunnelSession.adoptRunningSession()
+        state.tunnelSession.update(session: demoSession, status: .connected)
+        state.connectedSince = startedAt
+
+        // 公网 IP 卡片：注入演示值（真实刷新已在 demo 下短路，防泄露真实 IP）。
+        state.proxyIPInfo = PublicIPInfo(
+            ip: "45.154.23.108", country: "Hong Kong", city: "Kwun Tong",
+            isp: "IEPL Network Ltd.", countryCode: "HK"
+        )
+        state.directIPInfo = PublicIPInfo(
+            ip: "101.87.164.52", country: "China", region: "Shanghai",
+            city: T("上海", "Shanghai"), isp: "China Telecom", countryCode: "CN"
+        )
+        state.publicIPInfo = state.proxyIPInfo
+        state.cloudSyncStatus = .synced(now.addingTimeInterval(-300))
+
         // 「已连接 2 小时 47 分」+ 满窗波形：先回填 60 秒历史样本让波形一进来就是满的，
         // 再起每秒喂样本的循环维持「实时在跑」的观感（顺带重申 isVPNRunning，
         // 抵抗任何状态观察者把它翻回 false）。
-        state.isVPNRunning = true
-        state.connectedSince = now.addingTimeInterval(-(2 * 3600 + 47 * 60))
         var upTotal: Int64 = 156_000_000
         var downTotal: Int64 = 2_410_000_000
         func sample(at t: Date, phase: Double) -> TrafficStats {
@@ -224,14 +251,16 @@ enum ScreenshotDemoMode {
         for s in (0..<60).reversed() {
             state.trafficHistory.record(sample(at: now.addingTimeInterval(-Double(s)), phase: Double(60 - s)))
         }
-        Task { @MainActor in
-            var phase = 60.0
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(1))
-                phase += 1
-                state.isVPNRunning = true
-                state.tunnelError = nil   // 任何真实隧道操作漏网报错 → 秒关，别脏了截图
-                state.trafficHistory.record(sample(at: Date(), phase: phase))
+        if startLiveLoop {
+            Task { @MainActor in
+                var phase = 60.0
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(1))
+                    phase += 1
+                    if !state.isVPNRunning { state.isVPNRunning = true }
+                    state.tunnelError = nil   // 任何真实隧道操作漏网报错 → 秒关，别脏了截图
+                    state.trafficHistory.record(sample(at: Date(), phase: phase))
+                }
             }
         }
     }
