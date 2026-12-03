@@ -6,16 +6,18 @@ import UniformTypeIdentifiers
 struct SettingsMacIntegrationSection: View {
     @Bindable var state: AppState
     @State private var filterEnabled = false
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var palette: JinghaiPalette { JinghaiPalette(colorScheme: colorScheme) }
 
     var body: some View {
-        Section("macOS 集成") {
+        Section {
             Toggle("开机自启", isOn: state.setting(\.launchAtLogin))
             Button("立即应用") {
                 state.applyMacSystemPreferences()
                 state.showToast(L("已应用系统设置"))
             }
             autoConnectRows
-            // 「来源 App 标注」入口暂时隐藏（功能搁置，见 FeatureFlags.sourceAppLabeling）。
             if FeatureFlags.sourceAppLabeling {
                 Button(filterEnabled ? LocalizedStringKey("关闭来源 App 标注") : LocalizedStringKey("启用来源 App 标注")) {
                     ContentFilterManager.shared.onNeedsApproval = {
@@ -38,14 +40,14 @@ struct SettingsMacIntegrationSection: View {
                     }
                 }
                 .task { filterEnabled = ContentFilterManager.isEnabled }
-                Text("开启后「连接」页会标注每条流量是哪个 App 发起的。首次要在系统设置批准扩展 + 授权过滤。")
-                    .font(.caption2).foregroundStyle(.secondary)
+                Text("开启后「连接」页会标注每条流量来自哪个 App，需在系统设置批准网络扩展。")
+                    .font(.caption2).foregroundStyle(palette.secondaryText)
             }
+        } header: {
+            JinghaiSectionHeader(title: "Mac 系统集成", systemImage: "macbook", color: palette.accent)
         }
     }
 
-    /// 「打开指定 App 自动连」：开关 + 触发 App 列表 + 添加按钮。
-    /// iOS 没有对应系统能力（Shortcuts 自动化可实现同样效果），故仅 macOS。
     @ViewBuilder
     private var autoConnectRows: some View {
         Toggle("打开指定 App 时自动连接", isOn: state.setting(\.autoConnectOnAppLaunch))
@@ -63,7 +65,7 @@ struct SettingsMacIntegrationSection: View {
                         apps.remove(bundleID)
                         state.setting(\.autoConnectApps).wrappedValue = apps
                     } label: {
-                        Image(systemName: "minus.circle.fill").foregroundStyle(.secondary)
+                        Image(systemName: "minus.circle.fill").foregroundStyle(palette.secondaryText)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("移除 \(info.name)")
@@ -75,12 +77,11 @@ struct SettingsMacIntegrationSection: View {
             } label: {
                 Label("添加 App…", systemImage: "plus")
             }
-            Text("任一所选 App 启动 → 自动连接；全部退出 → 自动断开（只断开由自动连接拉起的会话，手动开启的 VPN 不受影响）。iPhone/iPad 上可用「快捷指令 → 自动化 → App」实现同样效果。")
-                .font(.caption2).foregroundStyle(.secondary)
+            Text("所选 App 启动时自动连接，全部退出后自动断开（不影响手动开启的 VPN）。")
+                .font(.caption2).foregroundStyle(palette.secondaryText)
         }
     }
 
-    /// NSOpenPanel 选 .app → 读 bundle id 存入设置。选不出 bundle id 的（损坏包）静默跳过。
     private func addAutoConnectApps() {
         let panel = NSOpenPanel()
         panel.title = L("选择触发自动连接的 App")
@@ -96,7 +97,6 @@ struct SettingsMacIntegrationSection: View {
         state.setting(\.autoConnectApps).wrappedValue = apps
     }
 
-    /// bundle id → 展示名 + 图标（App 已卸载时退化显示 bundle id）。
     private static func appDisplayInfo(for bundleID: String) -> (name: String, icon: NSImage?) {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
             return (bundleID, nil)

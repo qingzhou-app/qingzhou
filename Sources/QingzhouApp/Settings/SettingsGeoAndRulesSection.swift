@@ -8,7 +8,7 @@ struct SettingsRuleSourceSection: View {
 
     var body: some View {
         let palette = JinghaiPalette(colorScheme: colorScheme)
-        Section("规则源") {
+        Section {
             TextField(
                 "规则源 URL",
                 text: state.setting(\.ruleSourceURL).mapURL()
@@ -32,9 +32,7 @@ struct SettingsRuleSourceSection: View {
             }
             .disabled(isRefreshing)
             switch state.remoteRulesStatus {
-            case .idle:
-                EmptyView()
-            case .loading:
+            case .idle, .loading:
                 EmptyView()
             case let .success(at, count):
                 Text("\(count) 条 · \(at.formatted(.relative(presentation: .named)))")
@@ -45,12 +43,13 @@ struct SettingsRuleSourceSection: View {
                     .font(.caption2)
                     .foregroundStyle(palette.danger)
             }
+        } header: {
+            JinghaiSectionHeader(title: "规则源", systemImage: "list.bullet.rectangle.portrait", color: palette.accent)
         }
     }
 }
 
 /// Geo 数据：内置精简版（geoip 仅 cn/private）↔ 完整版（全部国家码，~20MB）。
-/// 下载走主备源（轻舟源 → v2fly 官方），sha256 校验通过才落盘；成功后自动热切换生效。
 struct SettingsGeoDataSection: View {
     @Bindable var state: AppState
     @Environment(\.locale) private var locale
@@ -65,7 +64,7 @@ struct SettingsGeoDataSection: View {
                         .font(.caption)
                 } else {
                     Text("精简版（内置，GEOIP 仅 cn / private）")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(palette.secondaryText)
                 }
             }
 
@@ -74,13 +73,13 @@ struct SettingsGeoDataSection: View {
                 HStack(spacing: 8) {
                     ProgressView(value: progress)
                     Text("正在从\(sourceName)下载…")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(palette.secondaryText)
                         .fixedSize()
                 }
             case .verifying:
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("sha256 校验中…").font(.caption).foregroundStyle(.secondary)
+                    Text("sha256 校验中…").font(.caption).foregroundStyle(palette.secondaryText)
                 }
             default:
                 Button {
@@ -95,16 +94,16 @@ struct SettingsGeoDataSection: View {
                     Label("检查更新", systemImage: "arrow.triangle.2.circlepath")
                 }
                 if let message = state.geoData.lastCheckMessage {
-                    Text(message).font(.caption).foregroundStyle(.secondary)
+                    Text(message).font(.caption).foregroundStyle(palette.secondaryText)
                 }
                 if case .failed(let message) = state.geoData.phase {
                     Text(message).font(.caption).foregroundStyle(palette.danger)
                 }
             }
         } header: {
-            Text("Geo 数据")
+            JinghaiSectionHeader(title: "Geo 地理数据库", systemImage: "globe", color: palette.accent)
         } footer: {
-            Text("完整版解锁所有国家/地区码的 GEOIP 规则（如 GEOIP,us）。数据来自 v2fly 上游，主源为轻舟自建发布仓库、每周自动同步，主源不可用时自动切换 v2fly 官方源。")
+            Text("完整版支持全部国家/地区码规则（如 GEOIP,us），从轻舟仓库与 v2fly 源下载并校验 sha256。")
                 .font(.caption2)
         }
     }

@@ -3,10 +3,9 @@ import AppKit
 import QingzhouCore
 import SwiftUI
 
-/// 断网开关：命令面板。root 操作没法在 App 内完成（sudo 密码框不允许预填），
-/// 所以把命令摆出来让用户一键复制、到终端粘贴执行，并显示当前状态。
+/// 断网开关：命令面板。root 操作无法在 App 内静默完成（需终端授权），
+/// 默认展示实时状态与一行说明，将 4 条终端 sudo 命令收敛进可展开分组避免吓到新用户。
 struct SettingsGuardSection: View {
-    /// 断网开关的安装/拦截状态（命令面板展示用）。异步刷新，不阻塞主线程。
     @State private var guardStatus: GuardStatus = .checking
     @State private var isRefreshing = false
     @State private var copiedCommand: String?
@@ -15,56 +14,53 @@ struct SettingsGuardSection: View {
     private var palette: JinghaiPalette { JinghaiPalette(colorScheme: colorScheme) }
 
     var body: some View {
-        Group {
-            Section {
-                statusRow(LocalizedStringKey("已安装（中继 + 守护进程）"), ok: guardStatus.installed)
-                statusRow(LocalizedStringKey("拦截已启用"), ok: guardStatus.enabled)
-                statusRow(
-                    LocalizedStringKey(L("中继在监听 \(Int(guardStatus.forwardingPort))")),
-                    ok: guardStatus.relayListening
-                )
-                if let controlLine = guardStatus.controlStatusLine {
-                    HStack {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(palette.connected)
-                        Text("控制端口已鉴权：\(controlLine)")
-                            .font(.caption)
-                        Spacer()
-                    }
+        Section {
+            statusRow(LocalizedStringKey("已安装（中继 + 守护进程）"), ok: guardStatus.installed)
+            statusRow(LocalizedStringKey("拦截已启用"), ok: guardStatus.enabled)
+            statusRow(
+                LocalizedStringKey(L("中继在监听 \(Int(guardStatus.forwardingPort))")),
+                ok: guardStatus.relayListening
+            )
+            if let controlLine = guardStatus.controlStatusLine {
+                HStack {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(palette.connected)
+                    Text("控制端口已鉴权：\(controlLine)")
+                        .font(.caption)
+                    Spacer()
                 }
-
-                if !guardStatus.installed {
-                    Text("尚未安装。先装 guard，再配分流 + 「经 root 中继出网」，确认能上网后开拦截。")
-                        .font(.caption2).foregroundStyle(palette.warning)
-                }
-
-                Button {
-                    Task { await refreshGuardStatus() }
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "arrow.clockwise")
-                        Text(isRefreshing ? LocalizedStringKey("正在刷新…") : LocalizedStringKey("刷新状态"))
-                    }
-                    .font(.caption)
-                }
-                .disabled(isRefreshing)
-            } header: {
-                Text("断网开关")
-            } footer: {
-                Text("以下命令需要 root（sudo）。App 无法代替你敲密码，请点「复制」后到终端粘贴执行。")
             }
 
-            Section("命令（复制到终端执行）") {
+            if !guardStatus.installed {
+                Text("未安装时普通代理也能正常使用；仅在需要「VPN 断开即全机断网」时再装 guard。")
+                    .font(.caption2).foregroundStyle(palette.secondaryText)
+            }
+
+            Button {
+                Task { await refreshGuardStatus() }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.clockwise")
+                    Text(isRefreshing ? LocalizedStringKey("正在刷新…") : LocalizedStringKey("刷新状态"))
+                }
+                .font(.caption)
+            }
+            .disabled(isRefreshing)
+
+            DisclosureGroup("终端安装与控制命令（需要 sudo）") {
                 commandRow("安装 guard（只装不拦）", cmd: guardInstallCommand, danger: false)
                 commandRow("启用拦截", cmd: guardEnableCommand, danger: false)
                 commandRow("解除拦截（断网时急救）", cmd: guardOffCommand, danger: true)
                 commandRow("彻底卸载", cmd: guardUninstallCommand, danger: false)
+                Text("涉及系统防火墙 pf，需在终端输入管理员密码执行；点「复制」后粘贴运行。")
+                    .font(.caption2).foregroundStyle(palette.secondaryText)
             }
+        } header: {
+            JinghaiSectionHeader(title: "断网开关", systemImage: "lock.shield", color: palette.connected)
         }
         .task { await refreshGuardStatus() }
     }
 
-    /// 断网开关的运行状态（命令面板展示）。检测只读、不触发任何 root 操作。
     private struct GuardStatus: Sendable {
         var installed = false
         var enabled = false
@@ -76,8 +72,6 @@ struct SettingsGuardSection: View {
 
     nonisolated private static let defaultForwardingPort: UInt16 = 10808
 
-    /// 在后台只读检测断网开关三态：装没装（目录+守护进程）、开没开（enabled 标记）、
-    /// 中继在不在听（配置端口，默认 10808），并尝试向控制端口发送鉴权 `STATUS`。
     private func refreshGuardStatus() async {
         guard !isRefreshing else { return }
         isRefreshing = true
@@ -159,6 +153,7 @@ struct SettingsGuardSection: View {
             .buttonStyle(.borderless)
             .foregroundStyle(isCopied ? palette.connected : palette.accent)
         }
+        .padding(.vertical, 2)
     }
 
     private func copyGuardCommand(_ cmd: String) {

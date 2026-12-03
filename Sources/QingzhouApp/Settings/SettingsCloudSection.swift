@@ -3,9 +3,11 @@ import QingzhouCore
 
 struct SettingsCloudSection: View {
     @Bindable var state: AppState
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        Section("iCloud 同步") {
+        let palette = JinghaiPalette(colorScheme: colorScheme)
+        Section {
             Toggle("同步到 iCloud Drive", isOn: cloudSyncBinding)
             LabeledContent("状态", value: state.cloudSyncStatus.displayText)
                 .font(.caption)
@@ -15,10 +17,11 @@ struct SettingsCloudSection: View {
                 Label("立即恢复 iCloud 数据", systemImage: "icloud.and.arrow.down")
             }
             .disabled(!state.settings.iCloudSyncEnabled)
-            Text("不会自动弹出恢复提示。需要恢复时，请点上方按钮选择云端版本；出现版本差异时会暂停自动上传，保留两边配置。")
-                .font(.caption2).foregroundStyle(.secondary)
-            Text("配置（订阅、节点、规则、设置）会镜像到你 iCloud Drive 的「轻舟」文件夹，卸载 App 不会丢失，重装或换设备时可一键恢复。云端保留最近 \(CloudVaultStore.maxBackups) 份历史版本。不含连接记录与流量统计。")
-                .font(.caption2).foregroundStyle(.secondary)
+        } header: {
+            JinghaiSectionHeader(title: "iCloud 同步", systemImage: "icloud", color: palette.accent)
+        } footer: {
+            Text("订阅、节点、规则与设置会备份到 iCloud Drive，换机可手动恢复；不含连接与流量记录。")
+                .font(.caption2)
         }
     }
 
@@ -87,7 +90,6 @@ struct SettingsCloudVersionPicker: View {
                                         Text("r\(option.header.revision)")
                                             .font(.caption.monospaced()).foregroundStyle(.secondary)
                                     }
-                                    // 内容计数醒目展示 —— 空数据（0 订阅）一眼可见
                                     Text(option.header.contentSummary)
                                         .font(.subheadline)
                                         .foregroundStyle(

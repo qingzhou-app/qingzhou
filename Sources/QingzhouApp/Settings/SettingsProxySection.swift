@@ -2,53 +2,70 @@ import SwiftUI
 import QingzhouCore
 
 struct SettingsProxySection: View {
+    enum Scope {
+        case basic
+        case advanced
+        case all
+    }
+
     @Bindable var state: AppState
+    var scope: Scope = .all
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var palette: JinghaiPalette { JinghaiPalette(colorScheme: colorScheme) }
 
     var body: some View {
-        Section("代理") {
-            VStack(alignment: .leading, spacing: 4) {
-                Picker("代理模式", selection: state.proxyModeBinding) {
-                    ForEach(ProxyMode.allCases, id: \.self) { m in
-                        Text(label(for: m)).tag(m)
+        if scope == .basic || scope == .all {
+            Section {
+                VStack(alignment: .leading, spacing: 5) {
+                    Picker("代理模式", selection: state.proxyModeBinding) {
+                        ForEach(ProxyMode.allCases, id: \.self) { m in
+                            Text(label(for: m)).tag(m)
+                        }
+                    }
+                    .disabled(state.isSplitExitModeLocked)
+                    if state.isSplitExitModeLocked {
+                        Text("分流方案已固定为规则模式")
+                            .font(.caption2).foregroundStyle(palette.warning)
+                    } else {
+                        Text("推荐「规则代理」：国内直连、海外走节点。整机经虚拟网卡自动转发，无需设置系统代理。")
+                            .font(.caption2).foregroundStyle(palette.secondaryText)
                     }
                 }
-                .disabled(state.isSplitExitModeLocked)
-                if state.isSplitExitModeLocked {
-                    Text("分流方案已固定为规则模式")
-                        .font(.caption2).foregroundStyle(.secondary)
-                }
-                Text("全程走虚拟网卡（TUN），整机流量自动经隧道转发，无需配置系统代理。")
-                    .font(.caption2).foregroundStyle(.secondary)
+            } header: {
+                JinghaiSectionHeader(
+                    title: scope == .basic ? "连接模式" : "代理",
+                    systemImage: "network",
+                    color: palette.accent
+                )
             }
+        }
 
-            VStack(alignment: .leading, spacing: 4) {
-                Picker("阻断 QUIC", selection: state.quicPolicyBinding) {
-                    Text("自动").tag(QUICPolicy.auto)
-                    Text("强制开启").tag(QUICPolicy.alwaysBlock)
-                    Text("强制关闭").tag(QUICPolicy.neverBlock)
+        if scope == .advanced || scope == .all {
+            Section {
+                VStack(alignment: .leading, spacing: 5) {
+                    Picker("阻断 QUIC", selection: state.quicPolicyBinding) {
+                        Text("自动").tag(QUICPolicy.auto)
+                        Text("强制开启").tag(QUICPolicy.alwaysBlock)
+                        Text("强制关闭").tag(QUICPolicy.neverBlock)
+                    }
+                    Text("建议保持「自动」：仅 Hysteria2 节点尝试 HTTP/3，其余走稳定 TCP。")
+                        .font(.caption2).foregroundStyle(palette.secondaryText)
+                    // 当前 QUIC 运行态（隧道开着才显示）—— auto 档的「放行→实测→通过/改挡」过程见 docs/QUIC.md §9。
+                    if let quicStatus = state.quicRuntimeStatus {
+                        Text(Self.quicStatusText(quicStatus))
+                            .font(.caption2)
+                            .foregroundStyle(palette.connected)
+                    }
                 }
-                Text("自动：hysteria2 节点放行并实测，其余挡 QUIC 走 TCP")
-                    .font(.caption2).foregroundStyle(.secondary)
-                // 当前 QUIC 运行态（隧道开着才显示）—— auto 档的「放行→实测→通过/改挡」过程
-                // 从此在真机上可见，不再是黑箱。状态推导是 QingzhouCore 纯函数，见 docs/QUIC.md §9。
-                if let quicStatus = state.quicRuntimeStatus {
-                    Text(Self.quicStatusText(quicStatus))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+
+                VStack(alignment: .leading, spacing: 5) {
+                    Toggle("探测仅 IPv6 域名", isOn: state.setting(\.probeIPv6OnlyDomains))
+                    Text("开启后通过 DoH 检查域名 A/AAAA 记录并标注「仅 IPv6」站点，默认关闭。")
+                        .font(.caption2).foregroundStyle(palette.secondaryText)
                 }
-            }
-
-            Picker("日志级别", selection: state.setting(\.logLevel)) {
-                Text("DEBUG").tag("DEBUG")
-                Text("INFO").tag("INFO")
-                Text("WARN").tag("WARN")
-                Text("ERROR").tag("ERROR")
-            }
-
-            VStack(alignment: .leading, spacing: 4) {
-                Toggle("探测仅 IPv6 域名", isOn: state.setting(\.probeIPv6OnlyDomains))
-                Text("开启后后台通过 DoH 查询访问域名的 A/AAAA 记录以标注仅 IPv6 站点，默认关闭。")
-                    .font(.caption2).foregroundStyle(.secondary)
+            } header: {
+                JinghaiSectionHeader(title: "协议与网络探测", systemImage: "bolt.shield", color: palette.accent)
             }
         }
     }

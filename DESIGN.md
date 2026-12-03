@@ -89,7 +89,7 @@
 
 ### 动效与减弱动态效果
 - 状态切换弹簧：`.spring(duration: 0.35)`（Hero 开关态、Toast 浮层 `0.3s`）；微交互过渡：`.easeOut(duration: 0.15–0.16)`。
-- `Canvas` 帧率：`TrafficWaveform` 为 `1/30s`，`TrafficDAGView` 为 `1/24s`。
+- `Canvas` 帧率：`TrafficWaveform` 为 `1/60s`，`TrafficDAGView` 为 `1/24s`。
 - 所有动画与循环帧渲染必须检查 `@Environment(\.accessibilityReduceMotion)`，开启减弱动态效果时降级为静态渲染或 `nil` 动画。
 
 ---
@@ -103,6 +103,7 @@
 | `JinghaiPillBadge` | `Theme/QingzhouTheme.swift` | 统一胶囊徽章（支持可选 SF Symbol 与等宽字体） |
 | `JinghaiSailboatEmblem` / `JinghaiWaveWatermark` / `JinghaiMiniBoatDrawer` | `Theme/QingzhouTheme.swift` | 品牌矢量轻舟徽章、Hero 水纹水印、波形踏浪小船 Canvas 绘制器 |
 | `Card<Content>` | `Theme/JinghaiComponents.swift` | 通用静海玻璃卡片容器（`24×24` 主题软色图标块 + 标题 + 内容） |
+| `JinghaiSettingsIconBadge` / `JinghaiSectionHeader` | `Theme/JinghaiComponents.swift` | 设置页圆角图标徽章与带语义图标的分区标题 |
 | `.jinghaiListSurface()` | `Theme/JinghaiComponents.swift` | 为 `List` / `Form` 隐藏系统裸底并注入 `JinghaiCanvasBackground` |
 | `JinghaiRouteBadge` | `Theme/JinghaiComponents.swift` | 统一路由语义胶囊（代理 / 直连 / 拒绝 / 混合），适配浅/深色 `JinghaiPalette` |
 | `SubscriptionURLFormatter` | `Theme/JinghaiComponents.swift` | 订阅链接脱敏显示工具（保留域名/端口/路径，查询参数折叠为 `?…`） |

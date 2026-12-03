@@ -20504,225 +20504,645 @@
     "运行中": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Active" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "稼働中" } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "運行中" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Active"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "稼働中"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "運行中"
+          }
+        }
       }
     },
     "待机": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Idle" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "待機中" } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "待機" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Idle"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待機中"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待機"
+          }
+        }
       }
     },
     "本机 TUN": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Local TUN" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "ローカル TUN" } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "本機 TUN" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local TUN"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ローカル TUN"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本機 TUN"
+          }
+        }
       }
     },
     "规则引擎": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Rule Engine" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "ルールエンジン" } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "規則引擎" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rule Engine"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ルールエンジン"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "規則引擎"
+          }
+        }
       }
     },
     "分流决策": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Split Routing" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "分岐ルーティング" } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "分流決策" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Split Routing"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分岐ルーティング"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分流決策"
+          }
+        }
       }
     },
     "策略组 · geolocation-!cn · 国内名单": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Policy Groups · geolocation-!cn · CN Lists" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "ポリシー群 · geolocation-!cn · 国内リスト" } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "策略組 · geolocation-!cn · 國內名單" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Policy Groups · geolocation-!cn · CN Lists"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ポリシー群 · geolocation-!cn · 国内リスト"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "策略組 · geolocation-!cn · 國內名單"
+          }
+        }
       }
     },
     "国内直连免代理": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Direct domestic traffic" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "国内直結トラフィック" } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "國內直連免代理" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direct domestic traffic"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "国内直結トラフィック"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "國內直連免代理"
+          }
+        }
       }
     },
     "拒绝拦截": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Rejected" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "ブロック" } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "拒絕攔截" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rejected"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ブロック"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拒絕攔截"
+          }
+        }
       }
     },
     "%lld 条已拦截": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "%lld blocked" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "%lld 件ブロック" } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "%lld 條已攔截" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld blocked"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 件ブロック"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 條已攔截"
+          }
+        }
       }
     },
     "QUIC / 阻断": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "QUIC / Blocked" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "QUIC / ブロック" } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "QUIC / 阻斷" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QUIC / Blocked"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QUIC / ブロック"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QUIC / 阻斷"
+          }
+        }
       }
     },
     "黑洞丢弃（UDP 443 QUIC 与策略拒绝）": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Blackhole drop (UDP 443 QUIC & policy reject)" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "ブラックホール破棄（UDP 443 QUIC・拒否ポリシー）" } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "黑洞丟棄（UDP 443 QUIC 與策略拒絕）" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blackhole drop (UDP 443 QUIC & policy reject)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ブラックホール破棄（UDP 443 QUIC・拒否ポリシー）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "黑洞丟棄（UDP 443 QUIC 與策略拒絕）"
+          }
+        }
       }
     },
     "经 root 中继出网（pf 防泄露放行）": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Routed via root relay (pf anti-leak allowed)" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "root リレー経由（pf リーク防止許可）" } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "經 root 中繼出網（pf 防洩漏放行）" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Routed via root relay (pf anti-leak allowed)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "root リレー経由（pf リーク防止許可）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "經 root 中繼出網（pf 防洩漏放行）"
+          }
+        }
       }
     },
     "策略直出": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Hop Direct" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "ホップ直出" } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "策略直出" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hop Direct"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ホップ直出"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "策略直出"
+          }
+        }
       }
     },
     "跳板策略组直出（绕过住宅出口）": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Direct via hop policy group (bypassing residential exit)" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "ホップポリシー群経由（住宅出口をバイパス）" } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "跳板策略組直出（繞過住宅出口）" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direct via hop policy group (bypassing residential exit)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ホップポリシー群経由（住宅出口をバイパス）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跳板策略組直出（繞過住宅出口）"
+          }
+        }
       }
     },
     "全局路由": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Global Route" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "グローバル経路" } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "全域路由" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Global Route"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "グローバル経路"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全域路由"
+          }
+        }
       }
     },
     "全部代理": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "All Proxied" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "すべてプロキシ" } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "全部代理" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All Proxied"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべてプロキシ"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部代理"
+          }
+        }
       }
     },
     "自动分流": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Auto Split" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "自動分岐" } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "自動分流" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto Split"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動分岐"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動分流"
+          }
+        }
       }
     },
     "全部流量转发至当前代理节点": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Forward all traffic to the active proxy node" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "すべての通信を現在のプロキシへ転送" } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "全部流量轉發至目前代理節點" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forward all traffic to the active proxy node"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべての通信を現在のプロキシへ転送"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部流量轉發至目前代理節點"
+          }
+        }
       }
     },
     "按域名 / GeoSite / CIDR 自动分流": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Route by domain, GeoSite, and CIDR rules" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "ドメイン / GeoSite / CIDR で自動振り分け" } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "依網域 / GeoSite / CIDR 自動分流" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Route by domain, GeoSite, and CIDR rules"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ドメイン / GeoSite / CIDR で自動振り分け"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "依網域 / GeoSite / CIDR 自動分流"
+          }
+        }
       }
     },
     "直连模式": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Direct Mode" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "ダイレクトモード" } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "直連模式" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direct Mode"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ダイレクトモード"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直連模式"
+          }
+        }
       }
     },
     "所有流量直接从本地网络发出": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "All traffic leaves directly via local network" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "すべての通信をローカルネットワークから直接送信" } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "所有流量直接從本地網路發出" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All traffic leaves directly via local network"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべての通信をローカルネットワークから直接送信"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有流量直接從本地網路發出"
+          }
+        }
       }
     },
     "启动 VPN 后展示实时分流路径": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Start VPN to visualize live routing paths" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "VPN 開始後にリアルタイム経路を表示" } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "啟動 VPN 後顯示即時分流路徑" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start VPN to visualize live routing paths"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VPN 開始後にリアルタイム経路を表示"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "啟動 VPN 後顯示即時分流路徑"
+          }
+        }
       }
     },
     "点击任意节点追踪路径明细": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Tap any node to trace path details" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "ノードをタップして経路の詳細を表示" } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "點擊任意節點追蹤路徑明細" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap any node to trace path details"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ノードをタップして経路の詳細を表示"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "點擊任意節點追蹤路徑明細"
+          }
+        }
       }
     },
     "卡片": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Cards" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "カード" } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "卡片" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cards"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カード"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卡片"
+          }
+        }
       }
     },
     "物理直连": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Direct Interface" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "直接接続回線" } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "實體直連" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direct Interface"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直接接続回線"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "實體直連"
+          }
+        }
       }
     },
     "防泄露保护已跳过直连 IP 探测": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Direct IP probe skipped for leak protection" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "漏洩防止のため直接IP取得をスキップ" } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "防洩漏保護已略過直連 IP 探測" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direct IP probe skipped for leak protection"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "漏洩防止のため直接IP取得をスキップ"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "防洩漏保護已略過直連 IP 探測"
+          }
+        }
       }
     },
     "探测受限": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Probe Limited" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "取得制限" } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "探測受限" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Probe Limited"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取得制限"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "探測受限"
+          }
+        }
       }
     },
     "直连 IP 查询超时或受限": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Direct IP lookup timed out or blocked" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "直接IPの取得がタイムアウトまたは制限されました" } },
-        "zh-Hant": { "stringUnit": { "state": "translated", "value": "直連 IP 查詢逾時或受限" } }
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direct IP lookup timed out or blocked"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直接IPの取得がタイムアウトまたは制限されました"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直連 IP 查詢逾時或受限"
+          }
+        }
       }
     },
     "删除规则": {
@@ -21480,6 +21900,1547 @@
           "stringUnit": {
             "state": "translated",
             "value": "移除 %@"
+          }
+        }
+      }
+    },
+    "常用": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "General"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一般"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "常用"
+          }
+        }
+      }
+    },
+    "选路与地区": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Routing & Regions"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択・地域"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選路與地區"
+          }
+        }
+      }
+    },
+    "高级网络": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Advanced Network"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "詳細ネットワーク"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "進階網路"
+          }
+        }
+      }
+    },
+    "诊断与关于": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnostics & About"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "診断・概要"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "診斷與關於"
+          }
+        }
+      }
+    },
+    "连接模式、定时、外观与 iCloud": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mode, timers, appearance & iCloud"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モード・タイマー・外観・iCloud"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連線模式、定時、外觀與 iCloud"
+          }
+        }
+      }
+    },
+    "自动择优、测速偏好与地区筛选": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-select, speed probes & regions"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動選択・測定設定・地域フィルタ"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動擇優、測速偏好與地區篩選"
+          }
+        }
+      }
+    },
+    "QUIC 策略、分流、断网保护与规则": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QUIC, split-exit, kill-switch & rules"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QUIC・スプリット・遮断保護・ルール"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QUIC 策略、分流、斷網保護與規則"
+          }
+        }
+      }
+    },
+    "QUIC 策略、IPv6 探测、规则与 Geo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QUIC, IPv6 probe, rules & Geo data"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QUIC・IPv6判定・ルール・Geo"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QUIC 策略、IPv6 探測、規則與 Geo"
+          }
+        }
+      }
+    },
+    "扩展内存、日志级别与版本信息": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tunnel memory, log level & version"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メモリ・ログレベル・バージョン"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "擴充記憶體、日誌級別與版本資訊"
+          }
+        }
+      }
+    },
+    "双出口分流已启用": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Split-Exit Active"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スプリット有効"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "雙出口分流已啟用"
+          }
+        }
+      }
+    },
+    "完整 Geo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full Geo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フル Geo"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完整 Geo"
+          }
+        }
+      }
+    },
+    "QUIC 自动": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QUIC Auto"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QUIC 自動"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QUIC 自動"
+          }
+        }
+      }
+    },
+    "强制挡 QUIC": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Block QUIC"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QUIC 強制遮断"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "強制擋 QUIC"
+          }
+        }
+      }
+    },
+    "放行 QUIC": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow QUIC"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QUIC 許可"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "放行 QUIC"
+          }
+        }
+      }
+    },
+    "默认参数已针对日常使用优化，普通用户通常无需修改。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Defaults are tuned for everyday use; no changes needed."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通常利用に最適化されています。一般的な用途では変更不要です。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "預設參數已針對日常使用最佳化，一般使用者通常無需修改。"
+          }
+        }
+      }
+    },
+    "更多设置": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More Settings"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "詳細設定"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多設定"
+          }
+        }
+      }
+    },
+    "外观与语言": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appearance & Language"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外観と言語"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外觀與語言"
+          }
+        }
+      }
+    },
+    "基于 Xray-core 的原生加密代理客户端": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Native encrypted proxy client powered by Xray-core"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xray-core 搭載のネイティブプロキシクライアント"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "基於 Xray-core 的原生加密代理用戶端"
+          }
+        }
+      }
+    },
+    "省流量优先": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data Saver"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通信量節約優先"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "省流量優先"
+          }
+        }
+      }
+    },
+    "打开日志导出保存面板": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open log export save panel"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ログ書き出しパネルを開く"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟日誌匯出儲存面板"
+          }
+        }
+      }
+    },
+    "到点自动断开本次连接，避免忘记关闭（VPN 运行中修改会重新计时）。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disconnects this session on schedule so VPN is not left on; changing resets the timer."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "指定時間にこの接続を自動切断します（接続中の変更は再計測）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "到點自動中斷本次連線，避免忘記關閉（VPN 執行中修改會重新計時）。"
+          }
+        }
+      }
+    },
+    "连接期间在灵动岛和锁屏显示实时速率与已连时长。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows live speed and duration in Dynamic Island and Lock Screen while connected."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続中は Dynamic Island とロック画面にリアルタイム速度・経過時間を表示します。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連線期間在動態島與鎖定畫面顯示即時速率與已連時長。"
+          }
+        }
+      }
+    },
+    "定时与显示": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timers & Display"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タイマー・表示"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "定時與顯示"
+          }
+        }
+      }
+    },
+    "按偏好与实时质量自动切到更佳节点；想固定手选节点时可关闭。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switches automatically by score and quality; turn off to lock your manual pick."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定と品質から最適ノードへ自動切替します。手動固定する場合はオフにしてください。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "依偏好與即時品質自動切換到更佳節點；想固定手選節點時可關閉。"
+          }
+        }
+      }
+    },
+    "「速度优先」看重低延迟，「均衡」兼顾稳定性与带宽，「省流量」优先低倍率。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speed favors low latency, Balanced weighs stability & throughput, Data Saver favors low multipliers."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "速度優先は低遅延、バランスは安定性と帯域、節約は低倍率を重視します。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「速度優先」偏重低延遲，「均衡」兼顧穩定性與頻寬，「省流量」優先低倍率。"
+          }
+        }
+      }
+    },
+    "仅定时刷新节点延迟列表，不会切换当前节点。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Periodically refreshes latency results without changing your active node."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "遅延を定期更新するのみで、接続中のノードは切り替えません。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "僅定時重新整理節點延遲列表，不會切換目前節點。"
+          }
+        }
+      }
+    },
+    "上行发包正常但长时间无下行回流时发送通知，仅提醒不自动断线。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifies when outbound packets flow without inbound replies; alerts only without disconnecting."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上り送信に対して応答がない場合に通知します（自動切断はしません）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上行發包正常但長時間無下行回流時傳送通知，僅提醒不自動斷線。"
+          }
+        }
+      }
+    },
+    "进阶测速选项": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Advanced Speed Test Options"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高度な測定オプション"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "進階測速選項"
+          }
+        }
+      }
+    },
+    "VPN 运行中抽样少量候选做真实代理测试，筛选更准；关闭会清空经代理延迟。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tests a few candidates through the active tunnel for accuracy; turning off clears proxied latency."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VPN 接続中に一部候補を実通信で検証します。オフにするとプロキシ経由遅延は消去されます。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VPN 執行中抽樣少量候選做真實代理測試，篩選更準；關閉會清除經代理延遲。"
+          }
+        }
+      }
+    },
+    "多个节点速度相近时，优先选流量倍率更低的节点。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prefers lower billing-rate nodes when candidate latencies are close."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "遅延が近い場合は通信倍率の低いノードを優先します。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "多個節點速度相近時，優先選取流量倍率更低的節點。"
+          }
+        }
+      }
+    },
+    "经代理测速和连通性检测访问的站点；默认 Cloudflare 最稳。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Target URL used for proxied latency and reachability checks; Cloudflare is most reliable."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロキシ経由測定と疎通確認に使うサイト。通常は Cloudflare が安定です。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "經代理測速與連通性檢測造訪的站點；預設 Cloudflare 最穩。"
+          }
+        }
+      }
+    },
+    "自动选路": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smart Routing Selection"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動ノード選択"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動選路"
+          }
+        }
+      }
+    },
+    "快捷指令、Siri、小组件与按 App 自动连接教程一页看懂。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-page guide for Shortcuts, Siri, Widgets, and app-triggered connections."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ショートカット・Siri・ウィジェット・アプリ連動のガイドをまとめて確認できます。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "捷徑、Siri、小工具與依 App 自動連線教學一頁看懂。"
+          }
+        }
+      }
+    },
+    "可在系统「设置 → 专注模式 → 添加过滤器 → 轻舟」中按专注状态自动开关 VPN。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toggle VPN automatically with Focus filters in System Settings > Focus > Add Filter > Qingzhou."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "システム「設定 → 集中モード → フィルタ追加 → 軽舟」で自動オン・オフできます。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可在系統「設定 → 專注模式 → 加入過濾條件 → 輕舟」中依專注狀態自動開關 VPN。"
+          }
+        }
+      }
+    },
+    "自动化联动": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automation"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オートメーション"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動化聯動"
+          }
+        }
+      }
+    },
+    "订阅、节点、规则与设置会备份到 iCloud Drive，换机可手动恢复；不含连接与流量记录。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backs up subscriptions, nodes, rules & settings to iCloud Drive for manual restore; excludes traffic logs."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "購読・ノード・ルール・設定を iCloud Drive に保存し、機種変更時に手動復元できます（履歴は除く）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "訂閱、節點、規則與設定會備份到 iCloud Drive，換機可手動恢復；不含連線與流量記錄。"
+          }
+        }
+      }
+    },
+    "启动 VPN 后即可实时查看内存水位（更新后重开一次 VPN 生效）。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start VPN to monitor live tunnel memory usage (toggle VPN once after an update)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VPN 接続後に拡張メモリの推移をリアルタイム表示します（更新後は一度再接続してください）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "啟動 VPN 後即可即時查看記憶體水位（更新後重開一次 VPN 生效）。"
+          }
+        }
+      }
+    },
+    "日常建议保持 INFO；排查断流或规则问题时可调为 DEBUG。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep INFO for daily use; switch to DEBUG when troubleshooting drops or rules."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通常は INFO を推奨。問題調査時のみ DEBUG に切り替えてください。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日常建議保持 INFO；排查斷流或規則問題時可調為 DEBUG。"
+          }
+        }
+      }
+    },
+    "运行诊断": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runtime Diagnostics"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動作診断"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "執行診斷"
+          }
+        }
+      }
+    },
+    "Geo 地理数据库": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geo Databases"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geo データベース"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geo 地理資料庫"
+          }
+        }
+      }
+    },
+    "完整版支持全部国家/地区码规则（如 GEOIP,us），从轻舟仓库与 v2fly 源下载并校验 sha256。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full edition unlocks all country-code GEOIP rules (e.g. GEOIP,us), downloaded and sha256-verified."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フル版は全カントリーコードの GEOIP ルールに対応し、sha256 検証付きで取得します。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完整版支援全部國家/地區碼規則（如 GEOIP,us），從輕舟倉庫與 v2fly 來源下載並驗證 sha256。"
+          }
+        }
+      }
+    },
+    "未安装时普通代理也能正常使用；仅在需要「VPN 断开即全机断网」时再装 guard。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standard VPN works without guard; install only if you need a system-wide disconnect kill-switch."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未導入でも通常の VPN は利用できます。切断時キルスイッチが必要な場合のみ導入してください。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未安裝時一般代理也能正常使用；僅在需要「VPN 中斷即全機斷網」時再裝 guard。"
+          }
+        }
+      }
+    },
+    "终端安装与控制命令（需要 sudo）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminal Commands (sudo required)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ターミナルコマンド（sudo 必須）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "終端機安裝與控制指令（需要 sudo）"
+          }
+        }
+      }
+    },
+    "涉及系统防火墙 pf，需在终端输入管理员密码执行；点「复制」后粘贴运行。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uses macOS pf firewall and requires an admin password in Terminal; copy and paste to run."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pf ファイアウォール操作のため管理者パスワードが必要です。コピーしてターミナルで実行してください。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "涉及系統防火牆 pf，需在終端機輸入管理員密碼執行；點「複製」後貼上執行。"
+          }
+        }
+      }
+    },
+    "开启后「连接」页会标注每条流量来自哪个 App，需在系统设置批准网络扩展。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Labels connections by source app after approving the network extension in System Settings."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "システム設定でネットワーク拡張を許可すると、接続元アプリ名が表示されます。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟後「連線」頁會標註每條流量來自哪個 App，需在系統設定核准網路擴充功能。"
+          }
+        }
+      }
+    },
+    "Mac 系统集成": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS Integration"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS 連携"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac 系統整合"
+          }
+        }
+      }
+    },
+    "所选 App 启动时自动连接，全部退出后自动断开（不影响手动开启的 VPN）。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connects when a selected app opens and disconnects when all quit (keeps manual sessions)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択アプリの起動で接続し、全終了で切断します（手動接続には影響しません）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所選 App 啟動時自動連線，全部結束後自動中斷（不影響手動開啟的 VPN）。"
+          }
+        }
+      }
+    },
+    "推荐「规则代理」：国内直连、海外走节点。整机经虚拟网卡自动转发，无需设置系统代理。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rule mode is recommended: domestic direct, others via proxy. System TUN handles all traffic automatically."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「ルール」推奨：国内直通・海外プロキシ。TUN が全通信を処理するためシステムプロキシ設定は不要です。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推薦「規則代理」：國內直連、海外走節點。整機經虛擬網卡自動轉發，無需設定系統代理。"
+          }
+        }
+      }
+    },
+    "连接模式": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection Mode"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続モード"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連線模式"
+          }
+        }
+      }
+    },
+    "建议保持「自动」：仅 Hysteria2 节点尝试 HTTP/3，其余走稳定 TCP。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto is recommended: allows HTTP/3 on Hysteria2 and enforces stable TCP on other protocols."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「自動」推奨：Hysteria2 のみ HTTP/3 を試し、他は安定した TCP を使用します。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "建議保持「自動」：僅 Hysteria2 節點嘗試 HTTP/3，其餘走穩定 TCP。"
+          }
+        }
+      }
+    },
+    "开启后通过 DoH 检查域名 A/AAAA 记录并标注「仅 IPv6」站点，默认关闭。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checks A/AAAA records via DoH to badge IPv6-only domains; off by default."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DoH で A/AAAA レコードを確認し「IPv6専用」サイトを標記します（既定オフ）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟後透過 DoH 檢查網域 A/AAAA 記錄並標註「僅 IPv6」站點，預設關閉。"
+          }
+        }
+      }
+    },
+    "协议与网络探测": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protocol & Probing"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロトコル・判定"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "協定與網路探測"
+          }
+        }
+      }
+    },
+    "有可用候选时优先选择该地区；不设则在全部合格节点中按评分挑选。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favors this region when eligible nodes exist; otherwise picks the best overall score."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "利用可能な候補があればこの地域を優先し、無ければ全体スコアで選びます。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有可用候選時優先選擇該地區；不設則在全部合格節點中依評分挑選。"
+          }
+        }
+      }
+    },
+    "关闭后不参与自动择优（例如排除「香港」以避开部分 AI 服务限制）。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excluded regions are skipped by auto-select (e.g., exclude Hong Kong for region-gated services)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "除外した地域は自動選択の対象外になります（地域制限サービスの回避など）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "關閉後不參與自動擇優（例如排除「香港」以避開部分 AI 服務限制）。"
+          }
+        }
+      }
+    },
+    "排除特定地区": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exclude Regions"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "除外地域"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "排除特定地區"
+          }
+        }
+      }
+    },
+    "未排除": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None excluded"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "除外なし"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未排除"
+          }
+        }
+      }
+    },
+    "地区偏好": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Region Preferences"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "地域設定"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "地區偏好"
+          }
+        }
+      }
+    },
+    "适合用高速机场作跳板，再落地到住宅 IP 出口，仅走一条稳定路线。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pairs a fast hop server with a fixed residential exit IP on a single locked route."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高速な中継ノードを経由して固定の住宅 IP 出口へ流す固定ルート構成です。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "適合用高速機場作跳板，再落地到住宅 IP 出口，僅走一條穩定路線。"
+          }
+        }
+      }
+    },
+    "海外流量经「跳板 → 海外出口」转发；所选出口离线时直接断网以防 IP 泄露。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foreign traffic routes via Hop → Exit; drops traffic immediately if the exit goes down to prevent leaks."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "海外通信は中継→出口を経由し、出口停止時は漏洩防止のため遮断します。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "海外流量經「跳板 → 海外出口」轉發；所選出口離線時直接斷網以防 IP 洩漏。"
+          }
+        }
+      }
+    },
+    "所有出站经本地 127.0.0.1 中继拨号，是开启下方断网保护的必要前提。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Routes outbound connections through the 127.0.0.1 root relay; required for the pf kill-switch."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべての送信をローカル 127.0.0.1 中継経由にし、下の遮断保護の前提となります。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有出站經本機 127.0.0.1 中繼撥號，是開啟下方斷網保護的必要前提。"
+          }
+        }
+      }
+    },
+    "可指定部分域名或网段仅走跳板，绕过住宅出口。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send selected domains or CIDRs directly via the hop node, bypassing the residential exit."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "指定したドメインや CIDR を住宅出口をバイパスして中継のみ経由させます。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可指定部分網域或網段僅走跳板，繞過住宅出口。"
+          }
+        }
+      }
+    },
+    "国内直连名单": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Domestic Bypass Lists"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "国内直通リスト"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "國內直連名單"
+          }
+        }
+      }
+    },
+    "双出口分流（macOS）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Split-Exit Routing (macOS)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スプリット出口 (macOS)"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "雙出口分流（macOS）"
+          }
+        }
+      }
+    },
+    "排除 %lld 地区": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld excluded"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld地域除外"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "排除 %lld 地區"
+          }
+        }
+      }
+    },
+    "已排除 %lld 个": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld excluded"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 件除外"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已排除 %lld 個"
+          }
+        }
+      }
+    },
+    "界面语言 → %@（仅连接期间生效，不改原设置）": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UI language -> %@ (session-only)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UI 言語 → %@（接続中のみ有効）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "介面語言 → %@（僅連線期間生效，不改原設定）"
+          }
+        }
+      }
+    },
+    "系统时区将切换为 %@（需先启用下方 guard，断开自动还原）。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System timezone -> %@ (requires guard below; auto-restores on disconnect)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "システム時刻を %@ に変更（下の guard が必要、切断時に自動復元）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系統時區將切換為 %@（需先啟用下方 guard，斷開自動還原）。"
           }
         }
       }

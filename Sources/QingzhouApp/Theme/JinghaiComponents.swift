@@ -108,6 +108,50 @@ struct JinghaiRouteBadge: View {
     }
 }
 
+/// 统一设置列表与分组表单头部标题（图标 + 语义文字），兼容深浅色。
+struct JinghaiSectionHeader: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+    let color: Color
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let palette = JinghaiPalette(colorScheme: colorScheme)
+        HStack(spacing: 6) {
+            Image(systemName: systemImage)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(color)
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(palette.secondaryText)
+        }
+    }
+}
+
+/// 统一设置页分类徽章：连续圆角底托 + 语义柔色填充 + 系统 SF Symbol。
+struct JinghaiSettingsIconBadge: View {
+    let systemImage: String
+    let color: Color
+    var size: CGFloat = 28
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: JinghaiPalette.iconBadgeCornerRadius, style: .continuous)
+                .fill(color.opacity(0.15))
+                .overlay(
+                    RoundedRectangle(cornerRadius: JinghaiPalette.iconBadgeCornerRadius, style: .continuous)
+                        .stroke(color.opacity(0.28), lineWidth: 0.5)
+                )
+                .frame(width: size, height: size)
+            Image(systemName: systemImage)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(color)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 /// 订阅链接脱敏格式化工具：隐藏查询参数中的 token/secret 等凭据。
 public enum SubscriptionURLFormatter {
     public static func redactedDisplay(_ url: URL) -> String {

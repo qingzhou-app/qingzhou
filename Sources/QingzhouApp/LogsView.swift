@@ -30,25 +30,34 @@ public struct LogsView: View {
                 .pickerStyle(.segmented)
             }
             .padding(.horizontal)
+            .padding(.vertical, 8)
 
             if entries.isEmpty {
                 emptyState
             } else {
                 List(entries) { entry in
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
                             Text(entry.level.rawValue)
-                                .font(.caption2.monospaced())
+                                .font(.caption2.monospaced().weight(.semibold))
                                 .foregroundStyle(color(for: entry.level))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 1.5)
+                                .background(
+                                    color(for: entry.level).opacity(0.14),
+                                    in: RoundedRectangle(cornerRadius: JinghaiPalette.microCornerRadius, style: .continuous)
+                                )
                             Text(entry.category)
                                 .font(.caption2.monospaced())
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(palette.secondaryText)
                             Spacer()
                             Text(entry.timestamp, style: .time)
                                 .font(.caption2.monospaced())
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(palette.secondaryText)
                         }
-                        Text(entry.message).font(.system(.caption, design: .monospaced))
+                        Text(entry.message)
+                            .font(.system(.caption, design: .monospaced))
+                            .foregroundStyle(palette.primaryText)
                     }
                     .listRowBackground(palette.cardFill)
                 }

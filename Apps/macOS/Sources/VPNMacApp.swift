@@ -99,13 +99,15 @@ struct VPNMacApp: App {
         }
 
         // 标准设置场景：让 ⌘, 和菜单栏「设置…」能打开设置窗口（macOS 用户的肌肉记忆）。
-        // 复用主窗口同一个 AppState 实例，改动即时双向同步；SettingsView 本身不感知宿主差异。
+        // 复用主窗口同一个 AppState 实例，改动即时双向同步；包一层 NavigationStack 支持「自动化玩法指南」钻取。
         Settings {
-            SettingsView(state: state)
-                .frame(minWidth: 560, minHeight: 520)
-                .preferredColorScheme(colorScheme(for: state.settings.theme))
-                .environment(\.locale, LocaleResolver.locale(for: state.effectiveLanguage))
-                .environment(\.timeZone, state.displayTimeZone)
+            NavigationStack {
+                SettingsView(state: state)
+            }
+            .frame(minWidth: 620, minHeight: 540)
+            .preferredColorScheme(colorScheme(for: state.settings.theme))
+            .environment(\.locale, LocaleResolver.locale(for: state.effectiveLanguage))
+            .environment(\.timeZone, state.displayTimeZone)
         }
 
         MenuBarExtra {

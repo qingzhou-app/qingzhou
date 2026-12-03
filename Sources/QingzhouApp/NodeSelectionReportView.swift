@@ -5,12 +5,16 @@ import QingzhouCore
 struct NodeSelectionReportView: View {
     let report: NodeSelectionReport
     @Environment(\.locale) private var locale
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var palette: JinghaiPalette { JinghaiPalette(colorScheme: colorScheme) }
+
     var body: some View {
-        Section("最近一次择优") {
+        Section {
             DisclosureGroup {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(report.completedAt.formatted(.dateTime.month().day().hour().minute().locale(locale)))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.secondaryText)
                     Text(report.origin == .manual ? L("触发方式：手动或配置恢复") : L("触发方式：自动调度"))
                     Text(profileText)
                     if let region = report.preferredRegion, report.challenger != nil {
@@ -39,13 +43,18 @@ struct NodeSelectionReportView: View {
                     default: EmptyView()
                     }
                     Text("这是当轮选择记录。VPN 实际使用的节点以首页连接状态为准。")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.secondaryText)
                 }
                 .font(.caption)
+                .foregroundStyle(palette.primaryText)
                 .padding(.vertical, 6)
             } label: {
-                Text(report.summary).font(.subheadline)
+                Text(report.summary)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(palette.primaryText)
             }
+        } header: {
+            JinghaiSectionHeader(title: "最近一次择优", systemImage: "chart.line.uptrend.xyaxis", color: palette.accent)
         }
     }
     private var profileText: String {
@@ -76,13 +85,33 @@ struct NodeSelectionReportView: View {
         }
     }
     private func scoreEvidence(_ candidate: NodeSelectionReport.Candidate, title: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(L("\(title)：\(candidate.name) · 综合评分 \(Int(candidate.score.total.rounded())) 分"))
-                .fontWeight(.medium)
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 6) {
+                Text(L("\(title)：\(candidate.name)"))
+                    .fontWeight(.medium)
+                    .foregroundStyle(palette.primaryText)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Text(L("\(Int(candidate.score.total.rounded())) 分"))
+                    .font(.caption2.monospaced().weight(.semibold))
+                    .foregroundStyle(palette.accent)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(palette.accentSoft, in: Capsule())
+            }
             Text("延迟 \(Int(candidate.score.latency.score.rounded())) · 稳定性 \(Int(candidate.score.stability.score.rounded())) · 带宽 \(Int(candidate.score.bandwidth.score.rounded())) · 成本 \(Int(candidate.score.cost.score.rounded()))")
                 .monospacedDigit()
-            if candidate.stabilitySampleCount < NodeScorer.minStabilitySamples { Text("稳定性样本不足，使用中性分") }
-            if !candidate.hasBandwidthObservation { Text("尚无被动带宽观测，使用中性分") }
+                .foregroundStyle(palette.secondaryText)
+            if candidate.stabilitySampleCount < NodeScorer.minStabilitySamples {
+                Text("稳定性样本不足，使用中性分")
+                    .foregroundStyle(palette.secondaryText)
+            }
+            if !candidate.hasBandwidthObservation {
+                Text("尚无被动带宽观测，使用中性分")
+                    .foregroundStyle(palette.secondaryText)
+            }
         }
+        .padding(8)
+        .background(palette.cardElevated, in: RoundedRectangle(cornerRadius: JinghaiPalette.badgeCornerRadius, style: .continuous))
     }
 }

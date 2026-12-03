@@ -280,7 +280,8 @@ final class JinghaiThemeAndPipelineTests: XCTestCase {
             reduceMotion: false
         ))
         XCTAssertGreaterThanOrEqual(spike.position.y, topPad + TrafficWaveBoatPose.boatHeight * 0.95)
-        XCTAssertEqual(spike.angleRadians, -TrafficWaveBoatPose.maxTiltRadians, accuracy: 0.0001)
+        XCTAssertLessThan(spike.angleRadians, -TrafficWaveBoatPose.maxTiltRadians * 0.90)
+        XCTAssertGreaterThanOrEqual(spike.angleRadians, -TrafficWaveBoatPose.maxTiltRadians)
 
         // 4. Reduce motion keeps boat upright
         let reduced = try XCTUnwrap(TrafficWaveBoatPose.compute(
@@ -361,7 +362,7 @@ final class JinghaiThemeAndPipelineTests: XCTestCase {
     }
 
     func testSoftenWavePointsRoundsSharpBurstSpikes() {
-        XCTAssertEqual(TrafficWaveBoatPose.maxTiltRadians, 0.13, accuracy: 0.0001)
+        XCTAssertEqual(TrafficWaveBoatPose.maxTiltRadians, 0.22, accuracy: 0.0001)
 
         let spike: [CGPoint] = [
             CGPoint(x: 0, y: 90),
@@ -451,5 +452,112 @@ final class JinghaiThemeAndPipelineTests: XCTestCase {
         XCTAssertTrue(HomeView.shouldShowHeroStatusPill(isVPNRunning: true, isSwitchingTunnel: false))
         XCTAssertTrue(HomeView.shouldShowHeroStatusPill(isVPNRunning: false, isSwitchingTunnel: true))
         XCTAssertTrue(HomeView.shouldShowHeroStatusPill(isVPNRunning: true, isSwitchingTunnel: true))
+    }
+
+    func testBoatPoseTiltsUpOnClimbAndDownOnDescent() throws {
+        let canvas = CGSize(width: 300, height: 96)
+        let topPad: CGFloat = 22
+        let bottomPad: CGFloat = 5
+
+        let climb = [
+            CGPoint(x: 240, y: 78),
+            CGPoint(x: 260, y: 70),
+            CGPoint(x: 280, y: 54),
+            CGPoint(x: 300, y: 46)
+        ]
+        let climbPose = try XCTUnwrap(TrafficWaveBoatPose.compute(
+            points: climb,
+            canvasSize: canvas,
+            topPad: topPad,
+            bottomPad: bottomPad,
+            hasActiveTraffic: true,
+            reduceMotion: false
+        ))
+        XCTAssertLessThan(climbPose.angleRadians, -0.05)
+        XCTAssertGreaterThanOrEqual(climbPose.angleRadians, -TrafficWaveBoatPose.maxTiltRadians)
+
+        let descent = [
+            CGPoint(x: 240, y: 46),
+            CGPoint(x: 260, y: 54),
+            CGPoint(x: 280, y: 70),
+            CGPoint(x: 300, y: 78)
+        ]
+        let descentPose = try XCTUnwrap(TrafficWaveBoatPose.compute(
+            points: descent,
+            canvasSize: canvas,
+            topPad: topPad,
+            bottomPad: bottomPad,
+            hasActiveTraffic: true,
+            reduceMotion: false
+        ))
+        XCTAssertGreaterThan(descentPose.angleRadians, 0.05)
+        XCTAssertLessThanOrEqual(descentPose.angleRadians, TrafficWaveBoatPose.maxTiltRadians)
+
+        let flat = [
+            CGPoint(x: 240, y: 60),
+            CGPoint(x: 260, y: 60),
+            CGPoint(x: 280, y: 60),
+            CGPoint(x: 300, y: 60)
+        ]
+        let flatPose = try XCTUnwrap(TrafficWaveBoatPose.compute(
+            points: flat,
+            canvasSize: canvas,
+            topPad: topPad,
+            bottomPad: bottomPad,
+            hasActiveTraffic: true,
+            reduceMotion: false
+        ))
+        XCTAssertEqual(flatPose.angleRadians, 0, accuracy: 0.001)
+    }
+
+    func testBoatSmootherConvergesSmoothlyAndHonorsReduceMotion() {
+        var smoother = TrafficWaveBoatSmoother()
+        let start = TrafficWaveBoatPose(position: CGPoint(x: 270, y: 80), angleRadians: 0.08, isIdle: false)
+        let target = TrafficWaveBoatPose(position: CGPoint(x: 270, y: 44), angleRadians: -0.18, isIdle: false)
+
+        // First frame snaps to initial pose without artifact from origin
+        let first = smoother.step(towards: start, dt: 1.0 / 60.0, reduceMotion: false)
+        XCTAssertEqual(first, start)
+
+        // Subsequent 60fps steps monotonically converge toward target without overshoot
+        var prevY = first.position.y
+        var prevAngle = first.angleRadians
+        for _ in 0..<45 {
+            let next = smoother.step(towards: target, dt: 1.0 / 60.0, reduceMotion: false)
+            XCTAssertLessThanOrEqual(next.position.y, prevY)
+            XCTAssertGreaterThanOrEqual(next.position.y, target.position.y)
+            XCTAssertGreaterThanOrEqual(next.angleRadians, target.angleRadians)
+            XCTAssertLessThanOrEqual(next.angleRadians, prevAngle)
+            prevY = next.position.y
+            prevAngle = next.angleRadians
+        }
+        XCTAssertEqual(prevY, target.position.y, accuracy: 1.5)
+        XCTAssertEqual(prevAngle, target.angleRadians, accuracy: 0.015)
+
+        // Reduce motion snaps immediately
+        let snapped = smoother.step(towards: start, dt: 1.0 / 60.0, reduceMotion: true)
+        XCTAssertEqual(snapped, start)
+    }
+
+    @MainActor
+    func testSettingsCategoryMetadataAndSummaries() {
+        XCTAssertEqual(SettingsCategory.allCases, [.general, .routing, .advanced, .diagnostics])
+
+        XCTAssertEqual(
+            SettingsView.routingSummary(trigger: .off, profile: .balanced, excludedCount: 0),
+            L("已关闭")
+        )
+        XCTAssertEqual(
+            SettingsView.routingSummary(trigger: .onAppLaunch, profile: .speed, excludedCount: 2),
+            "\(L("速度优先")) · \(L("排除 2 地区"))"
+        )
+        XCTAssertEqual(
+            SettingsView.advancedSummary(quicPolicy: .auto, hasFullGeoIP: true, isSplitExitActive: false),
+            L("完整 Geo")
+        )
+        XCTAssertEqual(
+            SettingsView.advancedSummary(quicPolicy: .alwaysBlock, hasFullGeoIP: false, isSplitExitActive: true),
+            L("双出口分流已启用")
+        )
     }
 }

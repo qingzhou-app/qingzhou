@@ -1,55 +1,78 @@
 import SwiftUI
 import QingzhouCore
 
+/// 设置页顶层信息架构分类：把高频常用项置顶，低频选路、进阶网络参数与运行诊断分层收敛，避免新手一屏眼花缭乱。
+enum SettingsCategory: String, CaseIterable, Identifiable, Hashable, Sendable {
+    case general
+    case routing
+    case advanced
+    case diagnostics
+
+    var id: String { rawValue }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .general:     return "常用"
+        case .routing:     return "选路与地区"
+        case .advanced:    return "高级网络"
+        case .diagnostics: return "诊断与关于"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .general:     return "slider.horizontal.3"
+        case .routing:     return "point.3.connected.trianglepath.dotted"
+        case .advanced:    return "network.badge.shield.half.filled"
+        case .diagnostics: return "stethoscope"
+        }
+    }
+
+    var subtitle: LocalizedStringKey {
+        switch self {
+        case .general:
+            return "连接模式、定时、外观与 iCloud"
+        case .routing:
+            return "自动择优、测速偏好与地区筛选"
+        case .advanced:
+            #if os(macOS)
+            return "QUIC 策略、分流、断网保护与规则"
+            #else
+            return "QUIC 策略、IPv6 探测、规则与 Geo"
+            #endif
+        case .diagnostics:
+            return "扩展内存、日志级别与版本信息"
+        }
+    }
+}
+
 public struct SettingsView: View {
     @Bindable var state: AppState
     #if os(macOS)
+    @State private var selectedCategory: SettingsCategory = .general
     @State private var splitExitListsForDisplay: SplitExitLists?
     @State private var showSplitExitListsSheet = false
     @State private var showPolicyGroupsSheet = false
     #endif
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(state: AppState) { self.state = state }
 
     public var body: some View {
-        Form {
-            SettingsProxySection(state: state)
+        let palette = JinghaiPalette(colorScheme: colorScheme)
+        Group {
             #if os(macOS)
-            SettingsSplitExitSection(
-                state: state,
-                listsForDisplay: $splitExitListsForDisplay,
-                showListsSheet: $showSplitExitListsSheet,
-                showPolicyGroupsSheet: $showPolicyGroupsSheet
-            )
-            SettingsGuardSection()
+            macOSContent(palette: palette)
+            #else
+            iOSContent(palette: palette)
             #endif
-            SettingsAutoSelectSection(state: state)
-            SettingsRegionSection(state: state)
-            appearanceSection
-            SettingsRuleSourceSection(state: state)
-            SettingsGeoDataSection(state: state)
-            #if os(macOS)
-            SettingsMacIntegrationSection(state: state)
-            #endif
-            SettingsCloudSection(state: state)
-            SettingsDiagnosticsSection(state: state)
-            aboutSection
         }
         // 语言切换时强制整页重建：iOS 的 Form 是 UICollectionView，cell 复用会让个别
-        // 收起态 Picker 的**值文案**（L() 预解析的 String）残留旧语种（真机踩过：
-        // 切 English 后「定时关闭」的值仍显示「关闭」）。静态 Text 靠 \.locale 环境值
-        // 自动刷新不受影响，但 String 值内容不变时 cell 未必重渲染 —— id 直接换树。
+        // 收起态 Picker 的值文案残留旧语种。
         .id(state.effectiveLanguage)
-        .jinghaiListSurface()
         .navigationTitle(AppSection.settings.localizedTitle(language: state.effectiveLanguage))
-        .formStyle(.grouped)
-        // 「立即恢复」的版本选择 sheet。两条呈现纪律（复验 #18 两轮打回换来的）：
-        // 1. 挂在 Form 顶层，**不要挂进 Section** —— iOS 的 Form 是惰性容器（UICollectionView），
-        //    cell 重渲染会重建 hosting view，呈现动画中的 sheet 会被连带 dismiss（弹出即沉）。
-        // 2. isPresented 只依赖专用稳定 Bool —— 加载态 .loading→.loaded 落在呈现动画中，
-        //    binding 若依赖它，mid-transition 重渲染同样会打断呈现。
-        // onDismiss：sheet 完全收起后才把点选的候选交给确认 alert（挂在 RootView）——
-        // 收起动画中就置 cloudRestoreOffer 会撞呈现层，alert 被吞掉。
+        // 「立即恢复」的版本选择 sheet：必须挂在顶层（不要挂进 Section）且 binding 只读稳定 Bool。
         .sheet(isPresented: cloudVersionSheetBinding, onDismiss: {
             state.presentPendingCloudRestoreOffer()
         }) {
@@ -72,25 +95,262 @@ public struct SettingsView: View {
         SettingsDiagnosticsSection.ageText(age)
     }
 
-    private var appearanceSection: some View {
-        Section("外观") {
+    /// 为 iOS「选路与地区」入口生成一行简明摘要。
+    static func routingSummary(
+        trigger: AutoSelectTrigger,
+        profile: ScoringProfile,
+        excludedCount: Int
+    ) -> String {
+        let base: String
+        if trigger == .off {
+            base = L("已关闭")
+        } else {
+            switch profile {
+            case .speed:    base = L("速度优先")
+            case .balanced: base = L("均衡")
+            case .saver:    base = L("省流量")
+            }
+        }
+        if excludedCount > 0 {
+            return "\(base) · \(L("排除 \(excludedCount) 地区"))"
+        }
+        return base
+    }
+
+    /// 为 iOS「高级网络」入口生成一行简明摘要。
+    static func advancedSummary(
+        quicPolicy: QUICPolicy,
+        hasFullGeoIP: Bool,
+        isSplitExitActive: Bool
+    ) -> String {
+        if isSplitExitActive {
+            return L("双出口分流已启用")
+        }
+        if quicPolicy == .auto && hasFullGeoIP {
+            return L("完整 Geo")
+        }
+        switch quicPolicy {
+        case .auto:        return L("QUIC 自动")
+        case .alwaysBlock: return L("强制挡 QUIC")
+        case .neverBlock:  return L("放行 QUIC")
+        }
+    }
+
+    #if os(macOS)
+    private func macOSContent(palette: JinghaiPalette) -> some View {
+        VStack(spacing: 0) {
+            macCategoryBar(palette: palette)
+            Form {
+                switch selectedCategory {
+                case .general:
+                    SettingsProxySection(state: state, scope: .basic)
+                    SettingsTimingSection(state: state)
+                    appearanceSection(palette: palette)
+                    SettingsMacIntegrationSection(state: state)
+                    SettingsCloudSection(state: state)
+                case .routing:
+                    SettingsAutoSelectSection(state: state)
+                    SettingsRegionSection(state: state)
+                case .advanced:
+                    Section {
+                        Label("默认参数已针对日常使用优化，普通用户通常无需修改。", systemImage: "checkmark.seal.fill")
+                            .font(.caption)
+                            .foregroundStyle(palette.connected)
+                    }
+                    SettingsProxySection(state: state, scope: .advanced)
+                    SettingsSplitExitSection(
+                        state: state,
+                        listsForDisplay: $splitExitListsForDisplay,
+                        showListsSheet: $showSplitExitListsSheet,
+                        showPolicyGroupsSheet: $showPolicyGroupsSheet
+                    )
+                    SettingsGuardSection()
+                    SettingsRuleSourceSection(state: state)
+                    SettingsGeoDataSection(state: state)
+                case .diagnostics:
+                    SettingsDiagnosticsSection(state: state)
+                    aboutSection(palette: palette)
+                }
+            }
+            .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+        }
+        .background(JinghaiCanvasBackground())
+    }
+
+    private func macCategoryBar(palette: JinghaiPalette) -> some View {
+        HStack(spacing: 4) {
+            ForEach(SettingsCategory.allCases) { category in
+                let isSelected = selectedCategory == category
+                Button {
+                    selectedCategory = category
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: category.systemImage)
+                            .font(.caption.weight(.semibold))
+                        Text(category.title)
+                            .font(.callout.weight(isSelected ? .semibold : .regular))
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(isSelected ? Color.white : palette.primaryText)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .frame(maxWidth: .infinity)
+                    .background {
+                        if isSelected {
+                            Capsule()
+                                .fill(
+                                    LinearGradient(
+                                        colors: [palette.heroGradientStart, palette.heroGradientEnd],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    )
+                                )
+                        }
+                    }
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+            }
+        }
+        .padding(4)
+        .background(palette.cardElevated, in: Capsule())
+        .overlay(Capsule().stroke(palette.cardBorderTop, lineWidth: 1))
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+        .padding(.bottom, 6)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: selectedCategory)
+    }
+    #else
+    private func iOSContent(palette: JinghaiPalette) -> some View {
+        Form {
+            SettingsProxySection(state: state, scope: .basic)
+            SettingsTimingSection(state: state)
+            appearanceSection(palette: palette)
+            SettingsCloudSection(state: state)
+
+            Section {
+                NavigationLink(value: SettingsCategory.routing) {
+                    categoryRow(
+                        category: .routing,
+                        trailing: Self.routingSummary(
+                            trigger: state.settings.autoSelectTrigger,
+                            profile: state.settings.scoringProfile,
+                            excludedCount: state.settings.excludedRegions.count
+                        ),
+                        color: palette.connected,
+                        palette: palette
+                    )
+                }
+                NavigationLink(value: SettingsCategory.advanced) {
+                    categoryRow(
+                        category: .advanced,
+                        trailing: Self.advancedSummary(
+                            quicPolicy: state.settings.quicPolicy,
+                            hasFullGeoIP: state.geoData.hasFullGeoIP,
+                            isSplitExitActive: false
+                        ),
+                        color: palette.moonAccent,
+                        palette: palette
+                    )
+                }
+                NavigationLink(value: SettingsCategory.diagnostics) {
+                    categoryRow(
+                        category: .diagnostics,
+                        trailing: appVersion,
+                        color: palette.accent,
+                        palette: palette
+                    )
+                }
+            } header: {
+                JinghaiSectionHeader(title: "更多设置", systemImage: "ellipsis.circle", color: palette.accent)
+            }
+        }
+        .formStyle(.grouped)
+        .jinghaiListSurface()
+        .navigationDestination(for: SettingsCategory.self) { category in
+            iOSCategoryDetailView(category: category, palette: palette)
+        }
+    }
+
+    private func categoryRow(
+        category: SettingsCategory,
+        trailing: String,
+        color: Color,
+        palette: JinghaiPalette
+    ) -> some View {
+        HStack(spacing: 12) {
+            JinghaiSettingsIconBadge(systemImage: category.systemImage, color: color)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(category.title)
+                    .font(.body)
+                    .foregroundStyle(palette.primaryText)
+                Text(category.subtitle)
+                    .font(.caption2)
+                    .foregroundStyle(palette.secondaryText)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            Text(trailing)
+                .font(.caption)
+                .foregroundStyle(palette.secondaryText)
+                .lineLimit(1)
+        }
+        .padding(.vertical, 2)
+    }
+
+    @ViewBuilder
+    private func iOSCategoryDetailView(category: SettingsCategory, palette: JinghaiPalette) -> some View {
+        Form {
+            switch category {
+            case .general:
+                SettingsProxySection(state: state, scope: .basic)
+                SettingsTimingSection(state: state)
+                appearanceSection(palette: palette)
+                SettingsCloudSection(state: state)
+            case .routing:
+                SettingsAutoSelectSection(state: state)
+                SettingsRegionSection(state: state)
+            case .advanced:
+                Section {
+                    Label("默认参数已针对日常使用优化，普通用户通常无需修改。", systemImage: "checkmark.seal.fill")
+                        .font(.caption)
+                        .foregroundStyle(palette.connected)
+                }
+                SettingsProxySection(state: state, scope: .advanced)
+                SettingsRuleSourceSection(state: state)
+                SettingsGeoDataSection(state: state)
+            case .diagnostics:
+                SettingsDiagnosticsSection(state: state)
+                aboutSection(palette: palette)
+            }
+        }
+        .formStyle(.grouped)
+        .jinghaiListSurface()
+        .navigationTitle(category.title)
+    }
+    #endif
+
+    private func appearanceSection(palette: JinghaiPalette) -> some View {
+        Section {
             Picker("主题", selection: state.setting(\.theme)) {
                 Text("跟随系统").tag(AppearanceTheme.system)
                 Text("浅色").tag(AppearanceTheme.light)
                 Text("深色").tag(AppearanceTheme.dark)
             }
-            // 已放出的语种（E.18 补齐繁中 / 日语翻译）。每种语言的 Text 用其母语自称，
-            // 不随当前界面语言变化（惯例：语言选择项永远显示各自的原生名）。
+            // 每种语言的 Text 用其母语自称，不随当前界面语言变化。
             Picker("语言", selection: state.setting(\.language)) {
                 Text("简体中文").tag(AppLanguage.zhHans)
                 Text("繁體中文").tag(AppLanguage.zhHant)
                 Text("English").tag(AppLanguage.en)
                 Text("日本語").tag(AppLanguage.ja)
             }
+        } header: {
+            JinghaiSectionHeader(title: "外观与语言", systemImage: "paintbrush", color: palette.accent)
         }
     }
 
-    /// 只读专用稳定 Bool（呈现开关），不读会中途变化的加载态 —— 见 body 上 sheet 的注释。
     private var cloudVersionSheetBinding: Binding<Bool> {
         Binding(
             get: { state.isCloudVersionSheetPresented },
@@ -98,17 +358,29 @@ public struct SettingsView: View {
         )
     }
 
-    private var aboutSection: some View {
-        Section("关于") {
-            LabeledContent("App 版本", value: appVersion)
-            #if os(iOS)
-            DisclosureGroup("技术信息") {
-                LabeledContent("数据目录", value: dataDir).font(.caption.monospaced())
+    private func aboutSection(palette: JinghaiPalette) -> some View {
+        Section {
+            HStack(spacing: 12) {
+                JinghaiSailboatEmblem(size: 38)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("轻舟")
+                        .font(.headline)
+                        .foregroundStyle(palette.primaryText)
+                    Text("基于 Xray-core 的原生加密代理客户端")
+                        .font(.caption2)
+                        .foregroundStyle(palette.secondaryText)
+                }
             }
-            #else
-            LabeledContent("数据目录", value: dataDir).font(.caption.monospaced())
-            #endif
+            .padding(.vertical, 2)
+
+            LabeledContent("App 版本", value: appVersion)
+            DisclosureGroup("技术信息") {
+                LabeledContent("数据目录", value: dataDir)
+                    .font(.caption.monospaced())
+            }
             Link("GitHub 仓库", destination: URL(string: "https://github.com/qingzhou-app/qingzhou")!)
+        } header: {
+            JinghaiSectionHeader(title: "关于", systemImage: "info.circle", color: palette.accent)
         }
     }
 

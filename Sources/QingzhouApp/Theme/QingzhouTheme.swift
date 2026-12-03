@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 import QingzhouCore
 
@@ -610,9 +611,10 @@ enum TrafficWaveMath {
     }
 }
 
-/// Position and gentle wave-slope pitch angle for the miniature「轻舟」boat riding `TrafficWaveform`.
+/// Position and expressive-yet-restrained wave-slope pitch angle for the miniature「轻舟」boat riding `TrafficWaveform`.
 struct TrafficWaveBoatPose: Equatable, Sendable {
-    static let maxTiltRadians: Double = 0.13
+    /// ~12.6° cap: clearly conveys upward climbs and downward dives without comical flipping.
+    static let maxTiltRadians: Double = 0.22
     static let boatWidth: CGFloat = 22
     static let boatHeight: CGFloat = 19
 
@@ -651,7 +653,7 @@ struct TrafficWaveBoatPose: Equatable, Sendable {
             )
         }
 
-        let targetX = max(20, canvasSize.width - 26)
+        let targetX = max(24, canvasSize.width - 30)
         let anchorX = min(max(targetX, points[0].x), points[points.count - 1].x)
         let curveMaxY = max(topPad + 2, canvasSize.height - bottomPad)
         let minBoatY = min(topPad + boatHeight * 0.95, canvasSize.height - bottomPad - 2)
@@ -664,9 +666,9 @@ struct TrafficWaveBoatPose: Equatable, Sendable {
             maxY: curveMaxY
         ) ?? (y: points[points.count - 1].y, slope: 0.0)
 
-        // Spread buoyancy across the hull width so narrow 1s crests lift gently rather than tossing the boat.
-        let hullOffsets: [CGFloat] = [-14, -7, 0, 7, 14]
-        let hullWeights: [CGFloat] = [0.12, 0.22, 0.32, 0.22, 0.12]
+        // Blend buoyancy smoothly across hull length so crests lift naturally without detaching from waves.
+        let hullOffsets: [CGFloat] = [-10, -5, 0, 5, 10]
+        let hullWeights: [CGFloat] = [0.10, 0.22, 0.36, 0.22, 0.10]
         var weightedY: CGFloat = 0
         var totalWeight: CGFloat = 0
         for (offset, weight) in zip(hullOffsets, hullWeights) {
@@ -690,7 +692,7 @@ struct TrafficWaveBoatPose: Equatable, Sendable {
         if reduceMotion {
             angle = 0
         } else {
-            let halfSpan: CGFloat = 18
+            let halfSpan: CGFloat = 12
             let leftX = max(points[0].x, anchorX - halfSpan)
             let rightX = min(points[points.count - 1].x, anchorX + halfSpan)
             let spanDX = rightX - leftX
@@ -702,8 +704,9 @@ struct TrafficWaveBoatPose: Equatable, Sendable {
             } else {
                 smoothSlope = sampled.slope
             }
-            let rawAngle = atan2(smoothSlope, 1.0) * 0.42
-            angle = min(max(rawAngle, -maxTiltRadians), maxTiltRadians)
+            // Soft tanh saturation gives responsive bow-up/bow-down cues while preventing excessive tilt.
+            let targetAngle = maxTiltRadians * Foundation.tanh(smoothSlope * 1.05)
+            angle = min(max(targetAngle, -maxTiltRadians), maxTiltRadians)
         }
 
         return TrafficWaveBoatPose(
@@ -711,6 +714,45 @@ struct TrafficWaveBoatPose: Equatable, Sendable {
             angleRadians: angle,
             isIdle: false
         )
+    }
+}
+
+/// Frame-rate-independent exponential damper for silky 60fps boat glide and pitch transitions.
+struct TrafficWaveBoatSmoother: Equatable, Sendable {
+    private(set) var smoothedY: CGFloat?
+    private(set) var smoothedAngle: Double?
+
+    mutating func step(
+        towards target: TrafficWaveBoatPose,
+        dt: TimeInterval,
+        reduceMotion: Bool
+    ) -> TrafficWaveBoatPose {
+        guard !reduceMotion, dt > 0, let currentY = smoothedY, let currentAngle = smoothedAngle else {
+            smoothedY = target.position.y
+            smoothedAngle = target.angleRadians
+            return target
+        }
+
+        let clampedDt = min(max(dt, 0), 0.10)
+        let alphaY = CGFloat(1.0 - Foundation.exp(-clampedDt / 0.11))
+        let alphaAngle = 1.0 - Foundation.exp(-clampedDt / 0.12)
+
+        let nextY = currentY + (target.position.y - currentY) * alphaY
+        let rawAngle = currentAngle + (target.angleRadians - currentAngle) * alphaAngle
+        let nextAngle = min(max(rawAngle, -TrafficWaveBoatPose.maxTiltRadians), TrafficWaveBoatPose.maxTiltRadians)
+
+        smoothedY = nextY
+        smoothedAngle = nextAngle
+        return TrafficWaveBoatPose(
+            position: CGPoint(x: target.position.x, y: nextY),
+            angleRadians: nextAngle,
+            isIdle: target.isIdle
+        )
+    }
+
+    mutating func reset() {
+        smoothedY = nil
+        smoothedAngle = nil
     }
 }
 

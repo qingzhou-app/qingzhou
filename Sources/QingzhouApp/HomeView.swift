@@ -816,9 +816,32 @@ public struct HomeView: View {
     }
 }
 
-/// 实时流量波形：Catmull-Rom 平滑曲线 + 渐变面积填充 + 30fps 连续滚动，并绘制浮于上下行上包络之上的「轻舟」。
+/// 实时流量波形：Catmull-Rom 平滑曲线 + 渐变面积填充 + 60fps 连续滚动，并绘制浮于上下行上包络之上的「轻舟」。
 /// 纵轴按窗口峰值顺滑过渡归一化。数据来自 `AppState.trafficHistory`（真隧道上报或采样驱动）。
 struct TrafficWaveform: View {
+    @MainActor
+    private final class BoatMotionBox {
+        var smoother = TrafficWaveBoatSmoother()
+        var lastFrameDate: Date?
+        var scrollCarry: CGFloat = 0
+
+        func step(towards target: TrafficWaveBoatPose, now: Date, animated: Bool, reduceMotion: Bool) -> TrafficWaveBoatPose {
+            guard animated else {
+                lastFrameDate = nil
+                return smoother.step(towards: target, dt: 0, reduceMotion: true)
+            }
+            let dt = lastFrameDate.map { now.timeIntervalSince($0) } ?? 0
+            lastFrameDate = now
+            return smoother.step(towards: target, dt: dt, reduceMotion: reduceMotion)
+        }
+
+        func reset() {
+            smoother.reset()
+            lastFrameDate = nil
+            scrollCarry = 0
+        }
+    }
+
     let history: TrafficHistory
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -829,6 +852,7 @@ struct TrafficWaveform: View {
     @State private var peakFrom: Double = 1
     @State private var peakTo: Double = 1
     @State private var peakAnimStart: Date = .distantPast
+    @State private var boatMotion = BoatMotionBox()
 
     private var hasActiveTraffic: Bool {
         history.samples.count > 1 && history.peakSpeed > 0
@@ -840,7 +864,7 @@ struct TrafficWaveform: View {
 
         Group {
             if hasActiveTraffic && !reduceMotion {
-                TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
+                TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { context in
                     waveformCanvas(palette: palette, now: context.date, animated: true)
                 }
             } else {
@@ -882,10 +906,19 @@ struct TrafficWaveform: View {
             peakTo = initialPeak
         }
         .onChange(of: history.samples.last?.sampledAt) { _, newDate in
+            let now = Date()
             guard let newDate else {
                 lastSampleDate = nil
                 sampleArrivedAt = .distantPast
+                boatMotion.reset()
                 return
+            }
+            if sampleArrivedAt != .distantPast && history.samples.count >= 6 {
+                let denom = max(0.35, observedInterval)
+                let prevProgress = CGFloat(min(max(now.timeIntervalSince(sampleArrivedAt) / denom, 0.0), 1.0))
+                boatMotion.scrollCarry = max(-0.6, prevProgress - 1.0)
+            } else {
+                boatMotion.scrollCarry = 0
             }
             if let prev = lastSampleDate {
                 let dt = newDate.timeIntervalSince(prev)
@@ -894,7 +927,7 @@ struct TrafficWaveform: View {
                 }
             }
             lastSampleDate = newDate
-            sampleArrivedAt = Date()
+            sampleArrivedAt = now
         }
         .onChange(of: history.peakSpeed) { _, newPeak in
             let now = Date()
@@ -950,18 +983,19 @@ struct TrafficWaveform: View {
                 let n = samples.count
 
                 let useContinuousScroll = animated && n >= 3 && sampleArrivedAt != .distantPast
-                let scrollProgress: CGFloat = useContinuousScroll
-                    ? CGFloat(min(max(now.timeIntervalSince(sampleArrivedAt) / max(0.35, observedInterval), 0.0), 1.0))
-                    : 1.0
+                let rightAnchorIndex = useContinuousScroll ? (n >= 5 ? n - 3 : n - 2) : (n - 1)
+                let effectiveProgress: CGFloat
+                if useContinuousScroll {
+                    let rawProgress = CGFloat(min(max(now.timeIntervalSince(sampleArrivedAt) / max(0.35, observedInterval), 0.0), 1.0))
+                    let easedCarry = boatMotion.scrollCarry * (1.0 - min(1.0, rawProgress * 1.4))
+                    effectiveProgress = rawProgress + easedCarry
+                } else {
+                    effectiveProgress = 0
+                }
 
                 func mappedPoints(_ keyPath: (TrafficStats) -> Int64) -> [CGPoint] {
                     samples.enumerated().map { idx, sample in
-                        let x: CGFloat
-                        if useContinuousScroll {
-                            x = size.width - CGFloat(n - 2 - idx) * stepX - scrollProgress * stepX
-                        } else {
-                            x = size.width - CGFloat(n - 1 - idx) * stepX
-                        }
+                        let x = size.width - (CGFloat(rightAnchorIndex - idx) + effectiveProgress) * stepX
                         let norm = min(1.0, max(0.0, CGFloat(keyPath(sample)) / smoothPeak))
                         let y = maxCurveY - norm * usableH
                         return CGPoint(x: x, y: y)
@@ -1007,8 +1041,14 @@ struct TrafficWaveform: View {
                 drawSeries(downPts, color: palette.waveDown, lineWidth: 2.0, fillTopOpacity: 0.28)
                 drawSeries(upPts, color: palette.waveUp, lineWidth: 1.5, fillTopOpacity: 0.14)
 
-                // 上包络：取下行、上行实时更高者（屏幕坐标 y 更小），让轻舟顺滑踏浪
-                boatTrackPts = TrafficWaveBoatPose.upperEnvelopePoints(down: downPts, up: upPts)
+                // 上包络：取下行、上行实时更高者并轻柔衔接交叉折角，让轻舟顺滑踏浪
+                let rawEnvelope = TrafficWaveBoatPose.upperEnvelopePoints(down: downPts, up: upPts)
+                boatTrackPts = TrafficWaveMath.softenWavePoints(
+                    rawEnvelope,
+                    minY: topPad,
+                    maxY: maxCurveY,
+                    passes: 1
+                )
             } else {
                 // 待机海面微澜：让轻舟在无流量时平稳泊于柔和海波上
                 let baseY = size.height - bottomPad - 10
@@ -1043,7 +1083,7 @@ struct TrafficWaveform: View {
                 )
             }
 
-            if let pose = TrafficWaveBoatPose.compute(
+            if let rawPose = TrafficWaveBoatPose.compute(
                 points: boatTrackPts,
                 canvasSize: size,
                 topPad: topPad,
@@ -1051,7 +1091,15 @@ struct TrafficWaveform: View {
                 hasActiveTraffic: active,
                 reduceMotion: reduceMotion
             ) {
+                let pose = boatMotion.step(
+                    towards: rawPose,
+                    now: now,
+                    animated: active && animated,
+                    reduceMotion: reduceMotion
+                )
                 JinghaiMiniBoatDrawer.draw(in: &ctx, pose: pose, palette: palette)
+            } else {
+                boatMotion.reset()
             }
         }
     }
