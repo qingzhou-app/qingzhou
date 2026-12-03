@@ -38,7 +38,7 @@ struct SettingsRegionSection: View {
                         .accessibilityLabel(Text(L10n.lookup(item.region)))
                         .accessibilityHint(Text("\(item.count) 个节点；开启后排除此地区"))
                     }
-                    Text("关闭后不参与自动择优（例如排除「香港」以避开部分 AI 服务限制）。")
+                    Text("开启后不参与自动择优（例如排除「香港」以避开部分 AI 服务限制）。")
                         .font(.caption2).foregroundStyle(palette.secondaryText)
                 } label: {
                     HStack {

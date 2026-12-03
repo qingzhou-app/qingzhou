@@ -23123,29 +23123,6 @@
         }
       }
     },
-    "关闭后不参与自动择优（例如排除「香港」以避开部分 AI 服务限制）。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Excluded regions are skipped by auto-select (e.g., exclude Hong Kong for region-gated services)."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "除外した地域は自動選択の対象外になります（地域制限サービスの回避など）。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "關閉後不參與自動擇優（例如排除「香港」以避開部分 AI 服務限制）。"
-          }
-        }
-      }
-    },
     "排除特定地区": {
       "extractionState": "manual",
       "localizations": {
@@ -23441,6 +23418,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "系統時區將切換為 %@（需先啟用下方 guard，斷開自動還原）。"
+          }
+        }
+      }
+    },
+    "开启后不参与自动择优（例如排除「香港」以避开部分 AI 服务限制）。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excluded regions are skipped by auto-select (e.g., exclude Hong Kong for region-gated services)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "除外した地域は自動選択の対象外になります（地域制限サービスの回避など）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟後不參與自動擇優（例如排除「香港」以避開部分 AI 服務限制）。"
           }
         }
       }
