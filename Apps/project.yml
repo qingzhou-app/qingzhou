@@ -52,7 +52,9 @@ settings:
     # build 32–38 = TCP 物理接口 DNS、月度域名流量排行、无节点直连与会话/日度统计、
     #               build 38 双栈 FakeDNS + tun-in TCP/UDP DNS 拦截（待真机终验）；
     #               master/teamwork 合并 feat/split-exit（分流方案 + 断网开关 + M1–M4 加固重构）。
-    CURRENT_PROJECT_VERSION: "38"
+    # build 39 = 「断网开关」新手说明与命令卡片排版、次级页面「静海玻璃」UI 收尾、
+    #            设置页新手友好分层重构、60fps 轻舟波形踏浪动效、Release 合规收口。
+    CURRENT_PROJECT_VERSION: "39"
     # 调试期间用自动签名 + 你自己的 Personal Team
     CODE_SIGN_STYLE: Automatic
 

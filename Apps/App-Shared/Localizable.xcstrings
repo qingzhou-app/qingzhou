@@ -23444,6 +23444,144 @@
           }
         }
       }
+    },
+    "什么是断网开关（Kill Switch）？": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What is the Kill Switch?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キルスイッチとは？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "什麼是斷網開關（Kill Switch）？"
+          }
+        }
+      }
+    },
+    "当 VPN 意外断开或切换中断时，系统防火墙会立即拦断所有普通外网流量，防止真实 IP 在无保护时暴露。不影响局域网，恢复 VPN 或执行「解除拦截」即可恢复上网。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If VPN drops or disconnects unexpectedly, the macOS firewall blocks regular internet traffic immediately to prevent real IP leaks while keeping LAN reachable. Reconnect VPN or run Disable Block to restore access."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VPN が予期せず切断された際、システムファイアウォールが通常の外部通信を即時遮断し、実 IP の漏洩を防ぎます。LAN 通信は維持され、VPN 再接続または解除コマンドで復旧します。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "當 VPN 意外中斷或切換中止時，系統防火牆會立即攔斷所有一般外網流量，防止真實 IP 在無保護時外洩。不影響區網，恢復 VPN 或執行「解除攔截」即可恢復上網。"
+          }
+        }
+      }
+    },
+    "首次使用执行，安装中继与守护进程，不会拦截网络。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run once for initial setup to install the relay and daemon without blocking traffic."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "初回セットアップ時に実行し、中継と常駐サービスを導入します（通信は遮断しません）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "首次使用執行，安裝中繼與守護程序，不會攔截網路。"
+          }
+        }
+      }
+    },
+    "确认已开启分流与中继并能正常上网后执行。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run after enabling split-exit + root relay and verifying normal internet access."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スプリット出口と root 中継を有効にし、通信できることを確認してから実行します。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認已開啟分流與中繼並能正常上網後執行。"
+          }
+        }
+      }
+    },
+    "无法上网时立即恢复普通网络，不影响正在运行的 VPN。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emergency restore for normal internet access without stopping a running VPN."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通信不能時に通常のネットワーク接続を即時復旧します（起動中の VPN は切断しません）。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法上網時立即恢復一般網路，不影響執行中的 VPN。"
+          }
+        }
+      }
+    },
+    "移除守护进程、防火墙规则并还原系统时区。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removes the daemon, clears pf rules, and restores the original timezone."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "常駐サービスと pf ルールを削除し、システム時刻設定を元に戻します。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除守護程序、防火牆規則並還原系統時區。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -1,59 +1,55 @@
-# App Store 元数据（B.5，2026-07-11 草稿）
+# App Store 元数据（1.0 (39)，2026-12-03 更新）
 
-> 上架文案的权威草稿。粘贴进 App Store Connect 前在这里改定稿——改这里，别只改 ASC（留痕）。
-> 敏感词纪律：不出现「翻墙 / 绕过审查 / 科学上网 / GFW」等词——国际区也不用，审核安全边际。
+> 上架文案的权威定稿。粘贴进 App Store Connect 前以本文件为准。
+> 敏感词纪律：不出现任何审核敏感词汇，面向国际区聚焦合规网络工具、透明路由分析与隐私保护定位。
 
 ## 通用定位
 
-一句话：**轻舟——把你自己的节点用到极致的 VPN 客户端。**
-模型：BYO（Bring Your Own）——App 不内置、不销售任何节点/服务器；用户自备订阅或分享链接。免费、无广告、无账号。
+一句话：**轻舟——把你自己的节点用到极致的原生 VPN 客户端。**
+模型：BYO（Bring Your Own）——App 不内置、不销售任何节点或服务器；用户自备订阅或分享链接。免费、无广告、无账号、无遥测。
 
 ---
 
-## iOS（ASC 已有记录：轻舟）
+## iOS（ASC 已有记录：轻舟 Qingzhou，Apple ID `6787037928`）
 
 ### 副标题（≤30 字符）
 
 - zh-Hans：`自备节点的智能 VPN 客户端`
-- en：`Smart client for your own nodes`
+- en：`Native client for your nodes`
 
-### 推广文本（≤170 字符，可随时改不用送审）
+### 推广文本（≤170 字符，可随时更新无需送审）
 
-- zh-Hans：`多维打分自动择优、零断流换节点、规则分流、广告拦截、流量与域名分析。你的节点，用到极致。`
-- en：`Multi-dimensional node scoring, seamless switching, smart rules, ad blocking, traffic insights. Your nodes, used to their fullest.`
+- zh-Hans：`静海玻璃原生设计、交互式实时流量 DAG 路径图、多维打分自动择优、零断流切节点、规则与广告拦截、月度域名流量排行。`
+- en：`Jinghai Glass UI, interactive live traffic DAG, multi-factor node scoring, seamless switching, smart rules, ad blocking, and monthly domain traffic insights.`
 
 ### 描述（zh-Hans）
 
 ```
-轻舟是一款把「你自己的节点」用到极致的 VPN 客户端。它不提供任何服务器——导入你的订阅或分享链接，剩下的交给轻舟。
+轻舟是一款把「你自己的节点」用到极致的原生 VPN 客户端。它不提供任何服务器——导入你的订阅或分享链接，剩下的交给轻舟。
+
+【静海玻璃界面与实时可观测】
+• 实时流量 DAG 路径图：直观追踪本机 TUN → 规则引擎 → 代理节点 / 直连 / 拦截的流量占比与出口归属地
+• 轻舟踏浪实时波形：60fps 平滑展示实时上下行速率与双出口公网 IP
+• 连接明细与月度域名流量排行：按代理 / 直连 / 拒绝筛选实时连接，统计每日与每月域名字节占比并一键生成规则建议
 
 【为什么选轻舟】
-• 多维打分择优：延迟、稳定性、带宽、成本（倍率）四个维度综合打分，自动选出真正好用的节点，而不是瞬时 ping 最低的那个；每个选择都能看到「为什么选它」的评分构成
-• 零断流换节点：切换节点毫秒级热替换，图标不闪、连接不断
-• 三档择优预设：速度优先 / 均衡 / 省流量，一键切换算法性格
-• 节点故障提醒：节点在使用中挂掉时收到通知，一键切换到最优替代（可选开启）
+• 多维打分择优：延迟、稳定性、带宽、成本（倍率）四维综合评分，选出真正好用的节点并展示「为什么选它」评分构成
+• 零断流换节点：运行中热替换出站节点，切换不断流、连接更平稳
+• 三档择优预设：速度优先 / 均衡 / 省流量，一键切换选路风格
+• 节点故障提醒：检测到上行正常但无下行回流时及时通知并支持首页一键切换（可选开启）
 
-【协议与订阅】
+【协议、分流与直连】
 • 支持 trojan / vmess / vless（含 REALITY）/ shadowsocks / hysteria2
-• 订阅管理：标准订阅、SIP008、Clash YAML 导入，自动识别倍率标签
-• 二维码 / 分享链接 / 剪贴板导入
+• 支持规则代理、全局代理与「无节点直连」模式，兼容双栈 FakeDNS 与 IPv6 探测
+• 订阅管理：标准订阅、SIP008、Clash YAML 导入，支持二维码 / 剪贴板导入与倍率标签识别
+• 规则分流与广告拦截：域名 / IP / GeoSite / GeoIP（支持升级完整版 Geo 库），命中追踪或广告规则即拦截
+• 智能 QUIC 策略：按协议自动放行 Hysteria2 HTTP/3 或回退稳定 TCP
 
-【分流与洞察】
-• 规则分流：域名 / IP / geo 规则，国内直连、国外代理，可自定义
-• 广告与追踪拦截：内置广告 / 追踪域名规则，命中即拒——App 内弹窗广告、埋点更少，页面更清爽、更省流量
-• 智能 QUIC 策略：自动为不同协议选择 HTTP/3 放行或回退，兼顾速度与兼容性
-• 实时流量波形、代理 / 直连占比、连接列表、域名分析与规则建议（可按直连 / 代理 / 拒绝筛选）
-
-【系统集成】
-• 主屏 / 锁屏 / 控制中心小组件，实时显示隧道真实转发状态
-• 快捷指令 + Siri、专注模式联动、实时活动（灵动岛）
-• iCloud 同步配置（可选），多设备无缝
-• 简体中文 / 繁體中文 / English / 日本語
-
-【隐私承诺】
-• 无账号体系、无遥测、无第三方 SDK
-• 所有配置与统计数据只存在你的设备和你的 iCloud
-• 流量分析全部在设备端完成
+【系统集成与隐私】
+• 主屏 / 锁屏 / 控制中心小组件与灵动岛实时活动
+• 快捷指令 + Siri、专注模式联动；四语完整适配（简体中文 / 繁體中文 / English / 日本語）
+• iCloud Drive 配置镜像：默认同步订阅、节点、规则与设置（不含访问历史），可随时关闭或从历史版本手动恢复
+• 无账号体系、无遥测、无第三方 SDK；全部流量统计与分析仅留在你的设备本地
 
 重要说明：轻舟是网络工具客户端，不提供任何 VPN 节点服务，需要你自备服务器或订阅。
 ```
@@ -61,37 +57,33 @@
 ### 描述（en）
 
 ```
-Qingzhou is a VPN client that makes the most of YOUR nodes. It ships with no servers — import your subscription or share links, and let Qingzhou do the rest.
+Qingzhou is a native VPN client built to get the most out of YOUR own servers. It includes no servers — import your subscription or node links and let Qingzhou handle the rest.
 
-WHY QINGZHOU
-• Multi-dimensional node scoring: latency, stability, bandwidth and cost are scored together to pick the node that is actually good — not just the lowest instant ping. Every pick comes with a transparent "why chosen" score breakdown
-• Seamless switching: nodes are hot-swapped in milliseconds with zero downtime
-• Three presets: Speed / Balanced / Data-saver — switch the algorithm's personality in one tap
-• Node failure alerts: get notified when the current node dies mid-use and switch to the best alternative in one tap (opt-in)
+OBSERVABILITY & JINGHAI GLASS UI
+• Interactive Live Traffic DAG: inspect real-time traffic split across Local TUN, Rules Engine, Proxy Node, Direct Egress, and Blocked targets along with exit geolocation
+• 60fps Traffic Waveform: smooth upload/download throughput curve and dual physical/tunnel public IP verification
+• Connections & Monthly Domain Rankings: filter live connections by proxy, direct, or blocked routes, track daily/monthly domain usage, and add custom rules in one tap
 
-PROTOCOLS & SUBSCRIPTIONS
+SMART NODE SELECTION
+• Multi-dimensional scoring: combines latency, stability, observed throughput, and multiplier cost — complete with transparent score breakdowns
+• Seamless hot-switching: swaps outbound nodes mid-session without tearing down your active tunnel
+• Three profiles: Speed, Balanced, and Data Saver presets
+• Failover alert: optional notification when outbound traffic stalls so you can switch immediately from Home
+
+PROTOCOLS, SUBSCRIPTIONS & ROUTING
 • trojan / vmess / vless (incl. REALITY) / shadowsocks / hysteria2
-• Subscriptions: standard, SIP008, Clash YAML import, automatic rate-multiplier parsing
-• Import via QR code, share links, or clipboard
+• Rule, Global, and Node-Free Direct modes with dual-stack FakeDNS and optional IPv6-only DoH probing
+• Standard subscriptions, SIP008, Clash YAML, QR codes, clipboard links, and multiplier tag parsing
+• Custom + remote routing rules with built-in ad/tracker blocking and full Geo database upgrades
+• Smart QUIC policy: automatically negotiates HTTP/3 for Hysteria2 while protecting TCP stability
 
-ROUTING & INSIGHTS
-• Rule-based routing: domain / IP / geo rules, fully customizable
-• Ad & tracker blocking: built-in ad / tracker domain rules — matched requests are rejected, so in-app pop-up ads and telemetry get cut for cleaner, lighter browsing
-• Smart QUIC policy: automatically allows HTTP/3 or falls back per protocol, balancing speed and compatibility
-• Live traffic waveform, proxy/direct split, connection list, domain analytics with rule suggestions (filterable by direct / proxy / reject)
+SYSTEM INTEGRATION & PRIVACY
+• Home Screen, Lock Screen, and Control Center widgets plus Live Activities
+• Shortcuts + Siri and Focus filter automation; localized in English, Simplified Chinese, Traditional Chinese, and Japanese
+• iCloud Drive Configuration Mirror: enabled by default for subscriptions, nodes, rules, and settings (excluding traffic history), with manual version restore and one-tap opt-out
+• No accounts, no telemetry, no third-party SDKs — traffic analytics stay strictly on-device
 
-SYSTEM INTEGRATION
-• Home Screen / Lock Screen / Control Center widgets showing the tunnel's real forwarding state
-• Shortcuts + Siri, Focus filters, Live Activities
-• Optional iCloud sync across devices
-• English / 简体中文 / 繁體中文 / 日本語
-
-PRIVACY
-• No accounts, no telemetry, no third-party SDKs
-• Your configs and stats live only on your device and your iCloud
-• All traffic analysis happens on-device
-
-Note: Qingzhou is a client tool. It does not provide any VPN service — you need your own servers or subscription.
+Note: Qingzhou is a pure client utility. It does not operate or provide any VPN servers.
 ```
 
 ### 关键词（≤100 字符/语言，逗号分隔不加空格）
@@ -101,57 +93,54 @@ Note: Qingzhou is a client tool. It does not provide any VPN service — you nee
 
 ### What's New（1.0）
 
-- zh-Hans：`轻舟 1.0 首航。多协议支持、多维打分择优、零断流切换、规则分流、广告拦截、流量与域名分析、小组件全家桶。`
-- en：`Maiden voyage. Multi-protocol support, smart node scoring, seamless switching, rule-based routing, ad blocking, traffic insights, and a full set of widgets.`
+- zh-Hans：`轻舟 1.0 首航：静海玻璃全新界面、交互式实时流量 DAG 路径图、多维打分择优、零断流切换、月度域名流量分析、无节点直连与双栈 FakeDNS 支持。`
+- en：`Maiden voyage 1.0: Jinghai Glass design, interactive live traffic DAG, multi-factor node scoring, seamless switching, monthly domain insights, direct mode, and dual-stack FakeDNS.`
 
 ### App Review 备注（送审信息 → 备注栏）
 
 ```
 This is a BYO (bring-your-own-server) VPN client built on the open-source xray-core.
-- The app ships with NO servers and sells NO service. Users import their own subscription/nodes.
-- No account system; no IAP; free app.
-- Uses NEPacketTunnelProvider (Network Extension entitlement approved on this team).
-- For review, use the test subscription below (a private test server we operate solely for review):
-  [用户 TODO：提供一条稳定的测试订阅 URL 或 3 个测试节点分享链接]
-- Steps: 添加订阅 → 选择节点 → 开启开关 → Safari 打开任意网页验证连通。
-- Privacy: no data collected (matches App Privacy declaration).
+- The app ships with NO servers and sells NO service. Users import their own subscription or node links.
+- No account system; no IAP; completely free.
+- Uses NEPacketTunnelProvider (Network Extension entitlement enabled on org team UK7MME38H9).
+- For review testing, please import the dedicated private review node/subscription below:
+  [用户 TODO：填写一条审核期全程保活的测试订阅 URL 或 3 个稳定节点分享链接]
+- Verification steps: Open 订阅 (Subscriptions) or 节点 (Nodes) -> paste link -> return to 首页 (Home) -> toggle VPN ON -> verify public IP & open any webpage in Safari.
+- Privacy: No data collected (matches App Privacy declaration & PrivacyInfo.xcprivacy).
 ```
 
 ### App Privacy / 其他
 
-- App Privacy：**Data Not Collected**（无账号/无遥测/无三方 SDK，如实勾选）
-- 年龄分级 4+；类目：工具 Utilities（副类目 生产力 可选）
-- EU DSA：非交易商（首发不勾欧盟分发，已拍板）
-- 隐私政策 URL：GitHub Pages 的 PRIVACY.md（**待部署**，用户侧 TODO）
+- **App Privacy**：**Data Not Collected**（无账号 / 无遥测 / 无三方 SDK）
+- **年龄分级**：**17+**（与 `docs/PRIVACY.md` §6 及 `docs/APP_STORE_STEP_BY_STEP.md` §4.2 一致）
+- **类别**：工具（Utilities）
+- **加密合规**：`ITSAppUsesNonExemptEncryption = false`（已写入 `Apps/project.yml` & `Info.plist`）
+- **EU DSA**：非交易商，首发上架地区建议**暂不勾选欧盟区**且**不勾选中国大陆**
+- **隐私政策 URL**：`https://qingzhou-app.github.io/qingzhou/PRIVACY`（需确认仓库 public + GitHub Pages 已启用）
 
 ---
 
-## macOS（新记录待创建，「轻舟」名已被占）
+## macOS（后续单独建 ASC 记录或 Developer ID 分发）
 
 - Bundle ID：`com.sbraveyoung.qingzhou.mac`
-- **App 名称候选**（ASC 全球唯一，建议按序试）：
-  1. `轻舟 VPN`（最直白，检索友好）
-  2. `轻舟 Qingzhou`（双语并置，品牌一致）
-  3. `轻舟·自航`（品牌向，需教育成本）
-  4. `Qingzhou VPN`（纯英文兜底）
-- 副标题/描述/关键词：**复用 iOS 文案**，另加一段 macOS 专属功能：
+- **App 名称候选**（ASC 全球唯一）：`轻舟 VPN` / `轻舟 Qingzhou` / `轻舟·自航` / `Qingzhou VPN`
+- 副标题/描述/关键词：**复用 iOS 文案**，另附 macOS 专属特性：
 
 ```
 【macOS 专属】
+• 双出口多跳分流（国内直连，海外经跳板→固定出口）与可视化多跳 DAG 拓扑
+• 可选 pf 防泄露断网保护面板（配套本地 guard 工具）与随出口自动切换系统时区
 • 打开指定 App 自动连接、全部退出自动断开
-• 来源 App 标注：看清每条连接来自哪个应用（可选开启，系统扩展）
-• 菜单栏 / 通知中心小组件
+• 菜单栏实时开关状态与通知中心小组件
 ```
 
-（en 对应：`MACOS EXTRAS: auto-connect when chosen apps launch; per-connection source-app attribution (opt-in, system extension); menu bar & Notification Center widgets`）
-
-- 截图规格：16:10，2880×1800 或 2560×1600（**待截**，iOS v2 定稿后照做一套）
+（en 对应：`MACOS EXTRAS: dual-exit multi-hop split routing with live DAG visualization; optional pf kill-switch companion & exit timezone sync; auto-connect on app launch; menu bar controls & Notification Center widgets.`）
 
 ---
 
-## 用户侧 TODO 清单（元数据相关）
+## 提交前待用户完成清单
 
-1. 审核用测试订阅/节点（3 个稳定节点，审核期保活）→ 填进 Review 备注
-2. PRIVACY.md 生效日期 + GitHub Pages 部署 → 得到隐私政策 URL
-3. macOS ASC 记录创建（名字从候选里选）
-4. Support URL（GitHub repo 或 Pages 均可）
+1. 提供一条审核期保活的测试订阅或 3 个测试节点链接 → 填入 ASC App Review 备注。
+2. 确认 GitHub Pages（`main /docs`）已开启并可访问 `docs/PRIVACY.md`（若仓库目前为 private，按审核需要转为 public 或托管隐私页）。
+3. 确认是否需要先执行 `./scripts/build-libxray.sh` 将最新 Go 补丁重编进 `Frameworks/LibXray.xcframework`，再归档上传 `1.0 (39)` 至 TestFlight / App Store Connect。
+4. 在 Apple Developer / Xcode 确认 `Apple Distribution` 签名证书就位，并在 ASC 补齐截图、17+ 分级与审核备注后点击提交审核。

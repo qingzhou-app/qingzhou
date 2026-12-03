@@ -1,7 +1,7 @@
 # 轻舟 隐私政策 / Qingzhou Privacy Policy
 
 > 生效日期 / Effective Date：2026-07-03
-> 最后更新 / Last Updated：2026-12-02
+> 最后更新 / Last Updated：2026-12-03
 
 ---
 
@@ -9,7 +9,7 @@
 
 ### 一、我们是谁
 
-「轻舟」(以下简称"本应用")是一款帮助用户管理代理节点订阅、本地路由规则与发起系统 VPN 连接的工具型应用。开发者为个人开发者 `sbraveyoung`(以下简称"我们")。
+「轻舟」(以下简称"本应用")是一款帮助用户管理代理节点订阅、本地路由规则与发起系统 VPN 连接的工具型应用。开发者为 `Beijing Xiangshui Zhouxing Technology Co., Ltd.`（轻舟 / Qingzhou 团队，以下简称"我们"）。
 
 我们**不运营任何代理节点服务**,本应用仅是一个客户端工具,所有代理节点由你自己提供。
 
@@ -91,7 +91,7 @@ GitHub Issues: https://github.com/qingzhou-app/qingzhou/issues
 
 ### 1. Who we are
 
-Qingzhou (the "App") is a utility tool that helps users manage proxy subscription URLs, local routing rules, and establish system VPN connections. It is developed by an individual developer (`sbraveyoung`).
+Qingzhou (the "App") is a utility tool that helps users manage proxy subscription URLs, local routing rules, and establish system VPN connections. It is developed and published by `Beijing Xiangshui Zhouxing Technology Co., Ltd.` (the Qingzhou team).
 
 **We operate no proxy servers.** The App is purely a client tool; the nodes are entirely supplied by you.
 

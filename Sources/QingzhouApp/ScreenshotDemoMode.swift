@@ -22,7 +22,11 @@ import QingzhouCore
 @MainActor
 enum ScreenshotDemoMode {
     static var isActive: Bool {
+        #if DEBUG
         ProcessInfo.processInfo.arguments.contains("-qz-screenshot")
+        #else
+        false
+        #endif
     }
 
     /// `-qz-tab` 的原始值（node-detail / analysis 等复合场景要区分，不止映射 tab）。
