@@ -174,7 +174,6 @@ jobs:
             <key>method</key><string>developer-id</string>
             <key>teamID</key><string>${TEAM_ID}</string>
             <key>signingStyle</key><string>automatic</string>
-            <key>signingCertificate</key><string>Developer ID Application</string>
           </dict></plist>
           EOF
 
@@ -184,7 +183,7 @@ jobs:
               -destination 'generic/platform=macOS' -archivePath "${ARCHIVE_PATH}" \
               -allowProvisioningUpdates \
               -authenticationKeyPath "${ASC_KEY_PATH}" -authenticationKeyID "${ASC_KEY_ID}" -authenticationKeyIssuerID "${ASC_ISSUER_ID}" \
-              DEVELOPMENT_TEAM="${TEAM_ID}" CODE_SIGN_IDENTITY="Developer ID Application" \
+              DEVELOPMENT_TEAM="${TEAM_ID}" \
               OTHER_CODE_SIGN_FLAGS="--keychain ${SIGNING_KEYCHAIN}"
             xcodebuild -exportArchive \
               -archivePath "${ARCHIVE_PATH}" -exportPath "${EXPORT_PATH}" -exportOptionsPlist "${PLIST_PATH}" \
@@ -194,7 +193,7 @@ jobs:
             xcodebuild archive \
               -project Apps/Qingzhou.xcodeproj -scheme Qingzhou-macOS -configuration Release \
               -destination 'generic/platform=macOS' -archivePath "${ARCHIVE_PATH}" \
-              DEVELOPMENT_TEAM="${TEAM_ID}" CODE_SIGN_IDENTITY="Developer ID Application" \
+              DEVELOPMENT_TEAM="${TEAM_ID}" \
               OTHER_CODE_SIGN_FLAGS="--keychain ${SIGNING_KEYCHAIN}"
             xcodebuild -exportArchive \
               -archivePath "${ARCHIVE_PATH}" -exportPath "${EXPORT_PATH}" -exportOptionsPlist "${PLIST_PATH}"
