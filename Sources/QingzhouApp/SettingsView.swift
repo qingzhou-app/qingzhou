@@ -36,9 +36,9 @@ enum SettingsCategory: String, CaseIterable, Identifiable, Hashable, Sendable {
             return "自动择优、测速偏好与地区筛选"
         case .advanced:
             #if os(macOS)
-            return "QUIC 策略、分流、断网保护与规则"
+            return "QUIC 策略、分流、断网保护、远程控制与规则"
             #else
-            return "QUIC 策略、IPv6 探测、规则与 Geo"
+            return "QUIC 策略、IPv6 探测、遥控 Mac、规则与 Geo"
             #endif
         case .diagnostics:
             return "扩展内存、日志级别与版本信息"
@@ -164,6 +164,7 @@ public struct SettingsView: View {
                         showListsSheet: $showSplitExitListsSheet,
                         showPolicyGroupsSheet: $showPolicyGroupsSheet
                     )
+                    SettingsRemoteControlSection(state: state)
                     SettingsGuardSection()
                     SettingsRuleSourceSection(state: state)
                     SettingsGeoDataSection(state: state)
@@ -317,6 +318,38 @@ public struct SettingsView: View {
                     Label("默认参数已针对日常使用优化，普通用户通常无需修改。", systemImage: "checkmark.seal.fill")
                         .font(.caption)
                         .foregroundStyle(palette.connected)
+                }
+                Section {
+                    NavigationLink {
+                        RemoteControlView(state: state)
+                    } label: {
+                        HStack(spacing: 12) {
+                            JinghaiSettingsIconBadge(systemImage: "desktopcomputer", color: palette.accent)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("遥控 Mac")
+                                    .font(.body)
+                                    .foregroundStyle(palette.primaryText)
+                                Text("局域网或 Tailscale 下远程启停与救网")
+                                    .font(.caption2)
+                                    .foregroundStyle(palette.secondaryText)
+                                    .lineLimit(1)
+                            }
+                            Spacer(minLength: 8)
+                            Text(state.pairedMacPeers.isEmpty
+                                ? L("未配对")
+                                : L("已配对 \(state.pairedMacPeers.count) 台"))
+                                .font(.caption)
+                                .foregroundStyle(palette.secondaryText)
+                                .lineLimit(1)
+                        }
+                        .padding(.vertical, 2)
+                    }
+                } header: {
+                    JinghaiSectionHeader(
+                        title: "远程控制",
+                        systemImage: "iphone.radiowaves.left.and.right",
+                        color: palette.accent
+                    )
                 }
                 SettingsProxySection(state: state, scope: .advanced)
                 SettingsRuleSourceSection(state: state)

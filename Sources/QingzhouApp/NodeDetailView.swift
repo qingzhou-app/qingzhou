@@ -263,16 +263,65 @@ public struct NodeDetailView: View {
                     get: { draft.password ?? "" },
                     set: { draft.password = $0.isEmpty ? nil : $0 }
                 ))
+            case .wireguard:
+                SecureField("私钥 (PrivateKey)", text: Binding(
+                    get: { draft.password ?? "" },
+                    set: { draft.password = $0.isEmpty ? nil : $0 }
+                ))
+                .font(.caption.monospaced())
+                TextField("对端公钥 (PublicKey)", text: Binding(
+                    get: { draft.parameters["publickey"] ?? "" },
+                    set: { draft.parameters["publickey"] = $0.isEmpty ? nil : $0 }
+                ))
+                .font(.caption.monospaced())
+                SecureField("预共享密钥（可留空）", text: Binding(
+                    get: { draft.parameters["presharedkey"] ?? "" },
+                    set: { draft.parameters["presharedkey"] = $0.isEmpty ? nil : $0 }
+                ))
+                .font(.caption.monospaced())
+                TextField("本地地址 (CIDR，逗号分隔)", text: Binding(
+                    get: { draft.parameters["address"] ?? "" },
+                    set: { draft.parameters["address"] = $0.isEmpty ? nil : $0 }
+                ))
+                .font(.caption.monospaced())
+                TextField("MTU（默认 1280）", text: Binding(
+                    get: { draft.parameters["mtu"] ?? "" },
+                    set: { draft.parameters["mtu"] = $0.isEmpty ? nil : $0 }
+                ))
+                .font(.caption.monospaced())
+                TextField("Reserved（可选，如 1,2,3）", text: Binding(
+                    get: { draft.parameters["reserved"] ?? "" },
+                    set: { draft.parameters["reserved"] = $0.isEmpty ? nil : $0 }
+                ))
+                .font(.caption.monospaced())
+                TextField("KeepAlive 秒（可留空）", text: Binding(
+                    get: { draft.parameters["keepalive"] ?? "" },
+                    set: { draft.parameters["keepalive"] = $0.isEmpty ? nil : $0 }
+                ))
+                .font(.caption.monospaced())
             }
         }
     }
 
+    private static let dedicatedWireGuardKeys: Set<String> = [
+        "publickey", "presharedkey", "address", "mtu", "reserved", "keepalive"
+    ]
+
+    private var visibleParameterEntries: [(key: String, value: String)] {
+        draft.parameters
+            .filter { entry in
+                guard draft.protocolType == .wireguard else { return true }
+                return !Self.dedicatedWireGuardKeys.contains(entry.key)
+            }
+            .sorted(by: { $0.key < $1.key })
+    }
+
     private var parametersSection: some View {
         Section("传输参数") {
-            if draft.parameters.isEmpty {
+            if visibleParameterEntries.isEmpty {
                 Text("无").foregroundStyle(.secondary).font(.caption)
             } else {
-                ForEach(draft.parameters.sorted(by: { $0.key < $1.key }), id: \.key) { entry in
+                ForEach(visibleParameterEntries, id: \.key) { entry in
                     HStack {
                         Text(entry.key).font(.caption.monospaced()).foregroundStyle(.secondary)
                             .frame(width: 90, alignment: .leading)

@@ -49,7 +49,7 @@ struct SettingsProxySection: View {
                         Text("强制开启").tag(QUICPolicy.alwaysBlock)
                         Text("强制关闭").tag(QUICPolicy.neverBlock)
                     }
-                    Text("建议保持「自动」：仅 Hysteria2 节点尝试 HTTP/3，其余走稳定 TCP。")
+                    Text("建议保持「自动」：仅 Hysteria2 / WireGuard 等原生 UDP 节点尝试 HTTP/3，其余走稳定 TCP。")
                         .font(.caption2).foregroundStyle(palette.secondaryText)
                     // 当前 QUIC 运行态（隧道开着才显示）—— auto 档的「放行→实测→通过/改挡」过程见 docs/QUIC.md §9。
                     if let quicStatus = state.quicRuntimeStatus {

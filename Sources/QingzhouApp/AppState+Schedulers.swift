@@ -26,6 +26,10 @@ extension AppState {
         #if os(macOS)
         // 「打开 App 自动连」监听器随 app 启动就位（之后由 settings 副作用保持同步）
         syncAppLaunchWatcher()
+        if remoteControlServerConfig.enabled && NSClassFromString("XCTestCase") == nil {
+            refreshRemoteControlNetworkAddresses()
+            startRemoteControlServerIfNeeded()
+        }
         #endif
         // 与系统实际 VPN 状态对齐：隧道扩展是独立进程，主 App 被杀重开（或替换安装）后
         // 它可能还在跑 —— isVPNRunning 初值 false 会让开关错误显示「关闭」，实际流量仍在代理。
@@ -60,6 +64,10 @@ extension AppState {
         schedulersStarted = false
         measurementNetworkObserver.stop()
         stopObservingVPNStatus()
+        #if os(macOS)
+        stopRemoteControlServer()
+        #endif
+        disconnectRemotePeer()
         schedulerTask?.cancel()
         schedulerTask = nil
         updateCheckTask?.cancel()
@@ -199,6 +207,23 @@ extension AppState {
                 WidgetRefresher.reload()
                 logger.debug("NEVPNStatus → \(status.description)，已触发小组件刷新", category: "widget")
             }
+            // "traffic-stats" 与 "tunnel-session" 必须与 XrayCore.TunnelAppGroup 一致（两模块互不依赖）
+            let freshStats: TrafficStats? = {
+                guard let stats = AppGroupStorage.read(TrafficStats.self, from: "traffic-stats"),
+                      abs(stats.sampledAt.timeIntervalSinceNow) <= 3 else { return nil }
+                return stats
+            }()
+            let sessionInfo = AppGroupStorage.read(TunnelSessionInfo.self, from: "tunnel-session")
+            let hasActiveSession = sessionInfo != nil && sessionInfo?.stoppedAt == nil
+            if reconcilePollingVPNStatus(
+                systemStatus: status,
+                hasFreshTraffic: freshStats != nil,
+                hasActiveSession: hasActiveSession
+            ) {
+                Task { @MainActor [weak self] in
+                    await self?.refreshVPNStatusFromSystem(reloadPreferences: true)
+                }
+            }
             if Date().timeIntervalSince(domainTrafficReadAt) >= 10 {
                 domainTrafficReadAt = Date()
                 await refreshDomainTrafficHistory()
@@ -206,9 +231,7 @@ extension AppState {
             expireBandwidthObservations()
             syncAutoStopState()   // 定时关闭：刷新倒计时 + 识别「扩展已按定时自停」
             syncTunnelMemory()    // 扩展内存观测：读快照 + 新增告警转写进主 App 日志
-            // "traffic-stats" 必须与 XrayCore.TunnelAppGroup.trafficStatsName 一致（两模块互不依赖）
-            if let stats = AppGroupStorage.read(TrafficStats.self, from: "traffic-stats"),
-               abs(stats.sampledAt.timeIntervalSinceNow) <= 3 {   // 只接受新鲜样本，避免旧文件
+            if let stats = freshStats {
                 ingestTrafficStats(stats)
                 staleSeconds = 0
             } else {
@@ -230,6 +253,11 @@ extension AppState {
             } else if outboundStats != nil {
                 outboundStats = nil
             }
+            #if os(macOS)
+            if remoteControlServer?.status.connectedClientCount ?? 0 > 0 {
+                broadcastRemoteSnapshotIfNeeded()
+            }
+            #endif
         }
     }
 }

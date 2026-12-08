@@ -13,6 +13,7 @@ import QingzhouCore
 
 @main
 struct VPNiOSApp: App {
+    @Environment(\.scenePhase) private var scenePhase
     @State private var state: AppState = AppState(
         logger: Logger(capacity: 5000, minimumLevel: .debug)
     )
@@ -23,6 +24,13 @@ struct VPNiOSApp: App {
                 .preferredColorScheme(colorScheme(for: state.settings.theme))
                 .environment(\.locale, LocaleResolver.locale(for: state.effectiveLanguage))
                 .environment(\.timeZone, state.displayTimeZone)
+                .onChange(of: scenePhase) { _, newPhase in
+                    if newPhase == .active {
+                        Task { await state.refreshVPNStatusFromSystem(reloadPreferences: true) }
+                    } else {
+                        state.disconnectRemotePeer()
+                    }
+                }
                 .task {
                     #if DEBUG
                     if CommandLine.arguments.contains("--qz-acceptance-record") { AcceptanceTrace.begin() }

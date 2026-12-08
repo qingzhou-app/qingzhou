@@ -15,6 +15,7 @@ public struct HomeView: View {
     #if os(iOS)
     /// iOS 上「连接」不再占 tab（tab 收敛到 5 个），从流量卡的入口 push 进来。
     @State private var showConnections = false
+    @State private var showRemoteControl = false
     #endif
 
     private var palette: JinghaiPalette { JinghaiPalette(colorScheme: colorScheme) }
@@ -82,8 +83,23 @@ public struct HomeView: View {
             Text(msg)
         }
         #if os(iOS)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    showRemoteControl = true
+                } label: {
+                    Image(systemName: "desktopcomputer")
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("遥控 Mac")
+            }
+        }
         .navigationDestination(isPresented: $showConnections) {
             ConnectionsView(state: state)
+        }
+        .navigationDestination(isPresented: $showRemoteControl) {
+            RemoteControlView(state: state)
         }
         // App Store 截图 demo 钩子（-qz-screenshot 才可达）：连接明细 / 域名分析都挂在
         // 首页入口之后，自动替用户走一步 push —— 与真实点「查看连接明细」到达的状态一致。

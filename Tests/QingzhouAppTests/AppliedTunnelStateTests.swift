@@ -198,4 +198,74 @@ final class AppliedTunnelStateTests: XCTestCase {
         XCTAssertNil(state.appliedTunnelConfiguration)
         XCTAssertEqual(XCTWaiter.wait(for: [contradicted], timeout: 0.1), .completed)
     }
+
+    func testProviderConfigurationAndTestNodeMessagePropagateBypassTailscaleControl() throws {
+        let node = Node(name: "A", protocolType: .trojan, host: "a.example", port: 443, password: "pw")
+        let disabled = try VPNTunnelManager.makeProviderConfiguration(
+            node: node, mode: .rule, shareLink: "", bypassTailscaleControl: false
+        )
+        XCTAssertEqual((disabled.providerConfig["bypassTailscaleControl"] as? NSNumber)?.boolValue, false)
+
+        let enabled = try VPNTunnelManager.makeProviderConfiguration(
+            node: node, mode: .global, shareLink: "", bypassTailscaleControl: true
+        )
+        XCTAssertEqual((enabled.providerConfig["bypassTailscaleControl"] as? NSNumber)?.boolValue, true)
+
+        let manager = VPNTunnelManager()
+        XCTAssertNil(manager.makeTestNodeMessage(node: node, mode: .rule, shareLink: "")["bypassTailscaleControl"])
+        XCTAssertEqual(
+            manager.makeTestNodeMessage(node: node, mode: .rule, shareLink: "", bypassTailscaleControl: true)["bypassTailscaleControl"],
+            "true"
+        )
+        XCTAssertEqual(
+            manager.makeTestNodeMessage(node: node, mode: .rule, shareLink: "", bypassTailscaleControl: false)["bypassTailscaleControl"],
+            "false"
+        )
+    }
+
+    func testEffectiveBypassTailscaleControlAndInPlaceSwitchGating() {
+        let state = makeState()
+        XCTAssertFalse(state.effectiveBypassTailscaleControlForTunnel)
+
+        state.remoteControlServerConfig = RemoteControlServerConfig(enabled: true, tailscaleControlBypassEnabled: true)
+        #if os(macOS)
+        XCTAssertTrue(state.effectiveBypassTailscaleControlForTunnel)
+
+        state.settings.splitExitEnabled = true
+        state.settings.guardRelayEnabled = false
+        XCTAssertTrue(state.effectiveBypassTailscaleControlForTunnel)
+
+        state.settings.guardRelayEnabled = true
+        XCTAssertFalse(state.effectiveBypassTailscaleControlForTunnel, "断网开关激活时必须强制抑制 Tailscale 控制面逃生")
+
+        state.settings.guardRelayEnabled = false
+        state.remoteControlServerConfig.tailscaleControlBypassEnabled = false
+        XCTAssertFalse(state.effectiveBypassTailscaleControlForTunnel)
+        #else
+        XCTAssertFalse(state.effectiveBypassTailscaleControlForTunnel)
+        #endif
+
+        let node = Node(name: "A", protocolType: .trojan, host: "a.example", port: 443, password: "pw")
+        let legacyApplied = AppliedTunnelConfiguration(node: node, mode: .rule, blockQUIC: true)
+        XCTAssertTrue(AppState.canSwitchNodeInPlace(
+            scope: .nodeOnly, hasSplitExit: false, applied: legacyApplied,
+            targetMode: .rule, targetBlockQUIC: true, targetBypassTailscaleControl: false
+        ))
+        XCTAssertFalse(AppState.canSwitchNodeInPlace(
+            scope: .nodeOnly, hasSplitExit: false, applied: legacyApplied,
+            targetMode: .rule, targetBlockQUIC: true, targetBypassTailscaleControl: true
+        ))
+
+        let bypassApplied = AppliedTunnelConfiguration(
+            node: node, mode: .global, blockQUIC: true, bypassTailscaleControl: true
+        )
+        XCTAssertTrue(AppState.canSwitchNodeInPlace(
+            scope: .nodeOnly, hasSplitExit: false, applied: bypassApplied,
+            targetMode: .global, targetBlockQUIC: true, targetBypassTailscaleControl: true
+        ))
+        XCTAssertFalse(AppState.canSwitchNodeInPlace(
+            scope: .nodeOnly, hasSplitExit: false, applied: bypassApplied,
+            targetMode: .global, targetBlockQUIC: true, targetBypassTailscaleControl: false
+        ))
+    }
 }

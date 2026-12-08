@@ -105,6 +105,10 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     /// 默认 true（缺字段/旧配置也阻断，QUIC 经代理普遍不通，见 XrayConfigComposer / docs/QUIC.md）。
     var blockQUIC = true
 
+    /// 允许 Tailscale 控制面（domain:tailscale.com / domain:tailscale.io）直连逃生，
+    /// 避免代理节点挂死时阻断远程控制通道（分流 + guardRelay 时抑制）。
+    var bypassTailscaleControl = false
+
     /// 分流方案的两个节点：出口（住宅 SOCKS5）+ 跳板。nil = 未启用分流，走原有单节点路径。
     ///
     /// 存在这里是因为 reconfigure / performTest 需要在不重新读 providerConfiguration 的
@@ -191,6 +195,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         let autoStopSeconds = (providerConfig?["autoStopSeconds"] as? NSNumber)?.doubleValue ?? 0
         // 阻断 QUIC（reject UDP 443）：缺字段/旧配置默认 true。存实例属性供 reconfigure/performTest 复用。
         self.blockQUIC = providerConfig?["blockQUIC"] as? Bool ?? true
+        self.bypassTailscaleControl = ((providerConfig?["bypassTailscaleControl"] as? NSNumber)?.boolValue
+            ?? (providerConfig?["bypassTailscaleControl"] as? Bool)) ?? false
         self.autoFailoverAlertEnabled = ((providerConfig?["autoFailoverAlert"] as? NSNumber)?.boolValue
             ?? (providerConfig?["autoFailoverAlert"] as? Bool)) ?? false
         // 用户规则（自定义 + 远程）：内联压缩 Data，超大规则集降级为 App Group 文件路径
@@ -251,7 +257,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                     hasFullGeoIP: geo.isFull,
                     metricsPort: self.metricsPort,
                     publicIPPort: publicIPPort.withLock { $0 },
-                    blockQUIC: self.blockQUIC
+                    blockQUIC: self.blockQUIC,
+                    bypassTailscaleControl: self.bypassTailscaleControl
                 )
             }
         } catch {
@@ -266,6 +273,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: "127.0.0.1")
         let ipv4 = NEIPv4Settings(addresses: ["10.0.10.1"], subnetMasks: ["255.255.255.0"])
         ipv4.includedRoutes = [NEIPv4Route.default()]
+        // Tailscale 私网段（100.64.0.0/10）永久绕过 TUN，防止节点挂死时阻塞远程救网通道。
+        ipv4.excludedRoutes = [NEIPv4Route(destinationAddress: "100.64.0.0", subnetMask: "255.192.0.0")]
         settings.ipv4Settings = ipv4
         // ⚠️ 必须同时接管 IPv6，否则 iOS 上会「连上但打不开网页」（真机踩过，macOS 不明显）：
         // xray 的 FakeDNS 有 IPv6 假 IP 池（fc00::/18），AAAA 查询会返回 fc00:: 假地址。
@@ -274,6 +283,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         // 假 IPv6 也进隧道、由 xray 反查回域名代理出去。tun 自身地址取 fc00::/18 之外的 ULA。
         let ipv6 = NEIPv6Settings(addresses: ["fd00:c0de::1"], networkPrefixLengths: [64])
         ipv6.includedRoutes = [NEIPv6Route.default()]
+        // Tailscale IPv6 ULA（fd7a:115c:a1e0::/48）同步绕过 TUN。
+        ipv6.excludedRoutes = [NEIPv6Route(destinationAddress: "fd7a:115c:a1e0::", networkPrefixLength: 48)]
         settings.ipv6Settings = ipv6
         let dns = NEDNSSettings(servers: ["8.8.8.8", "1.1.1.1"])
         dns.matchDomains = [""]
@@ -297,7 +308,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                         nodeJSON: nodeJSON, mode: mode, blockQUIC: self.blockQUIC,
                         requestID: requestID,
                         rulesDigest: AppliedTunnelConfiguration.digestRules(userRules),
-                        splitExitNode: self.splitExitNodes.withLock { $0 }?.exit)
+                        splitExitNode: self.splitExitNodes.withLock { $0 }?.exit,
+                        bypassTailscaleControl: self.bypassTailscaleControl)
                     self.sessionInfo.withLock { current in
                         current = TunnelSessionInfo(startedAt: Date(), autoStopSeconds: autoStopSeconds,
                             appliedConfiguration: applied, trafficSessionID: UUID().uuidString)
@@ -516,14 +528,17 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     static func appliedConfiguration(nodeJSON: String, mode: ProxyMode,
                                      blockQUIC: Bool, requestID: UUID? = nil,
                                      rulesDigest: String? = nil,
-                                     splitExitNode: Node? = nil) -> AppliedTunnelConfiguration? {
+                                     splitExitNode: Node? = nil,
+                                     bypassTailscaleControl: Bool? = nil) -> AppliedTunnelConfiguration? {
         if let splitExitNode {
             return AppliedTunnelConfiguration(
                 node: splitExitNode, mode: .rule, blockQUIC: blockQUIC,
-                requestID: requestID, rulesDigest: rulesDigest)
+                requestID: requestID, rulesDigest: rulesDigest,
+                bypassTailscaleControl: bypassTailscaleControl)
         }
         if mode == .direct {
-            return AppliedTunnelConfiguration(directRequestID: requestID, rulesDigest: rulesDigest)
+            return AppliedTunnelConfiguration(directRequestID: requestID, rulesDigest: rulesDigest,
+                                              bypassTailscaleControl: bypassTailscaleControl)
         }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
@@ -531,7 +546,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             return nil  // 旧shareLink-only路径无法确定Node身份，明确保留未知。
         }
         return AppliedTunnelConfiguration(node: node, mode: mode, blockQUIC: blockQUIC, requestID: requestID,
-            rulesDigest: rulesDigest)
+            rulesDigest: rulesDigest, bypassTailscaleControl: bypassTailscaleControl)
     }
 
     override func handleAppMessage(_ messageData: Data, completionHandler: ((Data?) -> Void)?) {

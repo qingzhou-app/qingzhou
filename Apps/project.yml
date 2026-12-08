@@ -84,6 +84,9 @@ targets:
         # 声明为 false 后 ASC 不再每个 build 追问「Uses Non-Exempt Encryption」。
         ITSAppUsesNonExemptEncryption: false
         NSCameraUsageDescription: 扫描二维码以快速添加节点或订阅
+        NSLocalNetworkUsageDescription: 轻舟用于局域网内发现并连接你已配对的 Mac 设备
+        NSBonjourServices:
+          - _qingzhou-ctrl._tcp
         # Live Activity（灵动岛/锁屏实时活动，E.19）：主 App 用 ActivityKit 起活动、
         # widget 扩展渲染，缺这个键 Activity.request 会失败（areActivitiesEnabled 恒 false）。
         NSSupportsLiveActivities: true
@@ -177,6 +180,9 @@ targets:
         # 不要在 dock 显示，只在状态栏 —— 想要常规窗口模式把这行删掉
         # LSUIElement: true
         NSHumanReadableCopyright: Copyright © 2026
+        NSLocalNetworkUsageDescription: 轻舟用于局域网内接收已配对手机的加密控制指令
+        NSBonjourServices:
+          - _qingzhou-ctrl._tcp
         # 安装系统扩展（来源 App 标注的 content filter）时向用户展示的用途说明。
         # network_extension 类的系统扩展强制要求主 App Info.plist 有这个键，
         # 缺了激活会报 OSSystemExtensionErrorDomain #9 validationFailed。
@@ -195,6 +201,8 @@ targets:
         com.apple.security.app-sandbox: true
         # 出站网络（订阅刷新、测速等都需要）
         com.apple.security.network.client: true
+        # 入站网络（手机远程控制 Mac 监听端口必需）
+        com.apple.security.network.server: true
         # 沙箱内弹 NSSavePanel / NSOpenPanel（日志导出等）必需：
         # 缺这条 Powerbox 会静默拒绝，表现为「点了按钮面板不弹」
         com.apple.security.files.user-selected.read-write: true

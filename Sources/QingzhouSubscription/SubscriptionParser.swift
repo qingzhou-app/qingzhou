@@ -42,6 +42,18 @@ public enum SubscriptionParser {
                                        formatRecognized: true)
         }
 
+        // 再识别标准 WireGuard `.conf` 配置文件（含 [Interface] 与 [Peer] 段）
+        if WireGuardConfigParser.isWireGuardConfig(body) {
+            do {
+                let node = try WireGuardConfigParser.parse(body)
+                return SubscriptionPayload(nodes: [node], failedLines: [], userInfo: info,
+                                           formatRecognized: true)
+            } catch {
+                return SubscriptionPayload(nodes: [], failedLines: [(line: "wireguard.conf", error: error)],
+                                           userInfo: info, formatRecognized: true)
+            }
+        }
+
         let text = decodeIfBase64(body)
         let (nodes, errors) = ProxyURLParser.parseBatch(text)
         // 认定「格式已识别」的条件：解出了节点，或原文含 `://`（是链接列表，只是可能有坏行）。

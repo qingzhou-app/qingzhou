@@ -20,13 +20,28 @@ public enum NodeEncoder {
         }
         var comps = URLComponents()
         comps.scheme = node.protocolType.urlScheme
-        comps.host = node.host
+        if node.host.contains(":"), !node.host.hasPrefix("[") {
+            comps.percentEncodedHost = "[\(node.host)]"
+        } else {
+            comps.host = node.host
+        }
         comps.port = node.port
-        if !queryItems.isEmpty { comps.queryItems = queryItems }
+        if !queryItems.isEmpty {
+            if node.protocolType == .wireguard {
+                // WireGuard 公钥/预共享密钥含 `+ / =`，严格百分号编码避免第三方把 `+` 解为空格。
+                comps.percentEncodedQuery = queryItems.compactMap { item in
+                    guard let k = Self.strictEncode(item.name),
+                          let v = Self.strictEncode(item.value ?? "") else { return nil }
+                    return "\(k)=\(v)"
+                }.joined(separator: "&")
+            } else {
+                comps.queryItems = queryItems
+            }
+        }
         comps.fragment = node.name
 
         switch node.protocolType {
-        case .trojan, .hysteria2:
+        case .trojan, .hysteria2, .wireguard:
             comps.percentEncodedUser = node.password.flatMap(Self.strictEncode)
             return comps.url?.absoluteString
         case .socks5:

@@ -190,6 +190,33 @@ public final class AppState {
     #endif
     /// 当前 xray-core 版本。由 app 入口注入（QingzhouApp 库本身不依赖 XrayCore，避免拖进 380MB xcframework）。
     public var coreVersion: String?
+    /// macOS 远程控制服务端配置（Task 5 从 RemoteControlLocalStore 注入；不进 Snapshot / CloudVault）。
+    public internal(set) var remoteControlServerConfig = RemoteControlServerConfig()
+    /// macOS 远程控制服务当前运行状态。
+    public internal(set) var remoteControlServerStatus: RemoteControlServerStatus = .stopped
+    /// 本机局域网与 Tailscale 接口地址快照。
+    public internal(set) var remoteControlNetworkAddresses = RemoteControlNetworkAddresses.Snapshot(lanIPv4: nil, tailscaleIPv4: nil)
+    /// iOS 端已配对 Mac 列表（独立持久化，不进 Snapshot / CloudVault）。
+    public internal(set) var pairedMacPeers: [PairedMacPeer] = []
+    /// iOS 端当前选中的遥控目标 Mac ID。
+    public var activeRemotePeerID: UUID?
+    /// iOS 端远程控制加密客户端。
+    public let remoteControlClient = RemoteControlClient()
+    let remoteControlKeychain: any RemoteControlKeychainStore
+    let remoteControlStore: RemoteControlLocalStore
+    var remoteControlServer: RemoteControlServer?
+    var remoteControlServerToken: UUID?
+    var lastBroadcastRemoteSnapshotSignature: RemoteMacSnapshotSignature?
+    /// 传入隧道扩展的 Tailscale 控制面直连逃生开关；开启分流断网开关（guardRelay）时强制抑制。
+    var effectiveBypassTailscaleControlForTunnel: Bool {
+        #if os(macOS)
+        remoteControlServerConfig.enabled
+            && remoteControlServerConfig.tailscaleControlBypassEnabled
+            && !(settings.splitExitEnabled && settings.guardRelayEnabled)
+        #else
+        false
+        #endif
+    }
 
     /// 公网 IP / 地理信息，由 NetworkInfoService 异步填充。
     public var publicIPInfo: PublicIPInfo?
@@ -298,6 +325,15 @@ public final class AppState {
     var diagnosticGeneration = UUID()
     /// 系统 VPN 状态变化的实时监听 token（NEVPNStatusDidChange）。
     var vpnStatusObserver: NSObjectProtocol?
+    /// 系统 VPN 偏好变化的实时监听 token（NEVPNConfigurationChange）。
+    var vpnConfigChangeObserver: NSObjectProtocol?
+    /// 合并并发的系统 VPN 偏好重载请求，避免前台唤醒 / 配置通知 / 轮询重叠调用 loadAllFromPreferences。
+    var isRefreshingVPNStatus = false
+    /// 本进程正在执行 startTunnel / stopTunnel 配置落盘期间为 true，
+    /// 屏蔽自身 saveToPreferences 触发的 NEVPNConfigurationChange 回调并发覆盖 tunnelManager.manager。
+    var isApplyingTunnelChange = false
+    /// 轮询自愈触发偏好重载的节流时间戳（防止无权限或异常时每秒重复拉 nehelper）。
+    var lastVPNPreferencesReloadAt = Date.distantPast
     /// 热切换进行中又来了新的切换请求（快速连点节点）：记 pending，当前轮收尾后再跑一轮。
     /// 不并发跑两个 reapply —— stop/start 交错会打架。
     /// 热切换的范围：nodeOnly = 只换节点（mode / 规则没变，可走扩展内原地换出口，
@@ -372,11 +408,19 @@ public final class AppState {
         cloudVault: (any CloudVaultAccess)? = nil,
         geoDataManager: GeoDataManager? = nil,
         updateFetcher: (any AppStoreVersionLookup)? = nil,
-        measurementNow: @escaping @MainActor () -> Date = Date.init
+        measurementNow: @escaping @MainActor () -> Date = Date.init,
+        remoteControlKeychain: (any RemoteControlKeychainStore)? = nil
     ) {
         self.measurementNow = measurementNow
         self.logger = logger
         self.persistence = persistence
+        let rcStore = RemoteControlLocalStore(persistence: persistence)
+        self.remoteControlStore = rcStore
+        self.remoteControlKeychain = remoteControlKeychain ?? SystemRemoteControlKeychain()
+        self.remoteControlServerConfig = rcStore.loadServerConfig()
+        let loadedPeers = rcStore.loadPeers()
+        self.pairedMacPeers = loadedPeers
+        self.activeRemotePeerID = loadedPeers.first?.deviceID
         self.subscriptionFetcher = subscriptionFetcher ?? SubscriptionFetcher(logger: logger)
         self.nodeSelector = nodeSelector ?? NodeSelector(logger: logger)
         self.speedTestRunner = speedTestRunner ?? SpeedTestRunner(logger: logger)

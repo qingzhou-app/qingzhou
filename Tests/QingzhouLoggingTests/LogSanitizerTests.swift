@@ -19,4 +19,38 @@ final class LogSanitizerTests: XCTestCase {
         XCTAssertTrue(clean.contains("vless://<redacted>"))
         XCTAssertTrue(clean.contains("Normal line: tunnel started cleanly"))
     }
+
+    func testRedactsWireGuardLinksAndConfKeys() {
+        let privKey = "ERERERERERERERERERERERERERERERERERERERERERE="
+        let psk = "MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM="
+        let input = """
+        Failed wireguard://\(privKey)@engage.cloudflareclient.com:2408?publickey=IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI=#WARP
+        Retry wg://\(privKey)@1.2.3.4:51820#HomeWG
+        [Interface]
+        PrivateKey = \(privKey)
+        [Peer]
+        PresharedKey = \(psk)
+        Endpoint = 1.2.3.4:51820
+        """
+        let clean = LogSanitizer.redact(input)
+        XCTAssertFalse(clean.contains(privKey))
+        XCTAssertFalse(clean.contains(psk))
+        XCTAssertTrue(clean.contains("wireguard://<redacted>"))
+        XCTAssertTrue(clean.contains("wg://<redacted>"))
+        XCTAssertTrue(clean.contains("PrivateKey = <redacted>"))
+        XCTAssertTrue(clean.contains("PresharedKey = <redacted>"))
+        XCTAssertTrue(clean.contains("Endpoint = 1.2.3.4:51820"))
+    }
+
+    func testRedactsRemoteControlPairingURI() {
+        let input = """
+        Pairing QR scanned: qingzhou-remote://pair?v=1&id=11111111-2222-3333-4444-555555555555&name=MacBook&port=19527&secret=TOPSECRET123&ts=100.1.2.3
+        Done pairing
+        """
+        let clean = LogSanitizer.redact(input)
+        XCTAssertFalse(clean.contains("TOPSECRET123"))
+        XCTAssertFalse(clean.contains("100.1.2.3"))
+        XCTAssertTrue(clean.contains("qingzhou-remote://<redacted>"))
+        XCTAssertTrue(clean.contains("Done pairing"))
+    }
 }

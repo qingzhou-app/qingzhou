@@ -120,6 +120,35 @@
         }
       }
     },
+    "NSLocalNetworkUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qingzhou uses the local network to discover and connect to your paired devices for encrypted remote control."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qingzhou はローカルネットワークを使用してペアリング済みのデバイスを検出・接続し、暗号化されたリモート操作を行います。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轻舟用于局域网内发现并连接已配对设备，收发加密控制指令"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "輕舟用於區域網路內探索並連線已配對裝置，收發加密控制指令"
+          }
+        }
+      }
+    },
     "NSSystemExtensionUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -11,7 +11,7 @@ enum XrayLongConnectionOptions {
     static let uplinkOnlyTimeout = 5
     static let downlinkOnlyTimeout = 10
 
-    private static let udpOnlyProtocols: Set<String> = ["hysteria", "hysteria2"]
+    private static let udpOnlyProtocols: Set<String> = ["hysteria", "hysteria2", "wireguard"]
 
     /// Builds xray-core's top-level `policy` section, always setting `levels["0"]`
     /// long-connection timeouts and optionally enabling outbound stats collection.

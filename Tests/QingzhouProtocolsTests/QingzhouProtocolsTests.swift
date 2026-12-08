@@ -233,9 +233,9 @@ final class QingzhouProtocolsTests: XCTestCase {
     // MARK: - Dispatcher
 
     func testParseUnknownScheme() {
-        XCTAssertThrowsError(try ProxyURLParser.parse("wireguard://x@y:1#z")) { err in
+        XCTAssertThrowsError(try ProxyURLParser.parse("unknownproto://x@y:1#z")) { err in
             if case .unsupportedScheme(let s) = err as? ProxyURLParseError {
-                XCTAssertEqual(s, "wireguard")
+                XCTAssertEqual(s, "unknownproto")
             } else {
                 XCTFail("Wrong error: \(err)")
             }

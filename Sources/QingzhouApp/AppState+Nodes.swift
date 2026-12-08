@@ -69,9 +69,9 @@ extension AppState {
         persist()
     }
 
-    /// 批量解析输入（多行链接 **或** Clash YAML），成功的入库，失败的回传。
+    /// 批量解析输入（多行链接、WireGuard `.conf` **或** Clash YAML），成功的入库，失败的回传。
     @discardableResult
-    public func addNodes(fromText text: String) -> (added: Int, errors: [(String, Error)]) {
+    public func addNodes(fromText text: String, defaultName: String? = nil) -> (added: Int, errors: [(String, Error)]) {
         // Clash YAML 优先识别 —— 看到 `proxies:` 顶层 key 就走 YAML 解析路径
         if ClashConfigParser.isClashConfig(text) {
             do {
@@ -88,6 +88,19 @@ extension AppState {
             } catch {
                 logger.warn("Clash YAML parse failed: \(error)", category: "app")
                 // 失败就退回到链接解析路径
+            }
+        }
+        // 标准 WireGuard `.conf`（含 [Interface] 与 [Peer] 段）整段解析为单节点
+        if WireGuardConfigParser.isWireGuardConfig(text) {
+            do {
+                let node = try WireGuardConfigParser.parse(text, defaultName: defaultName)
+                merge(node: node)
+                logger.info("Imported WireGuard node \(node.name)", category: "app")
+                persist()
+                return (1, [])
+            } catch {
+                logger.warn("WireGuard .conf parse failed: \(error)", category: "app")
+                return (0, [("WireGuard .conf", error)])
             }
         }
         let (parsed, errors) = ProxyURLParser.parseBatch(text)

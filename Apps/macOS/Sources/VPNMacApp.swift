@@ -42,6 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 @main
 struct VPNMacApp: App {
+    @Environment(\.scenePhase) private var scenePhase
     #if os(macOS)
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     #endif
@@ -88,6 +89,11 @@ struct VPNMacApp: App {
                 .preferredColorScheme(colorScheme(for: state.settings.theme))
                 .environment(\.locale, LocaleResolver.locale(for: state.effectiveLanguage))
                 .environment(\.timeZone, state.displayTimeZone)
+                .onChange(of: scenePhase) { _, newPhase in
+                    if newPhase == .active {
+                        Task { await state.refreshVPNStatusFromSystem(reloadPreferences: true) }
+                    }
+                }
                 .task {
                     await bootstrapIfNeeded()
                 }
@@ -104,6 +110,7 @@ struct VPNMacApp: App {
             NavigationStack {
                 SettingsView(state: state)
             }
+            .toastOverlay(state: state)
             .frame(minWidth: 620, minHeight: 540)
             .preferredColorScheme(colorScheme(for: state.settings.theme))
             .environment(\.locale, LocaleResolver.locale(for: state.effectiveLanguage))

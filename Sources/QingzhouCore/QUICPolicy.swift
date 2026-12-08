@@ -32,11 +32,11 @@ public enum QUICPolicyResolver {
         case .neverBlock:
             return false
         case .auto:
-            // hysteria2：QUIC 原生协议，默认相信它能转发 UDP → 放行；只有实测坏才挡。
-            if protocolType == .hysteria2 {
+            // 原生 UDP 承载协议（hysteria2 / wireguard）先放行并实测 HTTP/3；实测坏才挡。
+            if protocolType.prefersQUICAutoAllow {
                 return knownBrokenOnThisNode
             }
-            // 其余协议（trojan / vmess / vless / shadowsocks）：UDP 转发普遍差，直接挡。
+            // 其余 TCP 系协议（trojan / vmess / vless / shadowsocks / socks5）：UDP 转发普遍差，直接挡。
             return true
         }
     }
@@ -84,7 +84,7 @@ public enum QUICRuntimeStatusResolver {
         case .neverBlock:
             return .forcedAllow
         case .auto:
-            guard protocolType == .hysteria2 else { return .autoBlockedTCPBased }
+            guard protocolType.prefersQUICAutoAllow else { return .autoBlockedTCPBased }
             if knownBrokenOnThisNode { return .autoBrokenBlocked }
             return probePassedOnThisNode ? .autoProbePassed : .autoProbing
         }

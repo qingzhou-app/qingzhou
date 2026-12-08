@@ -95,8 +95,8 @@ private struct ToastOverlayModifier: ViewModifier {
 }
 
 extension View {
-    /// 在视图顶部挂 toast 浮层（观察 `state.toast`）。根视图与各 sheet 复用同一实现。
-    func toastOverlay(state: AppState) -> some View {
+    /// 在视图顶部挂 toast 浮层（观察 `state.toast`）。根视图、Settings 场景与各 sheet 复用同一实现。
+    public func toastOverlay(state: AppState) -> some View {
         modifier(ToastOverlayModifier(state: state))
     }
 }

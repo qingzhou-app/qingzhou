@@ -488,7 +488,7 @@ final class Tier4ApplicationScenariosTests: XCTestCase {
         let docsDir = TestFixtures.repoRoot.appendingPathComponent("docs")
         let userPathRegex = try NSRegularExpression(pattern: #"/Users/(?:<[^>]+>|[A-Za-z0-9._-]+)"#)
         let allowedPlaceholders: Set<String> = ["/Users/<short-user>", "/Users/<短名>", "/Users/<home-dir>"]
-        for file in try FileManager.default.subpathsOfDirectory(atPath: docsDir.path) where file.hasSuffix(".md") || file.hasSuffix(".json") {
+        for file in try FileManager.default.subpathsOfDirectory(atPath: docsDir.path) where file.hasSuffix(".md") || file.hasSuffix(".json") || file.hasSuffix(".html") {
             let txt = try String(contentsOf: docsDir.appendingPathComponent(file), encoding: .utf8)
             let fullRange = NSRange(txt.startIndex..<txt.endIndex, in: txt)
             let matches = userPathRegex.matches(in: txt, range: fullRange)

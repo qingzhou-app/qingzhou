@@ -93,7 +93,8 @@ extension PacketTunnelProvider {
                                  lists: loadSplitExitLists(),
                                  blockQUIC: self.blockQUIC,
                                  relay: guardRelay.withLock { $0 },
-                                 policyGroups: splitExitPolicyGroups.withLock { $0 })
+                                 policyGroups: splitExitPolicyGroups.withLock { $0 },
+                                 bypassTailscaleControl: self.bypassTailscaleControl)
         return try plan.composeJSON(
             accessLogPath: accessLogPath,
             tunInterfaceName: tunInterfaceName,

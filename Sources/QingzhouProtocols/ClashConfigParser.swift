@@ -111,6 +111,7 @@ public enum ClashConfigParser {
         case "vless":             proto = .vless
         case "hysteria2", "hy2":  proto = .hysteria2
         case "socks5", "socks":   proto = .socks5
+        case "wireguard", "wg":   proto = .wireguard
         default:                  return nil   // convert记录unsupported条目
         }
 
@@ -177,6 +178,58 @@ public enum ClashConfigParser {
                 node.password = p
             } else if let n = intValue(raw["password"]) {
                 node.password = String(n)
+            }
+
+        case .wireguard:
+            if raw["amnezia-wg-option"] != nil || raw["jc"] != nil || raw["s1"] != nil || raw["h1"] != nil {
+                throw Error.yamlParse("暂不支持 AmneziaWG 混淆参数（仅支持标准 WireGuard）")
+            }
+            let firstPeer = (raw["peers"] as? [[String: Any]])?.first
+            guard let priv = firstNonEmptyString(raw["private-key"], raw["privateKey"]) else {
+                throw Error.yamlParse("missing private-key")
+            }
+            guard let pub = firstNonEmptyString(
+                raw["public-key"], raw["publicKey"],
+                firstPeer?["public-key"], firstPeer?["publicKey"]
+            ) else {
+                throw Error.yamlParse("missing public-key")
+            }
+            node.password = priv
+            node.parameters["publickey"] = pub
+            if let psk = firstNonEmptyString(
+                raw["pre-shared-key"], raw["preSharedKey"], raw["preshared-key"],
+                firstPeer?["pre-shared-key"], firstPeer?["preSharedKey"]
+            ) {
+                node.parameters["presharedkey"] = psk
+            }
+            var addrs: [String] = []
+            if let ip = firstNonEmptyString(raw["ip"], raw["ipv4"]) {
+                addrs.append(contentsOf: WireGuardParser.splitCSV(ip))
+            }
+            if let ip6 = firstNonEmptyString(raw["ipv6"]) {
+                addrs.append(contentsOf: WireGuardParser.splitCSV(ip6))
+            }
+            if !addrs.isEmpty {
+                node.parameters["address"] = WireGuardParser.deduplicated(addrs).joined(separator: ",")
+            }
+            if let mtu = intValue(raw["mtu"]), mtu > 0 {
+                node.parameters["mtu"] = String(mtu)
+            }
+            if let keepalive = intValue(raw["keepalive"] ?? raw["persistent-keepalive"] ?? firstPeer?["persistent-keepalive"]),
+               keepalive > 0 {
+                node.parameters["keepalive"] = String(keepalive)
+            }
+            let rawReserved = raw["reserved"] ?? firstPeer?["reserved"]
+            if let arr = rawReserved as? [Any] {
+                let ints = arr.compactMap { intValue($0) }
+                if ints.count == 3, ints.allSatisfy({ (0...255).contains($0) }) {
+                    node.parameters["reserved"] = ints.map(String.init).joined(separator: ",")
+                }
+            } else if let str = rawReserved as? String, !str.isEmpty {
+                node.parameters["reserved"] = WireGuardParser.normalizeReserved(str) ?? str
+            }
+            if let allowed = (raw["allowed-ips"] ?? firstPeer?["allowed-ips"]) as? [String], !allowed.isEmpty {
+                node.parameters["allowedips"] = allowed.joined(separator: ",")
             }
         }
 

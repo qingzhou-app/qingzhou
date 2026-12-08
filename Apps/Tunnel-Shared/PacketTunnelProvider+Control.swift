@@ -106,8 +106,9 @@ extension PacketTunnelProvider {
                 hasFullGeoIP: geo.isFull,
                 metricsPort: self.metricsPort,
                 publicIPPort: publicIPPort.withLock { $0 },
-                // 从存的 blockQUIC 重组：别只在 startTunnel 阻断，切换后 QUIC 又放开就白搞了。
-                blockQUIC: self.blockQUIC
+                // 从存的 blockQUIC 与 bypassTailscaleControl 重组：避免切节点/重配后丢失配置。
+                blockQUIC: self.blockQUIC,
+                bypassTailscaleControl: self.bypassTailscaleControl
             )
         } catch {
             os_log("reconfigure: build config failed, keep old xray: %{public}@",
@@ -123,7 +124,8 @@ extension PacketTunnelProvider {
         bringUpXray(configJSON: xrayJSON) { [weak self] error in
             let applied = error == nil ? Self.appliedConfiguration(
                 nodeJSON: nodeJSON, mode: mode, blockQUIC: self?.blockQUIC ?? true,
-                rulesDigest: AppliedTunnelConfiguration.digestRules(userRules)) : nil
+                rulesDigest: AppliedTunnelConfiguration.digestRules(userRules),
+                bypassTailscaleControl: self?.bypassTailscaleControl) : nil
             self?.sessionInfo.withLock { current in
                 guard var info = current else { return }
                 info.appliedConfiguration = applied
@@ -170,7 +172,8 @@ extension PacketTunnelProvider {
                 guard var info = current, let old = info.appliedConfiguration else { return }
                 info.appliedConfiguration = Self.appliedConfiguration(
                     nodeJSON: nodeJSON, mode: old.mode, blockQUIC: old.blockQUIC, requestID: requestID,
-                    rulesDigest: old.rulesDigest)
+                    rulesDigest: old.rulesDigest,
+                    bypassTailscaleControl: old.bypassTailscaleControl)
                 current = info
                 Self.writeSessionInfo(info)
             }
@@ -277,6 +280,7 @@ extension PacketTunnelProvider {
                                           path: obj["userRulesPath"])
             let blockQUICOverride = Self.parseOptionalBool(obj["blockQUIC"])
             let splitExitOverride = Self.parseOptionalBool(obj["splitExit"])
+            let bypassTailscaleControlOverride = Self.parseOptionalBool(obj["bypassTailscaleControl"])
             let exitNodeJSON = obj["exitNodeJSON"] ?? ""
             let hopNodeJSON = obj["hopNodeJSON"] ?? ""
             let guardRelayJSON = obj["guardRelayJSON"] ?? ""
@@ -295,7 +299,8 @@ extension PacketTunnelProvider {
                     exitNodeJSON: exitNodeJSON,
                     hopNodeJSON: hopNodeJSON,
                     guardRelayJSON: guardRelayJSON,
-                    splitExitPolicyGroupsJSON: splitExitPolicyGroupsJSON
+                    splitExitPolicyGroupsJSON: splitExitPolicyGroupsJSON,
+                    bypassTailscaleControlOverride: bypassTailscaleControlOverride
                 ) {
                     payload = ["ok": false, "error": error.localizedDescription]
                 } else {

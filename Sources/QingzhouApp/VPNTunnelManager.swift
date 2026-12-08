@@ -77,6 +77,53 @@ public final class VPNTunnelManager: ProxiedLatencyProbing {
     // 非 Sendable 属性。我们的 observer 闭包是 `[weak self]`，VPNTunnelManager 走的是
     // app 单例生命周期 —— deallocate 时机和 app 退出对齐，由系统回收即可。
 
+    struct ManagerSelectionCandidate: Equatable, Sendable {
+        let index: Int
+        let status: NEVPNStatus
+        let isEnabled: Bool
+    }
+
+    /// 同一 providerBundleId 存在多份系统配置时，优先选活跃连接（connected > reasserting > connecting），
+    /// 其次选已启用且非 invalid 的配置，避免 `mine.first` 落到残留的已断开条目。
+    nonisolated static func preferredManagerIndex(from candidates: [ManagerSelectionCandidate]) -> Int? {
+        func score(_ candidate: ManagerSelectionCandidate) -> (Int, Int, Int) {
+            let statusRank: Int
+            switch candidate.status {
+            case .connected:     statusRank = 5
+            case .reasserting:   statusRank = 4
+            case .connecting:    statusRank = 3
+            case .disconnecting: statusRank = 2
+            case .disconnected:  statusRank = 1
+            case .invalid:       statusRank = 0
+            @unknown default:    statusRank = 0
+            }
+            let enabledRank = candidate.isEnabled ? 1 : 0
+            let validRank = candidate.status == .invalid ? 0 : 1
+            // 活跃状态绝对优先；非活跃态下优先已启用、再优先非 invalid；同分保留原序最小 index。
+            if statusRank >= 3 {
+                return (statusRank, enabledRank, validRank)
+            }
+            return (0, enabledRank, validRank)
+        }
+        return candidates.max { lhs, rhs in
+            let l = score(lhs)
+            let r = score(rhs)
+            if l != r { return l < r }
+            return lhs.index > rhs.index
+        }?.index
+    }
+
+    private static func selectPreferredManager(from managers: [NETunnelProviderManager]) -> NETunnelProviderManager? {
+        let mine = managers.filter {
+            ($0.protocolConfiguration as? NETunnelProviderProtocol)?.providerBundleIdentifier == Self.providerBundleId
+        }
+        let candidates = mine.enumerated().map { idx, mgr in
+            ManagerSelectionCandidate(index: idx, status: mgr.connection.status, isEnabled: mgr.isEnabled)
+        }
+        guard let preferred = preferredManagerIndex(from: candidates) else { return nil }
+        return mine[preferred]
+    }
+
     /// 从系统偏好里加载（或创建）VPN 配置。
     public func load() async throws {
         do {
@@ -85,11 +132,7 @@ public final class VPNTunnelManager: ProxiedLatencyProbing {
                 observer = nil
             }
             let managers = try await NETunnelProviderManager.loadAllFromPreferences()
-            // 同一 providerBundleId 只保留一份；多了清理掉
-            let mine = managers.filter {
-                ($0.protocolConfiguration as? NETunnelProviderProtocol)?.providerBundleIdentifier == Self.providerBundleId
-            }
-            self.manager = mine.first ?? NETunnelProviderManager()
+            self.manager = Self.selectPreferredManager(from: managers) ?? NETunnelProviderManager()
             // 监听状态变化
             if let conn = manager?.connection {
                 observer = NotificationCenter.default.addObserver(
@@ -110,9 +153,7 @@ public final class VPNTunnelManager: ProxiedLatencyProbing {
         guard let managers = try? await NETunnelProviderManager.loadAllFromPreferences() else {
             return (.invalid, nil)
         }
-        let mine = managers.first {
-            ($0.protocolConfiguration as? NETunnelProviderProtocol)?.providerBundleIdentifier == Self.providerBundleId
-        }
+        let mine = selectPreferredManager(from: managers)
         let status = mine?.connection.status ?? .disconnected
         let nodeName = (mine?.protocolConfiguration as? NETunnelProviderProtocol)?
             .providerConfiguration?["nodeName"] as? String
@@ -143,7 +184,8 @@ public final class VPNTunnelManager: ProxiedLatencyProbing {
         splitExitExit: Node? = nil,
         splitExitHop: Node? = nil,
         guardRelay: GuardRelayCredentials? = nil,
-        splitExitPolicyGroups: [SplitExitPolicyGroup] = []
+        splitExitPolicyGroups: [SplitExitPolicyGroup] = [],
+        bypassTailscaleControl: Bool = false
     ) async throws {
         onConfigureAttempt?()
         let built = try Self.makeProviderConfiguration(
@@ -158,6 +200,7 @@ public final class VPNTunnelManager: ProxiedLatencyProbing {
             splitExitHop: splitExitHop,
             guardRelay: guardRelay,
             splitExitPolicyGroups: splitExitPolicyGroups,
+            bypassTailscaleControl: bypassTailscaleControl,
             logger: logger
         )
         let effectiveNode = built.effectiveNode
@@ -211,6 +254,7 @@ public final class VPNTunnelManager: ProxiedLatencyProbing {
         splitExitHop: Node? = nil,
         guardRelay: GuardRelayCredentials? = nil,
         splitExitPolicyGroups: [SplitExitPolicyGroup] = [],
+        bypassTailscaleControl: Bool = false,
         logger: Logger? = nil
     ) throws -> (providerConfig: [String: Any], effectiveNode: Node?, effectiveMode: ProxyMode) {
         // 分流方案：出口 + 跳板两个节点**必须**一起给，且有效模式强制为 .rule（即便调用方或
@@ -254,6 +298,8 @@ public final class VPNTunnelManager: ProxiedLatencyProbing {
             // 扩展 startTunnel 读 providerConfig["blockQUIC"] as? Bool ?? true。**始终写**，
             // 覆盖旧值，否则关掉后旧配置还会继续阻断。
             "blockQUIC": NSNumber(value: blockQUIC),
+            // Tailscale 控制面直连逃生（始终写入以覆盖旧配置，避免关闭后旧值残留）。
+            "bypassTailscaleControl": NSNumber(value: bypassTailscaleControl),
             // 节点故障提醒：分流模式下结构性禁用，避免误弹窗与触发单节点切换。
             "autoFailoverAlert": NSNumber(value: splitExitActive ? false : autoFailoverAlert)
         ]
@@ -390,7 +436,8 @@ public final class VPNTunnelManager: ProxiedLatencyProbing {
         splitExitExit: Node? = nil,
         splitExitHop: Node? = nil,
         guardRelay: GuardRelayCredentials? = nil,
-        splitExitPolicyGroups: [SplitExitPolicyGroup] = []
+        splitExitPolicyGroups: [SplitExitPolicyGroup] = [],
+        bypassTailscaleControl: Bool? = nil
     ) async throws {
         onTestNodeConfigAttempt?()
         let msg = makeTestNodeMessage(
@@ -403,7 +450,8 @@ public final class VPNTunnelManager: ProxiedLatencyProbing {
             splitExitExit: splitExitExit,
             splitExitHop: splitExitHop,
             guardRelay: guardRelay,
-            splitExitPolicyGroups: splitExitPolicyGroups
+            splitExitPolicyGroups: splitExitPolicyGroups,
+            bypassTailscaleControl: bypassTailscaleControl
         )
         let reply = try await sendCommandForReply(
             msg, timeoutSeconds: 8,
@@ -423,7 +471,8 @@ public final class VPNTunnelManager: ProxiedLatencyProbing {
         splitExitExit: Node? = nil,
         splitExitHop: Node? = nil,
         guardRelay: GuardRelayCredentials? = nil,
-        splitExitPolicyGroups: [SplitExitPolicyGroup] = []
+        splitExitPolicyGroups: [SplitExitPolicyGroup] = [],
+        bypassTailscaleControl: Bool? = nil
     ) -> [String: String] {
         var msg: [String: String] = [
             "command": "testNode",
@@ -433,6 +482,9 @@ public final class VPNTunnelManager: ProxiedLatencyProbing {
         ]
         if let blockQUIC {
             msg["blockQUIC"] = blockQUIC ? "true" : "false"
+        }
+        if let bypassTailscaleControl {
+            msg["bypassTailscaleControl"] = bypassTailscaleControl ? "true" : "false"
         }
         if let splitExit {
             msg["splitExit"] = splitExit ? "true" : "false"

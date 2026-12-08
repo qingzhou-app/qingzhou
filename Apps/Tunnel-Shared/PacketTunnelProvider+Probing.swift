@@ -80,10 +80,12 @@ extension PacketTunnelProvider {
         exitNodeJSON: String = "",
         hopNodeJSON: String = "",
         guardRelayJSON: String = "",
-        splitExitPolicyGroupsJSON: String = ""
+        splitExitPolicyGroupsJSON: String = "",
+        bypassTailscaleControlOverride: Bool? = nil
     ) -> Swift.Error? {
         let geo = resolveGeoData()
         let effectiveBlockQUIC = blockQUICOverride ?? self.blockQUIC
+        let effectiveBypassTailscaleControl = bypassTailscaleControlOverride ?? self.bypassTailscaleControl
         do {
             // 当控制消息显式指明目标 splitExit 开关时，严格按目标负载构建预检配置，
             // 绝不复用旧会话遗留的 splitExitNodes / guardRelay / policyGroups / blockQUIC。
@@ -94,7 +96,8 @@ extension PacketTunnelProvider {
                     guardRelayJSON: guardRelayJSON,
                     policyGroupsJSON: splitExitPolicyGroupsJSON,
                     lists: loadSplitExitLists(),
-                    blockQUIC: effectiveBlockQUIC
+                    blockQUIC: effectiveBlockQUIC,
+                    bypassTailscaleControl: effectiveBypassTailscaleControl
                 )
                 let xrayJSON = try plan.composeJSON(accessLogPath: nil, tunInterfaceName: "utun9")
                 try XrayCore.testConfig(configJSON: xrayJSON, datDir: geo.dir)
@@ -107,7 +110,8 @@ extension PacketTunnelProvider {
                     lists: loadSplitExitLists(),
                     blockQUIC: effectiveBlockQUIC,
                     relay: guardRelay.withLock { $0 },
-                    policyGroups: splitExitPolicyGroups.withLock { $0 }
+                    policyGroups: splitExitPolicyGroups.withLock { $0 },
+                    bypassTailscaleControl: effectiveBypassTailscaleControl
                 )
                 let xrayJSON = try plan.composeJSON(accessLogPath: nil, tunInterfaceName: "utun9")
                 try XrayCore.testConfig(configJSON: xrayJSON, datDir: geo.dir)
@@ -123,8 +127,9 @@ extension PacketTunnelProvider {
                 // 预检没有 TUN fd，TestXray 会严格校验接口名 —— 必须传合法的 utunN，
                 // 否则 xray 报「interface name must be utunN」把好配置误判成无效、中止热切换。
                 tunInterfaceName: "utun9",
-                // 预检要与真实连接**完全相同**的产物：blockQUIC 也带上，否则预检配置和实跑不一致。
-                blockQUIC: effectiveBlockQUIC
+                // 预检要与真实连接**完全相同**的产物：blockQUIC 与 bypassTailscaleControl 也带上，否则预检配置和实跑不一致。
+                blockQUIC: effectiveBlockQUIC,
+                bypassTailscaleControl: effectiveBypassTailscaleControl
             )
             try XrayCore.testConfig(configJSON: xrayJSON, datDir: geo.dir)
             return nil

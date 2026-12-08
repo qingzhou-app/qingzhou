@@ -13,7 +13,9 @@ final class QingzhouCoreTests: XCTestCase {
         XCTAssertEqual(ProxyProtocol.from(scheme: "hysteria2"), .hysteria2)
         XCTAssertEqual(ProxyProtocol.from(scheme: "hy2"), .hysteria2)
         XCTAssertEqual(ProxyProtocol.from(scheme: "HY2"), .hysteria2)
-        XCTAssertNil(ProxyProtocol.from(scheme: "wireguard"))
+        XCTAssertEqual(ProxyProtocol.from(scheme: "wireguard"), .wireguard)
+        XCTAssertEqual(ProxyProtocol.from(scheme: "wg"), .wireguard)
+        XCTAssertNil(ProxyProtocol.from(scheme: "unknownproto"))
     }
 
     // MARK: - Node sorting

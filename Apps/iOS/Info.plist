@@ -22,8 +22,14 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_qingzhou-ctrl._tcp</string>
+	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>扫描二维码以快速添加节点或订阅</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>轻舟用于局域网内发现并连接你已配对的 Mac 设备</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>NSSupportsLiveActivitiesFrequentUpdates</key>

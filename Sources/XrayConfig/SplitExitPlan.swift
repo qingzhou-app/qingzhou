@@ -121,6 +121,12 @@ public struct SplitExitPlan {
     public var overseasResolvers: [String]
     /// 国内解析器（明文 UDP，走直连）。
     public var domesticResolvers: [String]
+    /// 允许 Tailscale 控制面（tailscale.com / tailscale.io）直连逃生（仅当 relay == nil 时生效）。
+    public var bypassTailscaleControl: Bool
+
+    private var effectiveBypassTailscaleControl: Bool {
+        bypassTailscaleControl && relay == nil
+    }
 
     public init(
         exitNode: Node,
@@ -131,7 +137,8 @@ public struct SplitExitPlan {
         relay: RelayEndpoint? = nil,
         policyGroups: [SplitExitPolicyGroup] = [],
         overseasResolvers: [String] = ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"],
-        domesticResolvers: [String] = ["223.5.5.5", "119.29.29.29"]
+        domesticResolvers: [String] = ["223.5.5.5", "119.29.29.29"],
+        bypassTailscaleControl: Bool = false
     ) {
         self.exitNode = exitNode
         self.hopNode = hopNode
@@ -142,14 +149,15 @@ public struct SplitExitPlan {
         self.policyGroups = policyGroups
         self.overseasResolvers = overseasResolvers
         self.domesticResolvers = domesticResolvers
+        self.bypassTailscaleControl = bypassTailscaleControl
     }
 
     /// 局域网 / 保留地址。100.64.0.0/10 是运营商级 NAT 段（Tailscale 等也用它），
-    /// 需求点名要直连；geoip:private 不一定覆盖它，所以显式写死。
+    /// fd7a:115c:a1e0::/48 是 Tailscale IPv6 ULA；geoip:private 不一定覆盖它们，所以显式写死。
     static let reservedCIDRs: [String] = [
         "127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16",
         "169.254.0.0/16", "100.64.0.0/10",
-        "::1/128", "fc00::/7", "fe80::/10"
+        "::1/128", "fc00::/7", "fe80::/10", "fd7a:115c:a1e0::/48"
     ]
 
     /// 校验、归一并按稳定顺序去重策略组条目，避免非法域名/CIDR/未知 geosite 导致 xray 启动失败。
@@ -404,8 +412,14 @@ public struct SplitExitPlan {
             }
         }
 
-        // 4) 局域网 / 保留地址直连（含 100.64.0.0/10）
+        // 4) 局域网 / 保留地址直连（含 100.64.0.0/10 与 fd7a:115c:a1e0::/48）
         rules.append(["type": "field", "ip": Self.reservedCIDRs, "outboundTag": Tag.direct])
+
+        if effectiveBypassTailscaleControl {
+            // Tailscale 控制面直连逃生（仅当 relay == nil 时生效）：必须严格排在 geolocation-!cn 之前。
+            rules.append(["type": "field", "domain": XrayConfigComposer.tailscaleControlDomains,
+                          "outboundTag": Tag.direct])
+        }
 
         // 5) 海外域名分类 → 海外出口。必须在国内名单之前。
         //    UDP 单独拒：出口没有可用 UDP，明确拒绝而不是让它漏到直连；关闭拒绝时 TCP+UDP 均走出口。
@@ -455,6 +469,9 @@ public struct SplitExitPlan {
         rawDomesticMatch += lists.cnDomainKeywords
         for group in policyGroups where group.isEnabled && group.target == .direct {
             rawDomesticMatch += Self.resolvedEntries(for: group).domains
+        }
+        if effectiveBypassTailscaleControl {
+            rawDomesticMatch += XrayConfigComposer.tailscaleControlDomains
         }
         var seenDomestic = Set<String>()
         let domesticMatch = rawDomesticMatch.filter { seenDomestic.insert($0).inserted }
@@ -587,7 +604,8 @@ public struct SplitExitPlan {
         guardRelayJSON: String = "",
         policyGroupsJSON: String = "",
         lists: Lists = Lists(),
-        blockQUIC: Bool = true
+        blockQUIC: Bool = true,
+        bypassTailscaleControl: Bool = false
     ) throws -> SplitExitPlan {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
@@ -642,7 +660,8 @@ public struct SplitExitPlan {
             lists: lists,
             blockQUIC: blockQUIC,
             relay: relay,
-            policyGroups: policyGroups
+            policyGroups: policyGroups,
+            bypassTailscaleControl: bypassTailscaleControl
         )
     }
 

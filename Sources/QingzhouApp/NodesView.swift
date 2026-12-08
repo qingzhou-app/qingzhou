@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import QingzhouCore
 import QingzhouProtocols
 
@@ -7,6 +8,7 @@ public struct NodesView: View {
     @State private var searchText: String = ""
     @State private var showAdd = false
     @State private var showScanner = false
+    @State private var showFileImporter = false
     /// 「什么是经代理延迟？」科普弹窗（工具栏「⋯」菜单入口）
     @State private var showProxiedLatencyExplainer = false
     @State private var addInput: String = ""
@@ -81,7 +83,7 @@ public struct NodesView: View {
                 Button { showAdd = true } label: {
                     Label("添加", systemImage: "plus")
                 }
-                .help("粘贴节点链接 / 扫码添加 / 导入 Clash YAML")
+                .help("粘贴节点链接 / 扫码添加 / 导入 .conf 或 Clash YAML")
             }
             ToolbarItem {
                 Button {
@@ -294,7 +296,7 @@ public struct NodesView: View {
                     addError = nil
                 }
             }
-            Text("支持：trojan:// / ss:// / vmess:// / vless:// / hysteria2:// 链接（多行），或整段 Clash / Mihomo YAML 配置。")
+            Text("支持：trojan:// / ss:// / vmess:// / vless:// / hysteria2:// / wireguard:// 链接（多行）、WireGuard .conf 或 Clash / Mihomo YAML 配置。")
                 .font(.caption).foregroundStyle(.secondary)
             TextEditor(text: $addInput)
                 .frame(minHeight: 100)
@@ -303,7 +305,7 @@ public struct NodesView: View {
             if let err = addError {
                 Text(err).font(.caption).foregroundStyle(palette.danger)
             }
-            HStack {
+            HStack(spacing: 12) {
                 #if os(iOS)
                 Button {
                     showAdd = false
@@ -312,6 +314,11 @@ public struct NodesView: View {
                     Label("扫码", systemImage: "qrcode.viewfinder")
                 }
                 #endif
+                Button {
+                    showFileImporter = true
+                } label: {
+                    Label("导入文件", systemImage: "doc.badge.plus")
+                }
                 Spacer()
                 Button("添加") {
                     let result = state.addNodes(fromText: addInput)
@@ -328,6 +335,13 @@ public struct NodesView: View {
             }
         }
         .padding()
+        .fileImporter(
+            isPresented: $showFileImporter,
+            allowedContentTypes: Self.importableConfigTypes,
+            allowsMultipleSelection: false
+        ) { result in
+            handleImportedConfigFile(result)
+        }
         #if os(macOS)
         .frame(minWidth: 380, minHeight: 260)
         #endif
@@ -377,6 +391,51 @@ public struct NodesView: View {
         }
     }
     #endif
+
+    private static var importableConfigTypes: [UTType] {
+        var types: [UTType] = [.plainText, .text]
+        for ext in ["conf", "yaml", "yml", "txt"] {
+            if let t = UTType(filenameExtension: ext), !types.contains(t) {
+                types.append(t)
+            }
+        }
+        return types
+    }
+
+    private func handleImportedConfigFile(_ result: Result<[URL], Error>) {
+        switch result {
+        case .failure(let error):
+            addError = L("读取文件失败：\(error.localizedDescription)")
+        case .success(let urls):
+            guard let url = urls.first else { return }
+            let accessed = url.startAccessingSecurityScopedResource()
+            defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+            do {
+                let data = try Data(contentsOf: url)
+                // 防止误选超大二进制文件卡死主线程（配置文件通常 < 2 MiB）
+                guard data.count <= 2 * 1024 * 1024 else {
+                    addError = L("文件过大（超过 2 MB），请确认是节点配置文件")
+                    return
+                }
+                guard let content = String(data: data, encoding: .utf8) else {
+                    addError = L("文件不是有效的 UTF-8 文本")
+                    return
+                }
+                let stem = url.deletingPathExtension().lastPathComponent
+                let imported = state.addNodes(fromText: content, defaultName: stem)
+                if imported.added == 0 {
+                    addError = imported.errors.first.map { L("解析失败：\(String(describing: $0.1))") } ?? L("无法识别该配置文件")
+                    return
+                }
+                showAdd = false
+                addInput = ""
+                addError = nil
+                state.showToast(String(format: L("已导入 %lld 个节点"), imported.added))
+            } catch {
+                addError = L("读取文件失败：\(error.localizedDescription)")
+            }
+        }
+    }
 
     /// 把节点反序列化成可分享的链接形式。复用规范编码器 `NodeEncoder.shareLink`
     /// （与「启动 VPN 时喂给 xray」同一份逻辑），避免视图里再维护一份会漂移的副本。

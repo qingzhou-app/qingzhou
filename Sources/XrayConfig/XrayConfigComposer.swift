@@ -18,6 +18,10 @@ import QingzhouCore
 
 public enum XrayConfigComposer {
 
+    public static let tailscalePrivateCIDRs = ["100.64.0.0/10", "fd7a:115c:a1e0::/48"]
+    public static let tailscaleControlDomains = ["domain:tailscale.com", "domain:tailscale.io"]
+    public static let tailscaleControlDNSIPs = ["223.5.5.5", "119.29.29.29"]
+
     public enum Error: Swift.Error, LocalizedError {
         case invalidOutboundJSON
         case noProxyOutbound
@@ -61,7 +65,8 @@ public enum XrayConfigComposer {
         metricsPort: Int? = nil,
         publicIPPort: Int? = nil,
         tunInterfaceName: String = "utun",
-        blockQUIC: Bool = true
+        blockQUIC: Bool = true,
+        bypassTailscaleControl: Bool = false
     ) throws -> String {
         // Direct tunnels have no upstream node, even when an old selected node is invalid.
         var outbounds: [[String: Any]] = []
@@ -124,7 +129,13 @@ public enum XrayConfigComposer {
             ]
         ]]
 
-        var routing = buildRouting(mode: mode, userRules: userRules, hasFullGeoIP: hasFullGeoIP, blockQUIC: blockQUIC)
+        var routing = buildRouting(
+            mode: mode,
+            userRules: userRules,
+            hasFullGeoIP: hasFullGeoIP,
+            blockQUIC: blockQUIC,
+            bypassTailscaleControl: bypassTailscaleControl
+        )
 
         // xray 内置流量统计：metrics 的 expvar 服务经典接法（xray 文档同款）——
         // 一个 loopback 上的 dokodemo-door inbound + 一条 inboundTag→"metrics" 的路由规则
@@ -172,7 +183,7 @@ public enum XrayConfigComposer {
             "inbounds": inbounds,
             "outbounds": outbounds,
             "routing": routing,
-            "dns": buildDNS(mode: mode),
+            "dns": buildDNS(mode: mode, bypassTailscaleControl: bypassTailscaleControl),
             // FakeDNS：给每个域名分配一个 198.18.x.x 假 IP。App 连这个假 IP → TUN → xray 靠
             // sniffing 的 fakedns 反查回真域名，于是 access log / 路由都拿到域名，**不依赖 TLS SNI**
             //（SNI 越来越多被 ECH 加密，纯 sniffing 只能看到 IP，这就是"连接页全是 IP"的根因）。
@@ -273,7 +284,13 @@ public enum XrayConfigComposer {
 
     // MARK: - Routing
 
-    static func buildRouting(mode: ProxyMode, userRules: [Rule] = [], hasFullGeoIP: Bool = false, blockQUIC: Bool = true) -> [String: Any] {
+    static func buildRouting(
+        mode: ProxyMode,
+        userRules: [Rule] = [],
+        hasFullGeoIP: Bool = false,
+        blockQUIC: Bool = true,
+        bypassTailscaleControl: Bool = false
+    ) -> [String: Any] {
         // 阻断 QUIC：对 UDP 443 一律 reject（blackhole）→ 浏览器自动回退 TCP 443 → 走代理正常。
         // QUIC 经代理节点普遍不通（真机确认 YouTube 等在 rule/global 模式打不开，关掉浏览器 QUIC
         // 即恢复）。必须**紧跟 DNS(udp 53→dns-out)规则之后**插入：first-match 下抢在 catch-all
@@ -285,17 +302,33 @@ public enum XrayConfigComposer {
         switch mode {
         case .global:
             // 全局模式特意不引用 geoip / geosite，这样即使 geo .dat 文件加载失败
-            // xray 也能启动。RFC1918 + 链路本地 + loopback 用显式 CIDR 处理。
+            // xray 也能启动。RFC1918 + 链路本地 + loopback + Tailscale 私网段用显式 CIDR 处理。
             var rules: [[String: Any]] = [
                 // DNS 查询（udp 53）→ dns-out，交给 fakedns 处理。必须在最前，否则被下面
                 // "tcp,udp→proxy" 抢走当普通流量转发，fakedns 永远不触发。
                 ["type": "field", "inboundTag": ["tun-in"], "port": 53, "network": "tcp,udp", "outboundTag": "dns-out"]
             ]
             if blockQUIC { rules.append(quicRejectRule) }
+            if bypassTailscaleControl {
+                // 仅放行 dns-module 发往国内公共 DNS 的解析，以及 tailscale.com/tailscale.io 控制面连接；
+                // 不添加无 IP 限定的 dns-module -> direct，确保 8.8.8.8/1.1.1.1 等其余查询继续走 proxy 零泄露。
+                rules.append([
+                    "type": "field",
+                    "inboundTag": ["dns-module"],
+                    "ip": Self.tailscaleControlDNSIPs,
+                    "outboundTag": "direct"
+                ])
+                rules.append([
+                    "type": "field",
+                    "domain": Self.tailscaleControlDomains,
+                    "outboundTag": "direct"
+                ])
+            }
             rules += [
                 ["type": "field",
                  "ip": ["127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12",
-                        "192.168.0.0/16", "169.254.0.0/16", "::1/128", "fc00::/7", "fe80::/10"],
+                        "192.168.0.0/16", "169.254.0.0/16", "::1/128", "fc00::/7", "fe80::/10"]
+                    + Self.tailscalePrivateCIDRs,
                  "outboundTag": "direct"],
                 ["type": "field", "network": "tcp,udp", "outboundTag": "proxy"]
             ]
@@ -330,16 +363,29 @@ public enum XrayConfigComposer {
             // 无限定纯 IP 规则**有效**。原因：xray 的 DNS 内部 resolver 发出的上游查询，其在路由里
             // 呈现的 port 与真实 53 不一致（内部封装），port:53 限定匹配不到；只按目标 IP 匹配才拦得住。
             // 副作用可忽略：这些 IP 本就只做 DNS。见 docs/DNS.md。
+            var publicDNSIPs = ["8.8.8.8", "8.8.4.4", "1.1.1.1", "1.0.0.1", "223.5.5.5", "223.6.6.6"]
+            if bypassTailscaleControl {
+                publicDNSIPs.append("119.29.29.29")
+            }
             rules.append([
                 "type": "field",
-                "ip": ["8.8.8.8", "8.8.4.4", "1.1.1.1", "1.0.0.1", "223.5.5.5", "223.6.6.6"],
+                "ip": publicDNSIPs,
                 "outboundTag": "direct"
             ])
+            if bypassTailscaleControl {
+                rules.append([
+                    "type": "field",
+                    "domain": Self.tailscaleControlDomains,
+                    "outboundTag": "direct"
+                ])
+            }
             // 用户规则（自定义 + 远程，自定义在前）优先于内置规则：xray 按序 first-match。
             rules += RoutingRuleConverter.xrayRules(from: userRules, hasFullGeoIP: hasFullGeoIP)
             rules += [
                 // LAN
                 ["type": "field", "ip": ["geoip:private"], "outboundTag": "direct"],
+                // Tailscale 私网段直连（geoip:private 未必覆盖 100.64.0.0/10）
+                ["type": "field", "ip": Self.tailscalePrivateCIDRs, "outboundTag": "direct"],
                 // 中国 IP 段直连
                 ["type": "field", "ip": ["geoip:cn"], "outboundTag": "direct"],
                 // 中国域名直连
@@ -370,9 +416,43 @@ public enum XrayConfigComposer {
 
     // MARK: - DNS
 
-    private static func buildDNS(mode: ProxyMode) -> [String: Any] {
+    private static func tailscaleControlDNSServers() -> [[String: Any]] {
+        [
+            [
+                "address": "https+local://dns.alidns.com/dns-query",
+                "domains": tailscaleControlDomains
+            ] as [String: Any],
+            [
+                "address": "223.5.5.5",
+                "port": 53,
+                "domains": tailscaleControlDomains
+            ] as [String: Any],
+            [
+                "address": "119.29.29.29",
+                "port": 53,
+                "domains": tailscaleControlDomains
+            ] as [String: Any]
+        ]
+    }
+
+    private static func buildDNS(mode: ProxyMode, bypassTailscaleControl: Bool = false) -> [String: Any] {
         switch mode {
-        case .global, .direct:
+        case .global:
+            if bypassTailscaleControl {
+                var servers: [Any] = ["fakedns"]
+                servers.append(contentsOf: tailscaleControlDNSServers() as [Any])
+                servers.append(contentsOf: ["8.8.8.8", "1.1.1.1"] as [Any])
+                return [
+                    "tag": "dns-module",
+                    "servers": servers,
+                    "queryStrategy": "UseIP"
+                ]
+            }
+            return [
+                "servers": ["fakedns", "8.8.8.8", "1.1.1.1"],
+                "queryStrategy": "UseIP"
+            ]
+        case .direct:
             return [
                 "servers": ["fakedns", "8.8.8.8", "1.1.1.1"],
                 "queryStrategy": "UseIP"
@@ -393,26 +473,32 @@ public enum XrayConfigComposer {
             // 代理、从海外出口查 → 拿到服务海外用户的边缘 IP → freedom 从国内直连这个海外
             // 边缘 → 被风控 / 超时。表现为「连接页全 DIRECT、加直连规则和完整版 geo 都无效、
             // 一切直连正常」的跨域错误（真机 cctv 案定位）。去掉过滤，阿里给什么用什么。
+            var servers: [Any] = [
+                "fakedns",
+                [
+                    "address": "223.5.5.5",
+                    "port": 53,
+                    "domains": ["geosite:cn"]
+                ] as [String: Any]
+            ]
+            if bypassTailscaleControl {
+                servers.append(contentsOf: tailscaleControlDNSServers() as [Any])
+            }
+            servers.append(contentsOf: [
+                // 海外 / 漏网（fakedns 接不住的 AAAA 等）查询优先走 DoH 直连：
+                // `https+local://` = 加密（GFW 看不到查询内容、无法投毒）+ `+local` 绕过路由
+                // 直接 Freedom 直连（不绕代理）。明文 8.8.8.8/1.1.1.1 作兜底（DoH 被干扰不通时），
+                // 由 routing 的「公共 DNS → direct」规则保证它们也走直连、绝不绕代理（否则退回
+                // 东方甄选那类「DNS 绕英国、慢/超时/拿错 IP」的 bug）。见 docs/DNS.md。
+                "https+local://dns.google/dns-query",
+                "https+local://cloudflare-dns.com/dns-query",
+                "8.8.8.8",
+                "1.1.1.1"
+            ] as [Any])
             return [
                 // dns 模块发出的上游查询打这个 tag，routing 首条 inboundTag=dns-module → direct。
                 "tag": "dns-module",
-                "servers": [
-                    "fakedns",
-                    [
-                        "address": "223.5.5.5",
-                        "port": 53,
-                        "domains": ["geosite:cn"]
-                    ] as [String: Any],
-                    // 海外 / 漏网（fakedns 接不住的 AAAA 等）查询优先走 DoH 直连：
-                    // `https+local://` = 加密（GFW 看不到查询内容、无法投毒）+ `+local` 绕过路由
-                    // 直接 Freedom 直连（不绕代理）。明文 8.8.8.8/1.1.1.1 作兜底（DoH 被干扰不通时），
-                    // 由 routing 的「公共 DNS → direct」规则保证它们也走直连、绝不绕代理（否则退回
-                    // 东方甄选那类「DNS 绕英国、慢/超时/拿错 IP」的 bug）。见 docs/DNS.md。
-                    "https+local://dns.google/dns-query",
-                    "https+local://cloudflare-dns.com/dns-query",
-                    "8.8.8.8",
-                    "1.1.1.1"
-                ],
+                "servers": servers,
                 "queryStrategy": "UseIP"
             ]
         }

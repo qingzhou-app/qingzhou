@@ -45,15 +45,36 @@ final class QUICPolicyResolverTests: XCTestCase {
             policy: .auto, protocolType: .hysteria2, knownBrokenOnThisNode: true))
     }
 
-    // MARK: - .auto + 其余协议：一律挡（TCP 基节点 UDP 转发普遍差）
+    // MARK: - .auto + WireGuard（L3 原生 UDP 隧道，同 hysteria2 先放行并实测 h3）
 
-    func testAutoNonHysteria2AlwaysBlocks() {
-        for proto in ProxyProtocol.allCases where proto != .hysteria2 {
+    func testAutoWireGuardNotBrokenAllows() {
+        XCTAssertFalse(QUICPolicyResolver.shouldBlock(
+            policy: .auto, protocolType: .wireguard, knownBrokenOnThisNode: false))
+    }
+
+    func testAutoWireGuardBrokenBlocks() {
+        XCTAssertTrue(QUICPolicyResolver.shouldBlock(
+            policy: .auto, protocolType: .wireguard, knownBrokenOnThisNode: true))
+    }
+
+    func testWireGuardProtocolProperties() {
+        XCTAssertFalse(ProxyProtocol.wireguard.supportsTCPProbe)
+        XCTAssertTrue(ProxyProtocol.wireguard.prefersQUICAutoAllow)
+        XCTAssertEqual(ProxyProtocol.wireguard.urlScheme, "wireguard")
+        XCTAssertEqual(ProxyProtocol.from(scheme: "wireguard"), .wireguard)
+        XCTAssertEqual(ProxyProtocol.from(scheme: "wg"), .wireguard)
+        XCTAssertEqual(ProxyProtocol.from(scheme: "WG"), .wireguard)
+    }
+
+    // MARK: - .auto + 其余 TCP 系协议：一律挡（TCP 基节点 UDP 转发普遍差）
+
+    func testAutoTCPBasedAlwaysBlocks() {
+        for proto in ProxyProtocol.allCases where !proto.prefersQUICAutoAllow {
             for broken in [true, false] {
                 XCTAssertTrue(
                     QUICPolicyResolver.shouldBlock(
                         policy: .auto, protocolType: proto, knownBrokenOnThisNode: broken),
-                    "auto 下非 hysteria2（\(proto)）应恒挡")
+                    "auto 下 TCP 系协议（\(proto)）应恒挡")
             }
         }
     }
@@ -100,15 +121,22 @@ final class QUICRuntimeStatusResolverTests: XCTestCase {
     // MARK: - auto：TCP 系协议一律「已阻断」，探测标记无关
 
     func testAutoTCPBasedProtocolsAreBlockedRegardlessOfFlags() {
-        for proto in ProxyProtocol.allCases where proto != .hysteria2 {
+        for proto in ProxyProtocol.allCases where !proto.prefersQUICAutoAllow {
             for broken in [true, false] {
                 for passed in [true, false] {
                     XCTAssertEqual(status(.auto, proto, broken: broken, passed: passed),
                                    .autoBlockedTCPBased,
-                                   "auto 下非 hysteria2（\(proto)）应显示 TCP 系已阻断")
+                                   "auto 下 TCP 系协议（\(proto)）应显示 TCP 系已阻断")
                 }
             }
         }
+    }
+
+    func testAutoWireGuardProbeStages() {
+        XCTAssertEqual(status(.auto, .wireguard, broken: false, passed: false), .autoProbing)
+        XCTAssertEqual(status(.auto, .wireguard, broken: false, passed: true), .autoProbePassed)
+        XCTAssertEqual(status(.auto, .wireguard, broken: true, passed: false), .autoBrokenBlocked)
+        XCTAssertEqual(status(.auto, .wireguard, broken: true, passed: true), .autoBrokenBlocked)
     }
 
     // MARK: - auto + hysteria2 的三个实测阶段

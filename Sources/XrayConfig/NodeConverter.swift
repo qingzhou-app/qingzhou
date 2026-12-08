@@ -19,6 +19,10 @@ import QingzhouCore
 public enum NodeConverterError: Swift.Error, LocalizedError, Equatable {
     case missingPassword
     case missingObfsPassword
+    case missingSecretKey
+    case missingPublicKey
+    case invalidKey(String)
+    case invalidReserved(String)
     case missingUUID
     case missingCipher
     case invalidPort(Int)
@@ -29,6 +33,10 @@ public enum NodeConverterError: Swift.Error, LocalizedError, Equatable {
         switch self {
         case .missingPassword:           return "节点缺少 password 字段"
         case .missingObfsPassword:       return "节点声明了 obfs 混淆但缺少 obfs-password"
+        case .missingSecretKey:          return "WireGuard 节点缺少私钥 (PrivateKey)"
+        case .missingPublicKey:          return "WireGuard 节点缺少对端公钥 (PublicKey)"
+        case let .invalidKey(field):     return "WireGuard \(field) 必须是 32 字节 Base64 密钥"
+        case let .invalidReserved(val):  return "WireGuard reserved 须为 3 字节（如 1,2,3），收到：\(val)"
         case .missingUUID:               return "节点缺少 uuid 字段"
         case .missingCipher:             return "节点缺少 cipher / encryption 字段"
         case let .invalidPort(p):        return "节点端口非法：\(p)"
@@ -65,6 +73,7 @@ public enum NodeConverter {
         case .shadowsocks:  return try ShadowsocksConverter.toOutbound(node)
         case .hysteria2:    return try Hysteria2Converter.toOutbound(node)
         case .socks5:       return try Socks5Converter.toOutbound(node)
+        case .wireguard:    return try WireGuardConverter.toOutbound(node)
         }
     }
 }

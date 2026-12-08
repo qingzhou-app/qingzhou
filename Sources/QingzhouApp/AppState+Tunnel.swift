@@ -45,17 +45,41 @@ extension AppState {
 
     /// 监听系统 VPN 状态：小组件 / 系统设置 / 快捷指令在 App 之外把隧道开关了，
     /// `isVPNRunning` 也要跟着变 —— 否则用户从小组件开了 VPN 回到 App，开关还显示「关」。
-    /// adoptRunningTunnelState 只在启动跑一次，覆盖不到「运行期被外部改动」，故补这条实时通道。
+    /// adoptRunningTunnelState 只在启动跑一次，覆盖不到「运行期被外部改动 / 后台挂起漏收通知」，
+    /// 故同时监听 NEVPNStatusDidChange 与 NEVPNConfigurationChange，并先注册再对齐消除竞态窗口。
     func startObservingVPNStatus() async {
-        guard vpnStatusObserver == nil else { return }
-        // load 一次拿到 connection，之后系统会对它 post NEVPNStatusDidChange。
-        try? await tunnelManager.load()
-        reconcileVPNStatusFromSystem()
-        vpnStatusObserver = NotificationCenter.default.addObserver(
-            forName: .NEVPNStatusDidChange, object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.reconcileVPNStatusFromSystem() }
+        if vpnStatusObserver == nil {
+            vpnStatusObserver = NotificationCenter.default.addObserver(
+                forName: .NEVPNStatusDidChange, object: nil, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    if self.tunnelManager.manager == nil || self.tunnelManager.status == .invalid {
+                        Task { @MainActor [weak self] in
+                            await self?.refreshVPNStatusFromSystem(reloadPreferences: true)
+                        }
+                    } else {
+                        self.reconcileVPNStatusFromSystem()
+                    }
+                }
+            }
         }
+        if vpnConfigChangeObserver == nil {
+            vpnConfigChangeObserver = NotificationCenter.default.addObserver(
+                forName: .NEVPNConfigurationChange, object: nil, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self, !self.isSwitchingTunnel, !self.isApplyingTunnelChange else { return }
+                    Task { @MainActor [weak self] in
+                        await self?.refreshVPNStatusFromSystem(reloadPreferences: true)
+                    }
+                }
+            }
+        }
+        if tunnelManager.manager == nil {
+            try? await tunnelManager.load()
+        }
+        reconcileVPNStatusFromSystem()
     }
 
     func stopObservingVPNStatus() {
@@ -63,23 +87,79 @@ extension AppState {
             NotificationCenter.default.removeObserver(vpnStatusObserver)
             self.vpnStatusObserver = nil
         }
+        if let vpnConfigChangeObserver {
+            NotificationCenter.default.removeObserver(vpnConfigChangeObserver)
+            self.vpnConfigChangeObserver = nil
+        }
+    }
+
+    /// 主动从系统刷新 VPN 状态（App 回到前台 / 配置变更通知 / 轮询检测到本地 manager 过旧时调用）。
+    /// 只以权威 `NEVPNStatus` 对齐 `isVPNRunning`，绝不脱离系统状态盲目改写开关。
+    public func refreshVPNStatusFromSystem(reloadPreferences: Bool = true) async {
+        guard !ScreenshotDemoMode.isActive, !isSwitchingTunnel, !isApplyingTunnelChange else { return }
+        if reloadPreferences {
+            guard !isRefreshingVPNStatus else { return }
+            isRefreshingVPNStatus = true
+            defer { isRefreshingVPNStatus = false }
+            try? await tunnelManager.load()
+        }
+        reconcileVPNStatusFromSystem()
     }
 
     func reconcileVPNStatusFromSystem() {
         reconcileVPNStatus(with: tunnelManager.status)
     }
 
+    /// 1 秒轮询中的 VPN 状态兜底对齐：
+    /// 1. 补上 App 后台挂起期间漏收的 `NEVPNStatusDidChange`（含启动宽限保护，避免刚提交 start 被误翻关）；
+    /// 2. 若本地 manager 停在 `.invalid/.disconnected` 但 App Group 有新鲜流量心跳与活跃会话，
+    ///    返回 `true` 请求节流重读系统 VPN 偏好（5 秒一次），让真实 `NEVPNStatus` 接管对齐。
+    @discardableResult
+    func reconcilePollingVPNStatus(
+        systemStatus: NEVPNStatus,
+        hasFreshTraffic: Bool,
+        hasActiveSession: Bool,
+        now: Date = Date()
+    ) -> Bool {
+        guard !isSwitchingTunnel, !isApplyingTunnelChange else { return false }
+        if Self.isTunnelActive(systemStatus) {
+            reconcileVPNStatus(with: systemStatus, now: now)
+            return false
+        }
+        if isVPNRunning, systemStatus == .disconnected || systemStatus == .invalid {
+            reconcileVPNStatus(with: systemStatus, now: now)
+            return false
+        }
+        if !isVPNRunning, hasFreshTraffic, hasActiveSession,
+           now.timeIntervalSince(lastVPNPreferencesReloadAt) >= 5.0 {
+            lastVPNPreferencesReloadAt = now
+            return true
+        }
+        return false
+    }
+
     /// 把 isVPNRunning 对齐到给定的系统 NEVPNStatus。热切换窗口内不动（那期间由
     /// performReapply 自己维护状态，stop→start 的中间态不能被误读成「用户关了 VPN」）。
     /// status 作参数注入 —— 决策表可单测（真实 NEVPNStatus 来自不可构造的系统 connection）。
-    func reconcileVPNStatus(with status: NEVPNStatus) {
-        guard !isSwitchingTunnel else { return }
+    func reconcileVPNStatus(with status: NEVPNStatus, now: Date = Date()) {
+        guard !isSwitchingTunnel, !isApplyingTunnelChange else { return }
         if Self.isTunnelActive(status), !isVPNRunning {
             isVPNRunning = true
-            if lastTunnelStartAt == nil { tunnelSession.adoptRunningSession() }
+            // 无论本进程之前是否启动过会话，从外部/On-Demand 采认连接态时都放宽起点下限，
+            // 避免旧的 startedAtFloor 拦住系统新拉起（或重装前已存在）的会话元数据。
+            tunnelSession.adoptRunningSession()
+            syncAppliedConfiguration(
+                session: AppGroupStorage.read(TunnelSessionInfo.self, from: "tunnel-session"),
+                status: status
+            )
             scheduleIPRefresh()
             logger.info("VPN status synced from system: running (\(status.description))", category: "tunnel")
         } else if isVPNRunning, status == .disconnected || status == .invalid {
+            // 刚提交 startTunnel() 的 2 秒宽限窗口内，系统可能尚未把 status 从 .disconnected 推到 .connecting；
+            // 这期间不翻关，真正启动失败由 watchTunnelStartFailure 1 秒后通过 lastDisconnectError 兜底。
+            if let floor = lastTunnelStartAt, floor != .distantPast, now.timeIntervalSince(floor) < 2.0 {
+                return
+            }
             // 只在终态翻「关」，.disconnecting 等瞬态不动，避免开关闪烁
             isVPNRunning = false
             logger.info("VPN status synced from system: stopped", category: "tunnel")
@@ -90,6 +170,10 @@ extension AppState {
             }
             #endif
         }
+    }
+
+    static func inPlaceSwitchToast(nodeName: String) -> String {
+        L("已无感切换到 \(nodeName)")
     }
 
     /// NEVPNStatus 里算「隧道在跑」的状态（含建立中 / 网络切换重连中）。
@@ -183,6 +267,9 @@ extension AppState {
         }
         let shareLink = link ?? ""
         let effBlockQUIC = effectiveBlockQUICForTunnel(normalNode: node, splitExitNode: exitNode)
+        let effBypassTailscaleControl = effectiveBypassTailscaleControlForTunnel
+        isApplyingTunnelChange = true
+        defer { isApplyingTunnelChange = false }
         do {
             // description 带节点名，方便用户在「系统设置 → 网络 → VPN」里识别
             try await tunnelManager.configure(
@@ -197,7 +284,8 @@ extension AppState {
                 splitExitExit: exitNode,
                 splitExitHop: hopNode,
                 guardRelay: guardRelay,
-                splitExitPolicyGroups: splitExitPolicyGroups
+                splitExitPolicyGroups: splitExitPolicyGroups,
+                bypassTailscaleControl: effBypassTailscaleControl
             )
             try await tunnelManager.start()
             activeTrafficSessionID = nil
@@ -342,7 +430,7 @@ extension AppState {
               let applied = appliedTunnelConfiguration, !applied.blockQUIC,
               let node = runningNode,
               currentNode?.identityFingerprint == node.identityFingerprint, settings.proxyMode == applied.mode,
-              node.protocolType == .hysteria2,
+              node.protocolType.prefersQUICAutoAllow,
               !quicKnownBrokenNodes.contains(node.identityFingerprint) else { return }
         let fingerprint = node.identityFingerprint
         let nodeName = node.name
@@ -430,6 +518,8 @@ extension AppState {
             isVPNRunning = false
             return
         }
+        isApplyingTunnelChange = true
+        defer { isApplyingTunnelChange = false }
         // ⚠️ 用户主动关 VPN：必须先关掉 On-Demand 并落盘，否则 On-Demand 的 connect 规则
         // 会在 stop() 之后立刻把隧道重连回来，用户永远关不掉。失败也继续 stop（尽力而为）。
         do {
@@ -522,14 +612,19 @@ extension AppState {
         let rules = effectiveUserRules
         let autoStopSeconds = settings.autoStopSeconds
         isSwitchingTunnel = true
+        var failedAndStopped = false
         // 热切换里 isVPNRunning 不变但节点（providerConfiguration 里的节点名）变了 ——
-        // 退出时踢一次小组件刷新，别让 widget 上的节点名停留在旧值。
+        // 退出时踢一次小组件刷新，别让 widget 上的节点名停留在旧值；并补对齐窗口内可能错过的系统状态。
         defer {
             isSwitchingTunnel = false
+            if !failedAndStopped {
+                reconcileVPNStatusFromSystem()
+            }
             WidgetRefresher.reload()
         }
         // 新节点在当前 QUIC 策略下的有效阻断值（分流方案取出口节点）。
         let effBlockQUIC = effectiveBlockQUICForTunnel(normalNode: node, splitExitNode: split?.exit)
+        let effBypassTailscaleControl = effectiveBypassTailscaleControlForTunnel
         // 配置预检：趁旧隧道还在跑，先让扩展用同款构建流程校验新节点的配置（libXray
         // TestXray）。配置非法 → 不拆在跑的隧道，直接报错返回 —— 否则坏配置会把好隧道
         // 换成起不来的新会话，用户直接断网。预检本身没跑成（超时等）不拦：尽力而为继续切。
@@ -544,7 +639,8 @@ extension AppState {
                 splitExitExit: split?.exit,
                 splitExitHop: split?.hop,
                 guardRelay: guardRelay,
-                splitExitPolicyGroups: splitExitPolicyGroups
+                splitExitPolicyGroups: splitExitPolicyGroups,
+                bypassTailscaleControl: effBypassTailscaleControl
             )
         } catch VPNTunnelManager.TunnelError.configRejected(let reason) {
             tunnelError = L("已保持当前节点连接不变。切换目标节点配置无效：\(reason)")
@@ -558,11 +654,16 @@ extension AppState {
         // 零断流、系统 VPN 图标不闪。任何失败（xray 没在跑 / 节点构建失败 / 扩展
         // 超时）都回退到下面的全量重启，原安全网不变。
         //
-        // ⚠️ 但原地换出口**不重建 routing** —— 若新节点有效阻断值与当前隧道 routing 所用的
-        // （扩展确认的blockQUIC）不一致（如 trojan[挡]→hysteria2[放行]，或反向），原地切会留下
-        // 过期的 QUIC 路由。此时降级为全量重启（下方路径重建 routing）。一致时才走零断流快路径。
-        if scope == .nodeOnly, split == nil, let node, let applied = appliedTunnelConfiguration,
-           applied.mode == mode, applied.blockQUIC == effBlockQUIC {
+        // ⚠️ 但原地换出口**不重建 routing / dns** —— 若新节点有效阻断值或 Tailscale 控制面逃生开关
+        // 与当前隧道实际应用的配置不一致，原地切会留下过期路由/DNS。此时降级为全量重启。
+        if let node, Self.canSwitchNodeInPlace(
+            scope: scope,
+            hasSplitExit: split != nil,
+            applied: appliedTunnelConfiguration,
+            targetMode: mode,
+            targetBlockQUIC: effBlockQUIC,
+            targetBypassTailscaleControl: effBypassTailscaleControl
+        ) {
             do {
                 // 先落盘新节点配置：扩展若之后被系统回收再由 On-Demand 拉起，用的是
                 // providerConfiguration —— 不落盘会复活成旧节点。saveToPreferences
@@ -578,7 +679,8 @@ extension AppState {
                     autoFailoverAlert: settings.autoFailoverAlert,
                     description: L("轻舟 · \(node.name)"),
                     splitExitExit: split?.exit,
-                    splitExitHop: split?.hop
+                    splitExitHop: split?.hop,
+                    bypassTailscaleControl: effBypassTailscaleControl
                 )
                 let confirmedID = try await tunnelManager.switchNodeInPlace(node: node, shareLink: shareLink)
                 recordAppliedAcknowledgement(confirmedID)
@@ -587,6 +689,7 @@ extension AppState {
                     TunnelSessionInfo.self, from: "tunnel-session"), status: tunnelManager.status)
                 markAllConnectionsClosed()   // 旧 handler 已关，旧代理连接全部终止
                 verifyTunnelConnectivity()   // 新节点未必真可用，哨兵照跑
+                showToast(Self.inPlaceSwitchToast(nodeName: node.name))
                 logger.info("In-place switched outbound to \(node.name) — tunnel kept alive", category: "tunnel")
                 #if DEBUG
                 AcceptanceTrace.record(.inPlaceSwitch)
@@ -615,7 +718,8 @@ extension AppState {
                 splitExitExit: split?.exit,
                 splitExitHop: split?.hop,
                 guardRelay: guardRelay,
-                splitExitPolicyGroups: splitExitPolicyGroups
+                splitExitPolicyGroups: splitExitPolicyGroups,
+                bypassTailscaleControl: effBypassTailscaleControl
             )
             // 切换窗口先关 On-Demand 再 stop：connect 规则匹配所有流量，stop 后系统
             // 会被任意流量触发抢跑重连 —— 复用半死的旧扩展进程（正是下面轮询要避免的
@@ -665,11 +769,26 @@ extension AppState {
             // 隧道确实死了：开关诚实地留在关位（修掉旧行为——失败后开关仍显示"开"）。
             // 和 startTunnel 的失败路径一样干净收尾：关 On-Demand 防止拿坏配置反复重连，
             // 再 stop() 让系统回收 TUN / 路由。pending 也作废——VPN 已关，等用户重新开。
+            failedAndStopped = true
             isVPNRunning = false
             connectedSince = nil
             pendingReapplyScope = nil
             try? await tunnelManager.setOnDemandEnabled(false)
             tunnelManager.stop()
         }
+    }
+
+    static func canSwitchNodeInPlace(
+        scope: ReapplyScope,
+        hasSplitExit: Bool,
+        applied: AppliedTunnelConfiguration?,
+        targetMode: ProxyMode,
+        targetBlockQUIC: Bool,
+        targetBypassTailscaleControl: Bool
+    ) -> Bool {
+        guard scope == .nodeOnly, !hasSplitExit, let applied else { return false }
+        return applied.mode == targetMode
+            && applied.blockQUIC == targetBlockQUIC
+            && (applied.bypassTailscaleControl ?? false) == targetBypassTailscaleControl
     }
 }

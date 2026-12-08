@@ -233,6 +233,12 @@ public struct RootView: View {
                             .font(.caption2)
                             .foregroundStyle(state.splitExitBlockedReason != nil ? palette.warning : palette.secondaryText)
                             .lineLimit(1)
+                    } else if state.isVPNRunning,
+                              let activeNodeName = state.appliedTunnelConfiguration?.nodeName ?? state.currentNode?.name {
+                        Text(activeNodeName)
+                            .font(.caption2)
+                            .foregroundStyle(palette.secondaryText)
+                            .lineLimit(1)
                     }
                 }
                 Spacer(minLength: 0)

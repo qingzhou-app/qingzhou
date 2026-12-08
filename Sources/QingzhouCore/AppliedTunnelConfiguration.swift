@@ -14,9 +14,11 @@ public struct AppliedTunnelConfiguration: Codable, Sendable, Equatable {
     public let blockQUIC: Bool
     /// 实际用于配置生成的有序用户规则摘要；旧扩展缺此字段时保持未知。
     public let rulesDigest: String?
+    /// 实际用于配置生成的 Tailscale 控制面直连逃生开关；旧扩展缺此字段时保持未知。
+    public let bypassTailscaleControl: Bool?
 
     public init(node: Node, mode: ProxyMode, blockQUIC: Bool, requestID: UUID? = nil,
-                rulesDigest: String? = nil) {
+                rulesDigest: String? = nil, bypassTailscaleControl: Bool? = nil) {
         id = UUID()
         self.requestID = requestID
         nodeID = node.id
@@ -26,13 +28,16 @@ public struct AppliedTunnelConfiguration: Codable, Sendable, Equatable {
         self.mode = mode
         self.blockQUIC = blockQUIC
         self.rulesDigest = rulesDigest
+        self.bypassTailscaleControl = bypassTailscaleControl
     }
 
     /// A real direct configuration, without a fabricated node or credentials.
-    public init(directRequestID: UUID? = nil, rulesDigest: String? = nil) {
+    public init(directRequestID: UUID? = nil, rulesDigest: String? = nil,
+                bypassTailscaleControl: Bool? = nil) {
         id = UUID(); requestID = directRequestID; nodeID = nil
         nodeName = "直连"; protocolType = nil; identityDigest = "direct"
         mode = .direct; blockQUIC = false; self.rulesDigest = rulesDigest
+        self.bypassTailscaleControl = bypassTailscaleControl
     }
 
     public func matches(_ node: Node) -> Bool {

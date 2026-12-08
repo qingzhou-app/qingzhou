@@ -6,9 +6,9 @@ import Foundation
 public enum XrayConfigRedactor {
     private static let redactedPlaceholder = "<redacted>"
     private static let sensitiveKeys: Set<String> = [
-        "password", "pass", "auth", "id", "privatekey", "shortid",
-        "publickey", "serverpassword", "token", "secret", "key",
-        "username", "user", "obfspassword", "email",
+        "password", "pass", "auth", "id", "privatekey", "secretkey",
+        "presharedkey", "shortid", "publickey", "serverpassword",
+        "token", "secret", "key", "username", "user", "obfspassword", "email",
     ]
 
     public static func redact(_ jsonString: String) -> String {

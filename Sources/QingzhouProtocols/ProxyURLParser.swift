@@ -37,6 +37,9 @@ public enum ProxyURLParser {
     /// 解析单条节点链接。
     public static func parse(_ urlString: String) throws -> Node {
         let trimmed = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
+        if WireGuardConfigParser.isWireGuardConfig(trimmed) {
+            return try WireGuardConfigParser.parse(trimmed)
+        }
         guard let schemeEnd = trimmed.range(of: "://") else {
             // 没有 scheme：可能是服务商直接给的「主机:端口:账号:密码」一行。
             // 这是静态住宅代理最常见的下发格式，认不出就得让用户手填四个框。
@@ -83,6 +86,7 @@ public enum ProxyURLParser {
         case .vless:       return try VLESSParser.parse(url)
         case .hysteria2:   return try Hysteria2Parser.parse(url)
         case .socks5:      return try Socks5Parser.parse(url)
+        case .wireguard:   return try WireGuardParser.parse(url)
         }
     }
 
