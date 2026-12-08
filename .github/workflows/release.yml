@@ -1,0 +1,311 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release tag / version (e.g. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+        type: string
+      notarize:
+        description: 'Submit macOS app and DMG to Apple Notarization'
+        required: false
+        default: true
+        type: boolean
+      publish_release:
+        description: 'Publish signed assets to GitHub Releases'
+        required: false
+        default: true
+        type: boolean
+      prerelease:
+        description: 'Mark GitHub Release as pre-release'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  release-macos:
+    name: Build, Sign, Notarize & Publish Release
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release metadata
+        id: meta
+        shell: sh
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            VERSION="${GITHUB_REF_NAME}"
+            DO_NOTARIZE="true"
+            DO_PUBLISH="true"
+            IS_PRERELEASE="false"
+            case "${VERSION}" in *-*) IS_PRERELEASE="true" ;; esac
+          else
+            VERSION="${{ inputs.version }}"
+            DO_NOTARIZE="${{ inputs.notarize }}"
+            DO_PUBLISH="${{ inputs.publish_release }}"
+            IS_PRERELEASE="${{ inputs.prerelease }}"
+          fi
+          TEAM_ID="${APPLE_TEAM_ID:-}"
+          if [ -z "${TEAM_ID}" ]; then
+            TEAM_ID="$(awk -F': ' '/DEVELOPMENT_TEAM:/ {gsub(/"/, "", $2); print $2; exit}' Apps/project.yml)"
+          fi
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "team_id=${TEAM_ID}" >> "${GITHUB_OUTPUT}"
+          echo "notarize=${DO_NOTARIZE}" >> "${GITHUB_OUTPUT}"
+          echo "publish=${DO_PUBLISH}" >> "${GITHUB_OUTPUT}"
+          echo "prerelease=${IS_PRERELEASE}" >> "${GITHUB_OUTPUT}"
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+
+      - name: Preflight signing secrets
+        shell: sh
+        env:
+          MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          MACOS_PROFILES_B64: ${{ secrets.MACOS_PROVISIONING_PROFILES_TAR_BASE64 }}
+        run: |
+          if [ -z "${MACOS_CERT_P12_BASE64}" ] || [ -z "${MACOS_CERT_PASSWORD}" ]; then
+            echo "ERROR: Missing MACOS_CERT_P12_BASE64 or MACOS_CERT_PASSWORD. See docs/RELEASE.md." >&2
+            exit 1
+          fi
+          HAS_ASC=0
+          if [ -n "${ASC_KEY_ID}" ] && [ -n "${ASC_ISSUER_ID}" ] && [ -n "${ASC_KEY_P8_BASE64}" ]; then
+            HAS_ASC=1
+          fi
+          if [ "${HAS_ASC}" -eq 0 ] && [ -z "${MACOS_PROFILES_B64}" ]; then
+            echo "ERROR: Provide ASC_KEY_ID/ASC_ISSUER_ID/ASC_KEY_P8_BASE64 or MACOS_PROVISIONING_PROFILES_TAR_BASE64. See docs/RELEASE.md." >&2
+            exit 1
+          fi
+
+      - name: Cache LibXray.xcframework
+        id: libxray-cache
+        uses: actions/cache@v4
+        with:
+          path: Frameworks/LibXray.xcframework
+          key: libxray-v1-${{ hashFiles('scripts/build-libxray.sh', 'scripts/patches/**') }}
+
+      - name: Setup Go (on LibXray cache miss)
+        if: steps.libxray-cache.outputs.cache-hit != 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+
+      - name: Build LibXray.xcframework (on cache miss)
+        if: steps.libxray-cache.outputs.cache-hit != 'true'
+        run: ./scripts/build-libxray.sh
+
+      - name: Generate Xcode project and run SwiftPM tests
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen generate --spec Apps/project.yml
+          swift test
+
+      - name: Import signing certificates and provisioning credentials
+        shell: sh
+        env:
+          MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          IOS_CERT_P12_BASE64: ${{ secrets.IOS_CERT_P12_BASE64 }}
+          IOS_CERT_PASSWORD: ${{ secrets.IOS_CERT_PASSWORD }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          MACOS_PROFILES_B64: ${{ secrets.MACOS_PROVISIONING_PROFILES_TAR_BASE64 }}
+          IOS_PROFILES_B64: ${{ secrets.IOS_PROVISIONING_PROFILES_TAR_BASE64 }}
+        run: |
+          KEYCHAIN_PATH="${RUNNER_TEMP}/qingzhou-release.keychain-db"
+          KEYCHAIN_PASS="$(openssl rand -hex 24)"
+          security create-keychain -p "${KEYCHAIN_PASS}" "${KEYCHAIN_PATH}"
+          security set-keychain-settings -lut 21600 "${KEYCHAIN_PATH}"
+          security unlock-keychain -p "${KEYCHAIN_PASS}" "${KEYCHAIN_PATH}"
+          security list-keychains -d user -s "${KEYCHAIN_PATH}" login.keychain-db
+
+          printf '%s' "${MACOS_CERT_P12_BASE64}" | base64 --decode > "${RUNNER_TEMP}/macos-cert.p12"
+          security import "${RUNNER_TEMP}/macos-cert.p12" -P "${MACOS_CERT_PASSWORD}" -A -t cert -f pkcs12 -k "${KEYCHAIN_PATH}"
+          if [ -n "${IOS_CERT_P12_BASE64}" ]; then
+            printf '%s' "${IOS_CERT_P12_BASE64}" | base64 --decode > "${RUNNER_TEMP}/ios-cert.p12"
+            security import "${RUNNER_TEMP}/ios-cert.p12" -P "${IOS_CERT_PASSWORD}" -A -t cert -f pkcs12 -k "${KEYCHAIN_PATH}"
+          fi
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "${KEYCHAIN_PASS}" "${KEYCHAIN_PATH}"
+
+          mkdir -p "${HOME}/Library/MobileDevice/Provisioning Profiles"
+          if [ -n "${MACOS_PROFILES_B64}" ]; then
+            printf '%s' "${MACOS_PROFILES_B64}" | base64 --decode | tar -xzf - -C "${HOME}/Library/MobileDevice/Provisioning Profiles"
+          fi
+          if [ -n "${IOS_PROFILES_B64}" ]; then
+            printf '%s' "${IOS_PROFILES_B64}" | base64 --decode | tar -xzf - -C "${HOME}/Library/MobileDevice/Provisioning Profiles"
+          fi
+          if [ -n "${ASC_KEY_ID}" ] && [ -n "${ASC_KEY_P8_BASE64}" ]; then
+            ASC_PATH="${RUNNER_TEMP}/AuthKey_${ASC_KEY_ID}.p8"
+            printf '%s' "${ASC_KEY_P8_BASE64}" | base64 --decode > "${ASC_PATH}"
+            chmod 600 "${ASC_PATH}"
+            echo "ASC_KEY_PATH=${ASC_PATH}" >> "${GITHUB_ENV}"
+          fi
+          echo "SIGNING_KEYCHAIN=${KEYCHAIN_PATH}" >> "${GITHUB_ENV}"
+
+      - name: Archive and export signed macOS app
+        shell: sh
+        env:
+          TEAM_ID: ${{ steps.meta.outputs.team_id }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          ARCHIVE_PATH="${RUNNER_TEMP}/Qingzhou-macOS.xcarchive"
+          EXPORT_PATH="${RUNNER_TEMP}/export-macos"
+          PLIST_PATH="${RUNNER_TEMP}/ExportOptions-macOS.plist"
+          cat > "${PLIST_PATH}" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>developer-id</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>signingCertificate</key><string>Developer ID Application</string>
+          </dict></plist>
+          EOF
+
+          if [ -n "${ASC_KEY_PATH:-}" ] && [ -n "${ASC_KEY_ID}" ] && [ -n "${ASC_ISSUER_ID}" ]; then
+            xcodebuild archive \
+              -project Apps/Qingzhou.xcodeproj -scheme Qingzhou-macOS -configuration Release \
+              -destination 'generic/platform=macOS' -archivePath "${ARCHIVE_PATH}" \
+              -allowProvisioningUpdates \
+              -authenticationKeyPath "${ASC_KEY_PATH}" -authenticationKeyID "${ASC_KEY_ID}" -authenticationKeyIssuerID "${ASC_ISSUER_ID}" \
+              DEVELOPMENT_TEAM="${TEAM_ID}" CODE_SIGN_IDENTITY="Developer ID Application" \
+              OTHER_CODE_SIGN_FLAGS="--keychain ${SIGNING_KEYCHAIN}"
+            xcodebuild -exportArchive \
+              -archivePath "${ARCHIVE_PATH}" -exportPath "${EXPORT_PATH}" -exportOptionsPlist "${PLIST_PATH}" \
+              -allowProvisioningUpdates \
+              -authenticationKeyPath "${ASC_KEY_PATH}" -authenticationKeyID "${ASC_KEY_ID}" -authenticationKeyIssuerID "${ASC_ISSUER_ID}"
+          else
+            xcodebuild archive \
+              -project Apps/Qingzhou.xcodeproj -scheme Qingzhou-macOS -configuration Release \
+              -destination 'generic/platform=macOS' -archivePath "${ARCHIVE_PATH}" \
+              DEVELOPMENT_TEAM="${TEAM_ID}" CODE_SIGN_IDENTITY="Developer ID Application" \
+              OTHER_CODE_SIGN_FLAGS="--keychain ${SIGNING_KEYCHAIN}"
+            xcodebuild -exportArchive \
+              -archivePath "${ARCHIVE_PATH}" -exportPath "${EXPORT_PATH}" -exportOptionsPlist "${PLIST_PATH}"
+          fi
+
+      - name: Optional archive and export signed iOS IPA
+        if: secrets.IOS_CERT_P12_BASE64 != ''
+        shell: sh
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          TEAM_ID: ${{ steps.meta.outputs.team_id }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          IOS_EXPORT_METHOD: ${{ secrets.IOS_EXPORT_METHOD }}
+        run: |
+          METHOD="${IOS_EXPORT_METHOD:-release-testing}"
+          ARCHIVE_PATH="${RUNNER_TEMP}/Qingzhou-iOS.xcarchive"
+          EXPORT_PATH="${RUNNER_TEMP}/export-ios"
+          PLIST_PATH="${RUNNER_TEMP}/ExportOptions-iOS.plist"
+          mkdir -p "${RUNNER_TEMP}/dist"
+          cat > "${PLIST_PATH}" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>${METHOD}</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+          </dict></plist>
+          EOF
+          xcodebuild archive \
+            -project Apps/Qingzhou.xcodeproj -scheme Qingzhou-iOS -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "${ARCHIVE_PATH}" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "${ASC_KEY_PATH}" -authenticationKeyID "${ASC_KEY_ID}" -authenticationKeyIssuerID "${ASC_ISSUER_ID}" \
+            DEVELOPMENT_TEAM="${TEAM_ID}" OTHER_CODE_SIGN_FLAGS="--keychain ${SIGNING_KEYCHAIN}"
+          xcodebuild -exportArchive \
+            -archivePath "${ARCHIVE_PATH}" -exportPath "${EXPORT_PATH}" -exportOptionsPlist "${PLIST_PATH}" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "${ASC_KEY_PATH}" -authenticationKeyID "${ASC_KEY_ID}" -authenticationKeyIssuerID "${ASC_ISSUER_ID}"
+          IPA_SRC="$(find "${EXPORT_PATH}" -maxdepth 2 -name '*.ipa' | head -n 1)"
+          if [ -n "${IPA_SRC}" ]; then
+            cp "${IPA_SRC}" "${RUNNER_TEMP}/dist/Qingzhou-iOS-${VERSION}.ipa"
+            cp "${IPA_SRC}" "${RUNNER_TEMP}/dist/Qingzhou-iOS.ipa"
+          fi
+
+      - name: Verify signature, notarize, package DMG/ZIP and checksums
+        shell: sh
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          TEAM_ID: ${{ steps.meta.outputs.team_id }}
+          DO_NOTARIZE: ${{ steps.meta.outputs.notarize }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          if [ "${DO_NOTARIZE}" = "true" ] && [ -n "${ASC_KEY_PATH:-}" ]; then
+            sh scripts/package-macos-release.sh \
+              --app "${RUNNER_TEMP}/export-macos/Qingzhou.app" \
+              --out-dir "${RUNNER_TEMP}/dist" \
+              --version "${VERSION}" \
+              --team-id "${TEAM_ID}" \
+              --require-developer-id \
+              --notarize
+          else
+            sh scripts/package-macos-release.sh \
+              --app "${RUNNER_TEMP}/export-macos/Qingzhou.app" \
+              --out-dir "${RUNNER_TEMP}/dist" \
+              --version "${VERSION}" \
+              --team-id "${TEAM_ID}" \
+              --require-developer-id
+          fi
+
+      - name: Upload workflow build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: qingzhou-release-${{ steps.meta.outputs.version }}
+          path: ${{ runner.temp }}/dist/*
+
+      - name: Publish GitHub Release
+        if: steps.meta.outputs.publish == 'true'
+        shell: sh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          IS_PRERELEASE: ${{ steps.meta.outputs.prerelease }}
+        run: |
+          NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
+          cat > "${NOTES_FILE}" <<EOF
+          ## 轻舟 / Qingzhou ${VERSION}
+
+          - **macOS 14+ 公证安装包**：\`Qingzhou-macOS.dmg\`（含 \`Developer ID Application\` 签名、\`NetworkExtension\` 隧道权限与 Apple 公证装订）
+          - **macOS 便携压缩包**：\`Qingzhou-macOS.zip\`
+          - **完整性校验**：下载 \`SHA256SUMS.txt\` 后执行 \`shasum -a 256 -c SHA256SUMS.txt\`
+
+          > 官网与双端交互演示：https://qingzhou-app.github.io/qingzhou/
+          EOF
+          if gh release view "${VERSION}" >/dev/null 2>&1; then
+            gh release upload "${VERSION}" "${RUNNER_TEMP}"/dist/* --clobber
+          else
+            if [ "${IS_PRERELEASE}" = "true" ]; then
+              gh release create "${VERSION}" "${RUNNER_TEMP}"/dist/* --title "轻舟 Qingzhou ${VERSION}" --notes-file "${NOTES_FILE}" --generate-notes --prerelease
+            else
+              gh release create "${VERSION}" "${RUNNER_TEMP}"/dist/* --title "轻舟 Qingzhou ${VERSION}" --notes-file "${NOTES_FILE}" --generate-notes
+            fi
+          fi
+
+      - name: Clean up ephemeral keychain and signing keys
+        if: always()
+        shell: sh
+        run: |
+          if [ -n "${SIGNING_KEYCHAIN:-}" ] && [ -f "${SIGNING_KEYCHAIN}" ]; then
+            security delete-keychain "${SIGNING_KEYCHAIN}" || true
+          fi
+          security list-keychains -d user -s login.keychain-db || true
+          rm -f "${RUNNER_TEMP}/macos-cert.p12" "${RUNNER_TEMP}/ios-cert.p12" "${RUNNER_TEMP}"/AuthKey_*.p8
