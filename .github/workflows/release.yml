@@ -201,15 +201,19 @@ jobs:
           fi
 
       - name: Optional archive and export signed iOS IPA
-        if: secrets.IOS_CERT_P12_BASE64 != ''
         shell: sh
         env:
+          IOS_CERT_P12_BASE64: ${{ secrets.IOS_CERT_P12_BASE64 }}
           VERSION: ${{ steps.meta.outputs.version }}
           TEAM_ID: ${{ steps.meta.outputs.team_id }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           IOS_EXPORT_METHOD: ${{ secrets.IOS_EXPORT_METHOD }}
         run: |
+          if [ -z "${IOS_CERT_P12_BASE64}" ]; then
+            echo "Skipping optional iOS IPA export (IOS_CERT_P12_BASE64 not configured)."
+            exit 0
+          fi
           METHOD="${IOS_EXPORT_METHOD:-release-testing}"
           ARCHIVE_PATH="${RUNNER_TEMP}/Qingzhou-iOS.xcarchive"
           EXPORT_PATH="${RUNNER_TEMP}/export-ios"
