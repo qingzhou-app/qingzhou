@@ -7,14 +7,14 @@
 #   https://qingzhou-app.github.io/qingzhou/
 
 title: 轻舟 / Qingzhou
-description: 跨平台 iOS / macOS 网络配置工具 — 节点订阅、路由规则、本机 VPN 客户端
+description: 把你自己的节点用到极致的 iOS / macOS 原生 VPN 客户端 — 静海玻璃 UI、实时流量 DAG、多维打分择优、手机加密遥控 Mac、零数据收集
 url: "https://qingzhou-app.github.io"
 baseurl: "/qingzhou"
 
 # Cayman 是 GitHub 原生支持的几款主题之一,简洁、无任何外部依赖、中文渲染没问题
 theme: jekyll-theme-cayman
 
-# 不要把这些工程文件渲染进 site
+# 不要把工程文件与内部交接/计划文档渲染进公开站点
 exclude:
   - _config.yml
   - "*.swift"
@@ -27,6 +27,25 @@ exclude:
   - "Frameworks/"
   - ".build/"
   - ".swiftpm/"
+  - "superpowers/"
+  - "handoff/"
+  - "fixtures/"
+  - "marketing/"
+  - "ACCEPTANCE.md"
+  - "ACCEPTANCE-CHECKLIST-teamwork.md"
+  - "HANDOFF-2026-11-25-split-exit.md"
+  - "HANDOFF-CLAUDE-CODE.md"
+  - "XCODE_PENDING.md"
+  - "PHASE2_PREP.md"
+  - "S2-TESTING.md"
+  - "TEST_REPORT.md"
+  - "APP_STORE.md"
+  - "APP_STORE_METADATA.md"
+  - "APP_STORE_STEP_BY_STEP.md"
+  - "ORG_ACCOUNT.md"
+  - "ICON_BRIEF.md"
+  - "MARKETING.md"
+  - "RELEASE.md"
 
 # Markdown 渲染开启表格 / 删除线 / footnote
 markdown: kramdown

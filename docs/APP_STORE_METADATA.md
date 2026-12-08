@@ -39,7 +39,7 @@
 • 节点故障提醒：检测到上行正常但无下行回流时及时通知并支持首页一键切换（可选开启）
 
 【协议、分流与直连】
-• 支持 trojan / vmess / vless（含 REALITY）/ shadowsocks / hysteria2
+• 支持 trojan / vmess / vless（含 REALITY）/ shadowsocks / hysteria2 / wireguard
 • 支持规则代理、全局代理与「无节点直连」模式，兼容双栈 FakeDNS 与 IPv6 探测
 • 订阅管理：标准订阅、SIP008、Clash YAML 导入，支持二维码 / 剪贴板导入与倍率标签识别
 • 规则分流与广告拦截：域名 / IP / GeoSite / GeoIP（支持升级完整版 Geo 库），命中追踪或广告规则即拦截
@@ -71,7 +71,7 @@ SMART NODE SELECTION
 • Failover alert: optional notification when outbound traffic stalls so you can switch immediately from Home
 
 PROTOCOLS, SUBSCRIPTIONS & ROUTING
-• trojan / vmess / vless (incl. REALITY) / shadowsocks / hysteria2
+• trojan / vmess / vless (incl. REALITY) / shadowsocks / hysteria2 / wireguard
 • Rule, Global, and Node-Free Direct modes with dual-stack FakeDNS and optional IPv6-only DoH probing
 • Standard subscriptions, SIP008, Clash YAML, QR codes, clipboard links, and multiplier tag parsing
 • Custom + remote routing rules with built-in ad/tracker blocking and full Geo database upgrades
@@ -88,8 +88,8 @@ Note: Qingzhou is a pure client utility. It does not operate or provide any VPN 
 
 ### 关键词（≤100 字符/语言，逗号分隔不加空格）
 
-- zh-Hans：`vpn,代理,proxy,trojan,vmess,vless,shadowsocks,hysteria2,clash,订阅,分流,规则,去广告,测速`
-- en：`vpn,proxy,trojan,vmess,vless,shadowsocks,hysteria2,clash,subscription,rules,xray,adblock`
+- zh-Hans：`vpn,代理,proxy,trojan,vmess,vless,shadowsocks,hysteria2,wireguard,clash,订阅,分流,规则,去广告,测速`
+- en：`vpn,proxy,trojan,vmess,vless,shadowsocks,hysteria2,wireguard,clash,subscription,rules,xray,adblock`
 
 ### What's New（1.0）
 
@@ -129,12 +129,13 @@ This is a BYO (bring-your-own-server) VPN client built on the open-source xray-c
 ```
 【macOS 专属】
 • 双出口多跳分流（国内直连，海外经跳板→固定出口）与可视化多跳 DAG 拓扑
+• 手机端到端加密远程控制 Mac（局域网 Bonjour 自动发现 + 跨网 Tailscale 直连与一键择优救网）
 • 可选 pf 防泄露断网保护面板（配套本地 guard 工具）与随出口自动切换系统时区
 • 打开指定 App 自动连接、全部退出自动断开
 • 菜单栏实时开关状态与通知中心小组件
 ```
 
-（en 对应：`MACOS EXTRAS: dual-exit multi-hop split routing with live DAG visualization; optional pf kill-switch companion & exit timezone sync; auto-connect on app launch; menu bar controls & Notification Center widgets.`）
+（en 对应：`MACOS EXTRAS: dual-exit multi-hop split routing with live DAG visualization; end-to-end encrypted Remote Control Mac over LAN Bonjour and Tailscale with one-tap auto-select rescue; optional pf kill-switch companion & exit timezone sync; auto-connect on app launch; menu bar controls & Notification Center widgets.`）
 
 ---
 
