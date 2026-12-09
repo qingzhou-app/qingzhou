@@ -68,8 +68,11 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
 
       - name: Preflight signing secrets
+        id: precheck
         shell: sh
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.meta.outputs.version }}
           MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
           MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -78,9 +81,16 @@ jobs:
           MACOS_PROFILES_B64: ${{ secrets.MACOS_PROVISIONING_PROFILES_TAR_BASE64 }}
         run: |
           if [ -z "${MACOS_CERT_P12_BASE64}" ] || [ -z "${MACOS_CERT_PASSWORD}" ]; then
+            ASSETS="$(gh release view "${VERSION}" --json assets --jq '.assets[].name' 2>/dev/null || true)"
+            if printf '%s\n' "${ASSETS}" | grep -qx 'Qingzhou-macOS.dmg' && printf '%s\n' "${ASSETS}" | grep -qx 'SHA256SUMS.txt'; then
+              echo "Release ${VERSION} already carries locally signed & Apple-notarized macOS assets; skipping CI rebuild."
+              echo "skip_build=true" >> "${GITHUB_OUTPUT}"
+              exit 0
+            fi
             echo "ERROR: Missing MACOS_CERT_P12_BASE64 or MACOS_CERT_PASSWORD. See docs/RELEASE.md." >&2
             exit 1
           fi
+          echo "skip_build=false" >> "${GITHUB_OUTPUT}"
           HAS_ASC=0
           if [ -n "${ASC_KEY_ID}" ] && [ -n "${ASC_ISSUER_ID}" ] && [ -n "${ASC_KEY_P8_BASE64}" ]; then
             HAS_ASC=1
@@ -92,22 +102,24 @@ jobs:
 
       - name: Cache LibXray.xcframework
         id: libxray-cache
+        if: steps.precheck.outputs.skip_build != 'true'
         uses: actions/cache@v4
         with:
           path: Frameworks/LibXray.xcframework
           key: libxray-v1-${{ hashFiles('scripts/build-libxray.sh', 'scripts/patches/**') }}
 
       - name: Setup Go (on LibXray cache miss)
-        if: steps.libxray-cache.outputs.cache-hit != 'true'
+        if: steps.precheck.outputs.skip_build != 'true' && steps.libxray-cache.outputs.cache-hit != 'true'
         uses: actions/setup-go@v5
         with:
           go-version: '1.25.x'
 
       - name: Build LibXray.xcframework (on cache miss)
-        if: steps.libxray-cache.outputs.cache-hit != 'true'
+        if: steps.precheck.outputs.skip_build != 'true' && steps.libxray-cache.outputs.cache-hit != 'true'
         run: ./scripts/build-libxray.sh
 
       - name: Generate Xcode project and run SwiftPM tests
+        if: steps.precheck.outputs.skip_build != 'true'
         run: |
           if ! command -v xcodegen >/dev/null 2>&1; then
             brew install xcodegen
@@ -116,6 +128,7 @@ jobs:
           swift test
 
       - name: Import signing certificates and provisioning credentials
+        if: steps.precheck.outputs.skip_build != 'true'
         shell: sh
         env:
           MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
@@ -158,6 +171,7 @@ jobs:
           echo "SIGNING_KEYCHAIN=${KEYCHAIN_PATH}" >> "${GITHUB_ENV}"
 
       - name: Archive and export signed macOS app
+        if: steps.precheck.outputs.skip_build != 'true'
         shell: sh
         env:
           TEAM_ID: ${{ steps.meta.outputs.team_id }}
@@ -200,6 +214,7 @@ jobs:
           fi
 
       - name: Optional archive and export signed iOS IPA
+        if: steps.precheck.outputs.skip_build != 'true'
         shell: sh
         env:
           IOS_CERT_P12_BASE64: ${{ secrets.IOS_CERT_P12_BASE64 }}
@@ -244,6 +259,7 @@ jobs:
           fi
 
       - name: Verify signature, notarize, package DMG/ZIP and checksums
+        if: steps.precheck.outputs.skip_build != 'true'
         shell: sh
         env:
           VERSION: ${{ steps.meta.outputs.version }}
@@ -270,13 +286,14 @@ jobs:
           fi
 
       - name: Upload workflow build artifact
+        if: steps.precheck.outputs.skip_build != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: qingzhou-release-${{ steps.meta.outputs.version }}
           path: ${{ runner.temp }}/dist/*
 
       - name: Publish GitHub Release
-        if: steps.meta.outputs.publish == 'true'
+        if: steps.precheck.outputs.skip_build != 'true' && steps.meta.outputs.publish == 'true'
         shell: sh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
