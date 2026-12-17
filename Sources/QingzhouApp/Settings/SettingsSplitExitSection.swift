@@ -35,13 +35,17 @@ struct SettingsSplitExitSection: View {
             if state.settings.splitExitEnabled {
                 nodePicker(
                     title: "海外出口",
-                    selected: state.settings.splitExitExitNodeID,
-                    set: { state.setSplitExitExitNode($0) }
+                    selection: Binding(
+                        get: { state.settings.splitExitExitNodeID },
+                        set: { state.setSplitExitExitNode($0) }
+                    )
                 )
                 nodePicker(
                     title: "跳板",
-                    selected: state.settings.splitExitHopNodeID,
-                    set: { state.setSplitExitHopNode($0) }
+                    selection: Binding(
+                        get: { state.settings.splitExitHopNodeID },
+                        set: { state.setSplitExitHopNode($0) }
+                    )
                 )
                 if let blocked = state.splitExitBlockedReason {
                     Text(blocked).font(.caption2).foregroundStyle(palette.warning)
@@ -187,9 +191,8 @@ struct SettingsSplitExitSection: View {
     }
 
     private func nodePicker(title: LocalizedStringKey,
-                            selected: UUID?,
-                            set: @escaping @MainActor (UUID?) -> Void) -> some View {
-        Picker(title, selection: Binding(get: { selected }, set: set)) {
+                            selection: Binding<UUID?>) -> some View {
+        Picker(title, selection: selection) {
             Text("未选择").tag(UUID?.none)
             ForEach(state.splitExitCandidates) { node in
                 Text("\(node.name)（\(node.protocolType.rawValue)）").tag(UUID?.some(node.id))

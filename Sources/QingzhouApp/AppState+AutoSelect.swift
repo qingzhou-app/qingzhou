@@ -147,20 +147,41 @@ extension AppState {
         }
         let udpMissing = nodes.filter { !$0.protocolType.supportsTCPProbe && !isEffectivelyExcluded($0)
             && !hasUsableSelectionMeasurement($0) }.count
-        lastSelectionReport = .init(id: id, completedAt: measurementNow(), origin: origin, reason: reason,
-            selected: currentNode.map { node in
-                if heldChallenger == nil, let ranking, ranking.node.id == node.id { return ranking.candidate }
-                return captureSelectionCandidate(node)
-            },
-            challenger: heldChallenger.map { captureSelectionCandidate($0) } ?? ranking?.candidate,
-            profile: heldChallenger != nil ? settings.scoringProfile : (ranking?.profile ?? settings.scoringProfile),
-            prefersLowerRate: heldChallenger != nil ? settings.preferLowerRate : (ranking?.prefersLowerRate ?? settings.preferLowerRate),
+        let selectedCandidate: NodeSelectionReport.Candidate? = currentNode.map { node in
+            if heldChallenger == nil, let ranking, ranking.node.id == node.id {
+                return ranking.candidate
+            }
+            return captureSelectionCandidate(node)
+        }
+        let challengerCandidate: NodeSelectionReport.Candidate? = heldChallenger.map {
+            captureSelectionCandidate($0)
+        } ?? ranking?.candidate
+        let effectiveProfile: ScoringProfile = heldChallenger != nil
+            ? settings.scoringProfile
+            : (ranking?.profile ?? settings.scoringProfile)
+        let effectivePrefersLowerRate: Bool = heldChallenger != nil
+            ? settings.preferLowerRate
+            : (ranking?.prefersLowerRate ?? settings.preferLowerRate)
+        let excludedCount = nodes.filter(isEffectivelyExcluded).count
+        lastSelectionReport = NodeSelectionReport(
+            id: id,
+            completedAt: measurementNow(),
+            origin: origin,
+            reason: reason,
+            selected: selectedCandidate,
+            challenger: challengerCandidate,
+            profile: effectiveProfile,
+            prefersLowerRate: effectivePrefersLowerRate,
             preferredRegion: ranking?.preferredRegion,
             usedPreferredRegion: ranking?.usedPreferredRegion ?? false,
-            excludedCount: nodes.filter(isEffectivelyExcluded).count,
-            directSucceeded: evidence.directSucceeded, directFailed: evidence.directFailed,
-            unmeasuredUDPCount: udpMissing, proxy: evidence.proxy,
-            directReusedCount: evidence.directReusedCount, directDeferredCount: evidence.directDeferredCount)
+            excludedCount: excludedCount,
+            directSucceeded: evidence.directSucceeded,
+            directFailed: evidence.directFailed,
+            unmeasuredUDPCount: udpMissing,
+            proxy: evidence.proxy,
+            directReusedCount: evidence.directReusedCount,
+            directDeferredCount: evidence.directDeferredCount
+        )
     }
 
     /// 直连延迟的「绿色」阈值（毫秒）—— 节点列表 chip 配色与经代理精选候选池共用同一口径。
