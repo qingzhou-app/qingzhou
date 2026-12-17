@@ -23,6 +23,7 @@ import (
 	"github.com/xtls/xray-core/core"
 	"github.com/xtls/xray-core/features/outbound"
 	"github.com/xtls/xray-core/infra/conf"
+	"github.com/xtls/xray-core/transport/internet"
 )
 
 var switchOutboundMu sync.Mutex
@@ -74,6 +75,20 @@ func SwitchOutbound(outboundJSON string) error {
 		// 新 handler 就位后再关旧的：在途旧连接终止（与全量重启同语义）、资源释放。
 		_ = common.Close(old)
 	}
+	debug.FreeOSMemory()
+	return nil
+}
+
+// ResetTransportConnections 主动排空并关闭全局缓存的多路传输连接（gRPC / XHTTP / Hysteria2），
+// 用于系统休眠唤醒或物理网络切换后立刻剔除半死旧套接字，让下一条请求即时重拨新连接。
+func ResetTransportConnections() error {
+	switchOutboundMu.Lock()
+	defer switchOutboundMu.Unlock()
+	server := coreServer
+	if server == nil || !server.IsRunning() {
+		return nil
+	}
+	internet.CloseStreamConnections(nil)
 	debug.FreeOSMemory()
 	return nil
 }

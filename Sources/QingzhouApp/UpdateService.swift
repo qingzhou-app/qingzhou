@@ -3,121 +3,203 @@ import QingzhouCore
 import QingzhouSubscription
 import QingzhouLogging
 
-/// 查询 App Store 最新版本的抽象 —— 便于单测注入假实现，跳过真实出网。
-public protocol AppStoreVersionLookup: Sendable {
-    /// 未上架（resultCount 0）/ 网络失败 → 返回 nil（静默，调用方据此「不提示」）。
-    func fetchLatest(bundleId: String, country: String) async -> AppStoreVersionInfo?
+/// 查询远端最新正式版本的抽象 —— 便于单测注入假实现，跳过真实出网。
+public protocol AppUpdateLookup: Sendable {
+    /// 尚未发布任何正式 Release（如 GitHub 返回 404 或仅草稿/预发布）→ 返回 nil；
+    /// 网络 / 接口异常 → 抛出错误（自动检查静默吞掉，手动检查展示错误提示）。
+    func fetchLatest() async throws -> AppReleaseInfo?
 }
 
-/// 用 iTunes Lookup API 查 App Store 最新版本，无需自建服务端：
-/// `https://itunes.apple.com/lookup?bundleId=<id>&country=us`
+/// 设置页「检查更新」的实时状态反馈。
+public enum AppUpdateCheckStatus: Equatable, Sendable {
+    case idle
+    case checking
+    case upToDate(checkedAt: Date)
+    case updateAvailable(version: String)
+    case failed(String)
+}
+
+/// 通过 GitHub Releases API 查询最新正式版本（无需自建服务端与鉴权）：
+/// `https://api.github.com/repos/qingzhou-app/qingzhou/releases/latest`
 ///
 /// 复用 `QingzhouSubscription` 的 `HTTPClient` 抽象（自带合理超时）。
-/// 失败一律吞掉返回 nil —— 更新提醒是锦上添花，绝不能因为查询失败打扰用户或报错。
-public struct AppStoreUpdateFetcher: AppStoreVersionLookup {
+public struct GitHubReleaseUpdateFetcher: AppUpdateLookup {
+    public static let defaultRepo = "qingzhou-app/qingzhou"
+    public static let defaultEndpoint = URL(
+        string: "https://api.github.com/repos/qingzhou-app/qingzhou/releases/latest"
+    )!
     public static let userAgent = "Qingzhou/1.0"
+    static let maxReleaseNotesLength = 600
+
     private let client: HTTPClient
+    private let endpoint: URL
     private let logger: Logger?
 
-    public init(client: HTTPClient = URLSessionHTTPClient(), logger: Logger? = nil) {
+    public init(
+        client: HTTPClient = URLSessionHTTPClient(),
+        endpoint: URL = GitHubReleaseUpdateFetcher.defaultEndpoint,
+        logger: Logger? = nil
+    ) {
         self.client = client
+        self.endpoint = endpoint
         self.logger = logger
     }
 
-    /// 从系统 Locale 推断 App Store storefront 两位国家码；拿不到时回落 `"us"`。
-    public static func defaultStorefrontCountry(locale: Locale = .current) -> String {
-        if let code = locale.region?.identifier.lowercased(),
-           code.count == 2,
-           code.allSatisfy({ $0.isASCII && $0.isLetter }) {
-            return code
-        }
-        return "us"
-    }
-
-    public func fetchLatest(bundleId: String, country: String = "us") async -> AppStoreVersionInfo? {
-        guard var comps = URLComponents(string: "https://itunes.apple.com/lookup") else { return nil }
-        comps.queryItems = [
-            URLQueryItem(name: "bundleId", value: bundleId),
-            URLQueryItem(name: "country", value: country),
-        ]
-        guard let url = comps.url else { return nil }
+    public func fetchLatest() async throws -> AppReleaseInfo? {
         do {
-            let (data, _) = try await client.get(url, userAgent: Self.userAgent)
+            let (data, _) = try await client.get(endpoint, userAgent: Self.userAgent)
             return Self.parse(data)
-        } catch {
-            logger?.info("App update check failed (silent): \(error)", category: "app")
+        } catch SubscriptionRefreshError.httpStatus(404) {
+            // 仓库尚无已发布的非草稿/非预发布 Release → 正常空态，不视为报错。
+            logger?.info("GitHub release check: no published latest release (HTTP 404)", category: "app")
             return nil
+        } catch {
+            logger?.info("GitHub release check failed: \(error)", category: "app")
+            throw error
         }
     }
 
-    /// 解析 lookup 响应。`resultCount` 为 0 或 `results` 为空（未上架）→ nil。
-    /// internal 供单测直接喂 JSON 断言。
-    static func parse(_ data: Data) -> AppStoreVersionInfo? {
-        struct Response: Decodable {
-            let resultCount: Int
-            let results: [Entry]
-            struct Entry: Decodable {
-                let version: String?
-                let releaseNotes: String?
-                let trackViewUrl: String?
-            }
+    /// 解析 GitHub `/releases/latest` 响应 JSON。
+    /// 过滤 `draft` / `prerelease`、校验 HTTPS 链接并裁剪过长更新说明。
+    static func parse(_ data: Data) -> AppReleaseInfo? {
+        struct ReleaseResponse: Decodable {
+            let tag_name: String?
+            let body: String?
+            let html_url: String?
+            let draft: Bool?
+            let prerelease: Bool?
         }
-        guard let resp = try? JSONDecoder().decode(Response.self, from: data),
-              resp.resultCount > 0,
-              let first = resp.results.first,
-              let version = first.version, !version.isEmpty
-        else {
+        guard let resp = try? JSONDecoder().decode(ReleaseResponse.self, from: data) else {
             return nil
         }
-        return AppStoreVersionInfo(
+        if resp.draft == true || resp.prerelease == true {
+            return nil
+        }
+        guard let rawTag = resp.tag_name else { return nil }
+        let version = UpdateChecker.normalizeVersion(rawTag)
+        guard !version.isEmpty, version.first?.isNumber == true else {
+            return nil
+        }
+
+        let cleanedNotes: String? = {
+            guard let rawBody = resp.body else { return nil }
+            let trimmed = rawBody.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { return nil }
+            if trimmed.count <= maxReleaseNotesLength {
+                return trimmed
+            }
+            return String(trimmed.prefix(maxReleaseNotesLength)) + "…"
+        }()
+
+        let safeURL: URL? = {
+            guard let rawURL = resp.html_url,
+                  let url = URL(string: rawURL),
+                  url.scheme?.lowercased() == "https" else {
+                return nil
+            }
+            return url
+        }()
+
+        return AppReleaseInfo(
             version: version,
-            releaseNotes: first.releaseNotes,
-            trackViewURL: first.trackViewUrl.flatMap { URL(string: $0) }
+            releaseNotes: cleanedNotes,
+            releaseURL: safeURL
         )
     }
 }
 
 extension AppState {
-    /// 启动时静默检查 App Store 是否有新版本。
-    /// 未上架（lookup resultCount 0）/ 网络失败 → 什么都不做、不报错、不打扰。
-    /// bundleId / currentVersion 默认读 `Bundle.main`（各平台自动用各自 bundle id）；测试可显式传入。
+    /// 启动或手动触发检查 GitHub Releases 是否有新版本。
+    /// - Parameters:
+    ///   - currentVersion: 当前 App 版本，默认读 `Bundle.main` 的 `CFBundleShortVersionString`；测试可显式传入。
+    ///   - manual: `false` 为后台自动检查（受 `settings.autoCheckUpdates` 与 `ignoredUpdateVersion` 约束、失败静默、同会话成功后不重复）；
+    ///             `true` 为用户在设置页主动点击检查（不受自动开关与历史忽略限制，展示明确状态反馈）。
     public func checkForAppUpdate(
-        bundleId: String? = nil,
         currentVersion: String? = nil,
-        country: String? = nil
+        manual: Bool = false
     ) async {
-        let bid = bundleId ?? Bundle.main.bundleIdentifier ?? ""
+        if !manual {
+            guard settings.autoCheckUpdates,
+                  !hasCompletedAutoUpdateCheck,
+                  !isAutoUpdateCheckInFlight,
+                  updateCheckStatus != .checking else { return }
+        } else {
+            guard updateCheckStatus != .checking else { return }
+            updateCheckTask?.cancel()
+            updateCheckTask = nil
+        }
+
         let current = currentVersion
             ?? (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
             ?? ""
-        guard !bid.isEmpty, !current.isEmpty else { return }
+        guard !current.isEmpty else { return }
 
-        let resolvedCountry = country ?? AppStoreUpdateFetcher.defaultStorefrontCountry()
-        guard let info = await updateFetcher.fetchLatest(bundleId: bid, country: resolvedCountry) else {
-            return   // 未上架 / 失败 → 不提示
+        if manual {
+            updateCheckStatus = .checking
+        } else {
+            isAutoUpdateCheckInFlight = true
         }
-        guard UpdateChecker.shouldPrompt(
-            latest: info.version, current: current, ignored: settings.ignoredUpdateVersion
-        ) else { return }
+        defer {
+            if !manual {
+                isAutoUpdateCheckInFlight = false
+            }
+        }
 
-        availableUpdate = AvailableUpdate(
-            version: info.version,
-            releaseNotes: info.releaseNotes,
-            trackViewURL: info.trackViewURL
-        )
-        logger.info("App update available: \(info.version) (current \(current))", category: "app")
+        let info: AppReleaseInfo?
+        do {
+            info = try await updateFetcher.fetchLatest()
+        } catch {
+            if manual {
+                updateCheckStatus = .failed(L("检查失败：无法连接 GitHub，请检查网络或先开启 VPN 后重试"))
+            }
+            return
+        }
+
+        if !manual {
+            guard !Task.isCancelled, settings.autoCheckUpdates, updateCheckStatus != .checking else {
+                return
+            }
+            hasCompletedAutoUpdateCheck = true
+        }
+
+        let ignored = manual ? "" : settings.ignoredUpdateVersion
+        if let info,
+           UpdateChecker.shouldPrompt(latest: info.version, current: current, ignored: ignored) {
+            availableUpdate = AvailableUpdate(
+                version: info.version,
+                releaseNotes: info.releaseNotes,
+                releaseURL: info.releaseURL
+            )
+            updateCheckStatus = .updateAvailable(version: info.version)
+            logger.info("App update available from GitHub Releases: \(info.version) (current \(current))", category: "app")
+        } else if manual {
+            updateCheckStatus = .upToDate(checkedAt: Date())
+        }
+    }
+
+    /// 安排一次后台静默自动更新检查（若设置已关闭或本会话已完成则直接跳过）。
+    func scheduleAutoUpdateCheck(delaySeconds: Int) {
+        guard settings.autoCheckUpdates, !hasCompletedAutoUpdateCheck else { return }
+        updateCheckTask?.cancel()
+        updateCheckTask = Task { @MainActor [weak self] in
+            if delaySeconds > 0 {
+                try? await Task.sleep(for: .seconds(delaySeconds))
+            }
+            guard !Task.isCancelled else { return }
+            await self?.checkForAppUpdate(manual: false)
+        }
     }
 
     /// 用户点「忽略此版本」：记下该版本号并收起提示。
     /// 同一版本不再提示；出了更新的版本（语义化比较更大）才会再弹。
     public func ignoreUpdate(_ version: String) {
-        settings.ignoredUpdateVersion = version
+        settings.ignoredUpdateVersion = UpdateChecker.normalizeVersion(version)
         persist()
         availableUpdate = nil
         logger.info("User ignored update \(version)", category: "app")
     }
 
-    /// 用户点「稍后」/ 打开了 App Store：仅收起本次提示，不记忽略 —— 下次启动仍会再查再提示。
+    /// 用户点「稍后」/ 打开了下载页：仅收起本次提示，不记忽略 —— 下次启动仍会再查再提示。
     public func dismissUpdate() {
         availableUpdate = nil
     }

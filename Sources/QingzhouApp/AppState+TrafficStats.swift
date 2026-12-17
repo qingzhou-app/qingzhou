@@ -99,9 +99,9 @@ extension AppState {
     /// 1. 刷新 `tunnelMemory` 给设置页「诊断」区显示（含 VPN 停后的历史峰值残留）；
     /// 2. 扩展侧新增的 40MB 越限告警转写进主 App 日志（LogsView 可见、可导出）——
     ///    扩展进程的 os_log 用户看不到，这里是它进 App 内日志页的通道。
-    func syncTunnelMemory() {
+    func syncTunnelMemory(preloadedStats: TunnelMemoryStats? = nil) {
         // "memory-stats" 与 XrayCore.TunnelAppGroup.memoryStatsName 一致（两模块互不依赖）
-        guard let stats = AppGroupStorage.read(TunnelMemoryStats.self, from: "memory-stats") else { return }
+        guard let stats = preloadedStats ?? AppGroupStorage.read(TunnelMemoryStats.self, from: "memory-stats") else { return }
         tunnelMemory = stats
         if stats.warningCount > loggedMemoryWarningCount {
             #if DEBUG
@@ -127,10 +127,15 @@ extension AppState {
     /// 2. 到点自停识别：扩展写了 stoppedAt 且隧道确实断了 → 开关归位 + toast。
     ///    这条路**不承担关 VPN 的正确性**（On-Demand 在启用定时的连接上本来就没开，
     ///    扩展 cancelTunnelWithError 后不会被拉回）—— 只是 UI 收尾，主 App 不在场也没事。
-    func syncAutoStopState() {
+    func syncAutoStopState(preloadedSession: TunnelSessionInfo?? = nil) {
         guard !isSwitchingTunnel else { return }   // 热切换窗口内状态是过渡态，别误判
         // 文件名与 XrayCore.TunnelAppGroup.tunnelSessionName 一致（两模块互不依赖）
-        let session = AppGroupStorage.read(TunnelSessionInfo.self, from: "tunnel-session")
+        let session: TunnelSessionInfo?
+        if let preloadedSession {
+            session = preloadedSession
+        } else {
+            session = AppGroupStorage.read(TunnelSessionInfo.self, from: "tunnel-session")
+        }
         syncAppliedConfiguration(session: session, status: tunnelManager.status)
         if isVPNRunning, let applied = appliedTunnelConfiguration,
            session?.appliedConfiguration?.id == applied.id {

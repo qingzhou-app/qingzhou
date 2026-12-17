@@ -207,6 +207,7 @@ extension AppState {
         isSplitExitActive: Bool,
         stopOnFailure: Bool
     ) -> (ok: Bool, credentials: GuardRelayCredentials?) {
+        #if QINGZHOU_DIRECT_RELEASE
         guard isSplitExitActive, settings.guardRelayEnabled else {
             return (true, nil)
         }
@@ -219,6 +220,9 @@ extension AppState {
             return (false, nil)
         }
         return (true, creds)
+        #else
+        return (true, nil)
+        #endif
     }
     #endif
 

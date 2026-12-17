@@ -199,4 +199,29 @@ final class DomainDailyHistoryTests: XCTestCase {
         let restored = try dec.decode(DomainDailyHistory.self, from: enc.encode(h))
         XCTAssertEqual(restored, h)
     }
+
+    func testMergePreservesBothLoadedHistoryAndStartupWindowRecords() {
+        let t1 = Date(timeIntervalSince1970: 1_750_000_000)
+        let t2 = t1.addingTimeInterval(60)
+        var loaded = DomainDailyHistory()
+        loaded.record([
+            conn("google.com", route: "PROXY", rule: Connection.noMatchedRule, at: t1),
+            conn("github.com", route: "PROXY", rule: "rule:dev", at: t1)
+        ], calendar: cal)
+
+        var startup = DomainDailyHistory()
+        startup.record([
+            conn("google.com", route: "PROXY", rule: "rule:search", at: t2),
+            conn("apple.com", route: "DIRECT", rule: "geosite:cn", at: t2)
+        ], calendar: cal)
+
+        loaded.merge(from: startup)
+        let digest = loaded.digests(calendar: cal)[0]
+        XCTAssertEqual(digest.domains.count, 3)
+        let google = digest.domains.first { $0.domain == "google.com" }
+        XCTAssertEqual(google?.connectionCount, 2)
+        XCTAssertEqual(google?.lastMatchedRule, "rule:search")
+        XCTAssertEqual(google?.firstSeen, t1)
+        XCTAssertEqual(google?.lastSeen, t2)
+    }
 }

@@ -45,7 +45,7 @@ app 连假 IP → TUN 靠 sniffing 的 fakedns 反查回真域名 → 于是路�
      - 限定 `inboundTag: ["tun-in"]` 确保仅 App 经 TUN 发来的 53 端口查询进入 `dns-out` / fakedns，彻底杜绝 `dns-module` 自己的 TCP/UDP 上游查询被误劫持重入；
      - 将 `"udp"` 扩展为 `"tcp,udp"` 覆盖大包截断或原生使用 TCP 53 的 DNS 查询，防止其绕过 `dns-out`。
    - ⚠️ **为什么必须 `inboundTag`、且 `dns-module` 规则必须在 `dns-out` 之前**（build 16~18 三次踩坑教训）：DNS 上游查询也是 `53` 端口，若排在 `port:53→dns-out` 之后会先撞上 `dns-out` 重入 dns 模块形成环，被踢去默认代理。纯 IP 规则（`8.8.8.8/1.1.1.1/223.5.5.5... → direct`）保留作**双保险**，位置在 `dns-out` 与 `blockQUIC` 之后。
-2. **海外/漏网查询走 DoH 加密直连**（普通模式 `buildDNS`）：`https+local://dns.google/dns-query` + `https+local://cloudflare-dns.com/dns-query` 兜底。`https+local://` = 加密（GFW 看不到查询内容、无法投毒）+ `+local` 绕过路由直接 Freedom 直连。明文 `8.8.8.8/1.1.1.1` 作 DoH 被干扰时的兜底，由上面的 direct 规则保证也走直连。（注：在 `SplitExitPlan` 中，海外 DoH `https://1.1.1.1/dns-query` / `https://8.8.8.8/dns-query` 故意不带 `+local`，使其经 `dns-module` 走 `exit` 出口。）
+2. **海外/漏网查询走 DoH 加密直连**（普通模式 `buildDNS`）：`https+local://dns.google/dns-query` + `https+local://cloudflare-dns.com/dns-query` 兜底。`https+local://` = DoH 加密（防止中间链路窥探或篡改 DNS 响应）+ `+local` 绕过路由直接 Freedom 直连。明文 `8.8.8.8/1.1.1.1` 作 DoH 被干扰时的兜底，由上面的 direct 规则保证也走直连。（注：在 `SplitExitPlan` 中，海外 DoH `https://1.1.1.1/dns-query` / `https://8.8.8.8/dns-query` 故意不带 `+local`，使其经 `dns-module` 走 `exit` 出口。）
 3. **国内域名走阿里直连**：普通模式 `{223.5.5.5, domains:[geosite:cn]}`；分流模式则同时注入节点自身域名、`SplitExitLists` 与 `.direct` 策略组域名（启用中继时地址用 `tcp://<ip>`）。
 
 ## 刻意不做：GeoIP 回退校验（`expectIPs`）—— 会踩 cctv 坑

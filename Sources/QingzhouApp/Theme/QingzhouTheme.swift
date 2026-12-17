@@ -434,6 +434,7 @@ struct JinghaiPillBadge: View {
     var foreground: Color
     var background: Color
     var monospaced: Bool = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         HStack(spacing: 4) {
@@ -443,9 +444,10 @@ struct JinghaiPillBadge: View {
             }
             Text(text)
                 .font(monospaced ? .caption2.monospaced().weight(.semibold) : .caption2.weight(.semibold))
-                .lineLimit(1)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
+                .minimumScaleFactor(0.85)
         }
-        .fixedSize(horizontal: true, vertical: false)
+        .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: false)
         .foregroundStyle(foreground)
         .padding(.horizontal, 8)
         .padding(.vertical, 3.5)

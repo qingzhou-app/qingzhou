@@ -474,4 +474,62 @@ final class CloudSyncCoordinatorTests: XCTestCase {
             app.persistence.waitForPendingWritesForTesting()
         }
     }
+
+    func testSameRevisionDivergentCloudBlocksSilentOverwriteAcrossSubscriptionRuleAndSettingEdits() async throws {
+        // 模拟双端基于 rev 5 并发各自写出 rev 6：云端落成 Mac 的 rev 6（hash-mac），本机认为自己已同步到 rev 6（hash-ios）。
+        let macDoc = try document(6, "mac-rule.example")
+        let iosBaseline = snapshot("ios-rule.example")
+        let iosBaselineHash = try VaultSnapshotNormalizer.contentHash(
+            of: VaultSnapshotNormalizer.normalized(iosBaseline)
+        )
+
+        // 1) 订阅编辑路径
+        do {
+            let store = ControlledCloudVault(document: macDoc)
+            let app = state(store)
+            try app.persistence.save(
+                VaultSyncState(lastSyncedRevision: 6, lastSyncedAt: Date(), lastMirroredContentHash: iosBaselineHash),
+                name: CloudSyncCoordinator.vaultSyncStateName
+            )
+            app.subscriptions = [Subscription(name: "SubA", url: URL(string: "https://sub.example/a")!)]
+            app.persist()
+            await app.cloudMirrorTask?.value
+            XCTAssertEqual(app.cloudSyncStatus, .manualRestoreAvailable(revision: 6))
+            let saves = await store.saves
+            XCTAssertEqual(saves, 0, "订阅路径编辑绝不能在同 revision 分叉时静默覆盖云端")
+            app.persistence.waitForPendingWritesForTesting()
+        }
+
+        // 2) 规则编辑路径
+        do {
+            let store = ControlledCloudVault(document: macDoc)
+            let app = state(store)
+            try app.persistence.save(
+                VaultSyncState(lastSyncedRevision: 6, lastSyncedAt: Date(), lastMirroredContentHash: iosBaselineHash),
+                name: CloudSyncCoordinator.vaultSyncStateName
+            )
+            app.addCustomRule(Rule(type: .domain, value: "new-local-rule.example", target: .direct))
+            await app.cloudMirrorTask?.value
+            XCTAssertEqual(app.cloudSyncStatus, .manualRestoreAvailable(revision: 6))
+            let saves = await store.saves
+            XCTAssertEqual(saves, 0, "规则路径编辑绝不能在同 revision 分叉时静默覆盖云端")
+            app.persistence.waitForPendingWritesForTesting()
+        }
+
+        // 3) 设置编辑路径
+        do {
+            let store = ControlledCloudVault(document: macDoc)
+            let app = state(store)
+            try app.persistence.save(
+                VaultSyncState(lastSyncedRevision: 6, lastSyncedAt: Date(), lastMirroredContentHash: iosBaselineHash),
+                name: CloudSyncCoordinator.vaultSyncStateName
+            )
+            app.setting(\.logLevel).wrappedValue = "DEBUG"
+            await app.cloudMirrorTask?.value
+            XCTAssertEqual(app.cloudSyncStatus, .manualRestoreAvailable(revision: 6))
+            let saves = await store.saves
+            XCTAssertEqual(saves, 0, "设置路径编辑绝不能在同 revision 分叉时静默覆盖云端")
+            app.persistence.waitForPendingWritesForTesting()
+        }
+    }
 }

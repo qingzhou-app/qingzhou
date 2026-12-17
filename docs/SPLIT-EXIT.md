@@ -16,7 +16,7 @@ App → TUN → xray
 - 没有 url-test、没有 fallback、没有自动换节点：出口是手选的，挂了就是断。
 - 住宅代理自身地址也经跳板（`dialerProxy` 覆盖该出站的所有连接），否则国内连不上住宅入口，而且会把本机真实 IP 暴露给住宅服务商。
 - 开启「经 root 中继出网」（`relay != nil`）时，`hop` 与 `direct` 都会挂载 `dialerProxy: "relay"`（`127.0.0.1:10808`），链路为 `exit → hop → relay`、`hop → relay` 与 `direct → relay`，满足 `pf` 只放行 `root` 出站时不切断代理与国内直连。
-- **全链路长连接保活**：`exit` / `hop` / `relay` / `direct` 均默认附加长连接保活——TCP 出站附加 `sockopt` TCP Keepalive（`tcpKeepAliveIdle = 15`、`tcpKeepAliveInterval = 15`），Hysteria2 出站附加 `finalmask.quicParams`（`keepAlivePeriod = 15`、`maxIdleTimeout = 120`）；`policy.levels["0"]` 显式放宽空闲超时（`connIdle = 600`、`handshake = 10`、`uplinkOnly = 5`、`downlinkOnly = 10`），且 `qingzhou-relay` 的监听器与上游拨号开启 `NWProtocolTCP.Options` Keepalive（15s/15s/4 次 + `TCP_NODELAY`），并实现 RFC 1928 `CMD=0x03`（`UDP ASSOCIATE`）以兼容 Hysteria2 跳板与国内 UDP。
+- **全链路长连接保活**：`exit` / `hop` / `relay` / `direct` 均默认附加长连接保活——TCP 出站附加 `sockopt` TCP Keepalive（`tcpKeepAliveIdle = 15`、`tcpKeepAliveInterval = 15`），`gRPC` 出站默认开启 `idle_timeout = 300` / `health_check_timeout = 20` 应用层 `HTTP/2 PING` 探活（与上游 `xray-core`/`grpc-go` 服务端默认 `MinTime = 5m` 对齐，避免触发 `ENHANCE_YOUR_CALM` `too_many_pings`），`WebSocket` 出站默认开启 `heartbeatPeriod = 20` 心跳帧，`WireGuard` 出站默认开启 `keepAlive = 25`；`policy.levels["0"]` 与上游服务端对齐空闲超时（`connIdle = 300`、`handshake = 10`、`uplinkOnly = 5`、`downlinkOnly = 10`），且 `qingzhou-relay` 的监听器与上游拨号开启 `NWProtocolTCP.Options` Keepalive（15s/15s/4 次 + `TCP_NODELAY`），并实现 RFC 1928 `CMD=0x03`（`UDP ASSOCIATE`）以兼容 Hysteria2 跳板与国内 UDP。
 
 ## 规则顺序（first-match，上→下即优先级）
 

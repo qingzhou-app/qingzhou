@@ -67,25 +67,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Qingzhou uses the camera to scan QR codes so you can quickly add nodes or subscriptions."
+            "value" : "Qingzhou uses the camera to scan QR codes to import node configurations or pair with a Mac on your local network."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "QRコードをスキャンして、ノードやサブスクリプションをすばやく追加します。"
+            "value" : "QRコードをスキャンして、ノード設定のインポートやローカルネットワーク上のMacとのペアリングを行います。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "扫描二维码以快速添加节点或订阅"
+            "value" : "扫描二维码以导入节点配置或配对局域网 Mac 设备"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "掃描 QR code 以快速新增節點或訂閱"
+            "value" : "掃描 QR code 以匯入節點設定或配對區域網路 Mac 裝置"
           }
         }
       }

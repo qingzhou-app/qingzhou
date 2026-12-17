@@ -10,8 +10,12 @@ extension PacketTunnelProvider {
     /// 武装 / 重设 / 取消定时（seconds <= 0 = 取消）。startTunnel 成功后与
     /// handleAppMessage("setAutoStop") 都走这里：从**现在**起计时，写会话标记给主 App。
     func armAutoStop(seconds: TimeInterval) {
-        autoStopTimer?.cancel()
-        autoStopTimer = nil
+        let previous = timerHandles.withLock { handles -> DispatchSourceTimer? in
+            let old = handles.autoStopTimer
+            handles.autoStopTimer = nil
+            return old
+        }
+        previous?.cancel()
         // 始终写会话标记（含 0）—— 覆盖上一次会话的残留，主 App 才不会拿旧 deadline 画倒计时
         sessionInfo.withLock { current in
             let info = TunnelSessionInfo(startedAt: Date(), autoStopSeconds: max(0, seconds),
@@ -27,8 +31,13 @@ extension PacketTunnelProvider {
         // leeway 给 30s：到点精度不重要（分钟级功能），让系统合并唤醒省电
         timer.schedule(deadline: .now() + seconds, leeway: .seconds(30))
         timer.setEventHandler { [weak self] in self?.performAutoStop() }
+        let displaced = timerHandles.withLock { handles -> DispatchSourceTimer? in
+            let old = handles.autoStopTimer
+            handles.autoStopTimer = timer
+            return old
+        }
+        displaced?.cancel()
         timer.resume()
-        autoStopTimer = timer
         os_log("auto-stop armed: %.0f s", log: log, type: .default, seconds)
     }
 

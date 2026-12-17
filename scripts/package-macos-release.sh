@@ -48,29 +48,104 @@ fi
 
 mkdir -p "${OUT_DIR}"
 
-echo "==> 1/5 Verifying code signature on ${APP_PATH}"
-codesign --verify --deep --strict --verbose=2 "${APP_PATH}"
-SIGN_INFO="$(codesign -dv --verbose=4 "${APP_PATH}" 2>&1)"
-printf '%s\n' "${SIGN_INFO}" | grep -E 'Identifier=|Authority=|TeamIdentifier=|Signature=' || true
+normalize_version() {
+  ver="$1"
+  ver="${ver#v}"
+  ver="${ver%%-*}"
+  case "${ver}" in
+    *.*.*) printf '%s' "${ver}" ;;
+    *.*) printf '%s.0' "${ver}" ;;
+    *) printf '%s.0.0' "${ver}" ;;
+  esac
+}
 
-if printf '%s\n' "${SIGN_INFO}" | grep -q 'Signature=adhoc'; then
-  echo "ERROR: Refusing ad-hoc signed bundle." >&2
+verify_component_signature() {
+  TARGET_BIN="$1"
+  codesign --verify --strict --verbose=2 "${TARGET_BIN}"
+  COMP_INFO="$(codesign -dv --verbose=4 "${TARGET_BIN}" 2>&1)"
+  printf '%s\n' "${COMP_INFO}" | grep -E 'Identifier=|Authority=|TeamIdentifier=|Signature=|Timestamp=|flags=' || true
+
+  if printf '%s\n' "${COMP_INFO}" | grep -q 'Signature=adhoc'; then
+    echo "ERROR: Refusing ad-hoc signed component: ${TARGET_BIN}" >&2
+    exit 1
+  fi
+  if [ -n "${TEAM_ID}" ]; then
+    if ! printf '%s\n' "${COMP_INFO}" | grep -q "TeamIdentifier=${TEAM_ID}"; then
+      echo "ERROR: Expected TeamIdentifier=${TEAM_ID} on ${TARGET_BIN}" >&2
+      exit 1
+    fi
+  fi
+  if [ "${REQUIRE_DEV_ID}" -eq 1 ]; then
+    if ! printf '%s\n' "${COMP_INFO}" | grep -q 'Authority=Developer ID Application:'; then
+      echo "ERROR: Expected Developer ID Application signing authority on ${TARGET_BIN}" >&2
+      exit 1
+    fi
+    if ! printf '%s\n' "${COMP_INFO}" | grep -Eq 'flags=.*runtime'; then
+      echo "ERROR: Missing Hardened Runtime flag on ${TARGET_BIN}" >&2
+      exit 1
+    fi
+    if ! printf '%s\n' "${COMP_INFO}" | grep -q 'Timestamp='; then
+      echo "ERROR: Missing secure signing Timestamp on ${TARGET_BIN}" >&2
+      exit 1
+    fi
+  fi
+}
+
+submit_notary() {
+  ARTIFACT_PATH="$1"
+  NOTARY_JSON="$(mktemp /tmp/qingzhou-notary.XXXXXX.json)"
+  NOTARY_RC=0
+  xcrun notarytool submit "${ARTIFACT_PATH}" \
+    --key "${ASC_KEY_PATH}" \
+    --key-id "${ASC_KEY_ID}" \
+    --issuer "${ASC_ISSUER_ID}" \
+    --wait \
+    --output-format json > "${NOTARY_JSON}" || NOTARY_RC=$?
+
+  SUBMISSION_ID="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("id",""))' "${NOTARY_JSON}" 2>/dev/null || true)"
+  SUBMISSION_STATUS="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("status",""))' "${NOTARY_JSON}" 2>/dev/null || true)"
+  cat "${NOTARY_JSON}"
+  rm -f "${NOTARY_JSON}"
+
+  if [ "${NOTARY_RC}" -ne 0 ] || [ "${SUBMISSION_STATUS}" != "Accepted" ]; then
+    echo "ERROR: Apple Notarization failed (rc=${NOTARY_RC}, status=${SUBMISSION_STATUS}, id=${SUBMISSION_ID})." >&2
+    if [ -n "${SUBMISSION_ID}" ]; then
+      echo "==> Fetching notarytool log for ${SUBMISSION_ID}" >&2
+      xcrun notarytool log "${SUBMISSION_ID}" \
+        --key "${ASC_KEY_PATH}" \
+        --key-id "${ASC_KEY_ID}" \
+        --issuer "${ASC_ISSUER_ID}" >&2 || true
+    fi
+    exit 1
+  fi
+}
+
+echo "==> 1/5 Verifying bundle versions and per-component code signatures"
+EXPECTED_NORM_VER="$(normalize_version "${VERSION}")"
+APP_SHORT_VER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "${APP_PATH}/Contents/Info.plist")"
+APP_BUILD_VER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "${APP_PATH}/Contents/Info.plist")"
+APP_NORM_VER="$(normalize_version "${APP_SHORT_VER}")"
+if [ "${APP_NORM_VER}" != "${EXPECTED_NORM_VER}" ]; then
+  echo "ERROR: ${APP_PATH} CFBundleShortVersionString '${APP_SHORT_VER}' (normalized ${APP_NORM_VER}) != --version '${VERSION}' (normalized ${EXPECTED_NORM_VER})." >&2
+  exit 1
+fi
+if [ -z "${APP_BUILD_VER}" ]; then
+  echo "ERROR: Missing CFBundleVersion in ${APP_PATH}/Contents/Info.plist." >&2
   exit 1
 fi
 
-if [ -n "${TEAM_ID}" ]; then
-  if ! printf '%s\n' "${SIGN_INFO}" | grep -q "TeamIdentifier=${TEAM_ID}"; then
-    echo "ERROR: Expected TeamIdentifier=${TEAM_ID}" >&2
+for appex in "${APP_PATH}/Contents/PlugIns"/*.appex; do
+  [ -d "${appex}" ] || continue
+  EXT_SHORT_VER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "${appex}/Contents/Info.plist")"
+  EXT_BUILD_VER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "${appex}/Contents/Info.plist")"
+  if [ "$(normalize_version "${EXT_SHORT_VER}")" != "${EXPECTED_NORM_VER}" ] || [ "${EXT_BUILD_VER}" != "${APP_BUILD_VER}" ]; then
+    echo "ERROR: Extension version mismatch in ${appex}: ${EXT_SHORT_VER} (${EXT_BUILD_VER}) vs app ${APP_SHORT_VER} (${APP_BUILD_VER})." >&2
     exit 1
   fi
-fi
+  verify_component_signature "${appex}"
+done
 
-if [ "${REQUIRE_DEV_ID}" -eq 1 ]; then
-  if ! printf '%s\n' "${SIGN_INFO}" | grep -q 'Authority=Developer ID Application:'; then
-    echo "ERROR: Expected Developer ID Application signing authority." >&2
-    exit 1
-  fi
-fi
+verify_component_signature "${APP_PATH}"
 
 echo "==> 2/5 Verifying NetworkExtension & App Group entitlements"
 check_ent() {
@@ -108,13 +183,10 @@ if [ "${DO_NOTARIZE}" -eq 1 ]; then
     exit 1
   fi
   echo "==> Submitting app ZIP for Apple Notarization"
-  xcrun notarytool submit "${ZIP_VER}" \
-    --key "${ASC_KEY_PATH}" \
-    --key-id "${ASC_KEY_ID}" \
-    --issuer "${ASC_ISSUER_ID}" \
-    --wait
+  submit_notary "${ZIP_VER}"
   xcrun stapler staple "${APP_PATH}"
   xcrun stapler validate "${APP_PATH}"
+  spctl -a -t exec -vv "${APP_PATH}"
   rm -f "${ZIP_VER}"
   ditto -c -k --sequesterRsrc --keepParent "${APP_PATH}" "${ZIP_VER}"
 fi
@@ -124,7 +196,7 @@ cp "${ZIP_VER}" "${ZIP_CANON}"
 echo "==> 4/5 Building macOS DMG (${DMG_VER})"
 STAGE_DIR="$(mktemp -d /tmp/qingzhou-dmg-stage.XXXXXX)"
 trap 'rm -rf "${STAGE_DIR}"' EXIT INT TERM
-cp -R "${APP_PATH}" "${STAGE_DIR}/Qingzhou.app"
+ditto "${APP_PATH}" "${STAGE_DIR}/Qingzhou.app"
 ln -s /Applications "${STAGE_DIR}/Applications"
 hdiutil create \
   -volname "轻舟 Qingzhou" \
@@ -135,11 +207,7 @@ hdiutil create \
 
 if [ "${DO_NOTARIZE}" -eq 1 ]; then
   echo "==> Submitting DMG for Apple Notarization & Stapling"
-  xcrun notarytool submit "${DMG_VER}" \
-    --key "${ASC_KEY_PATH}" \
-    --key-id "${ASC_KEY_ID}" \
-    --issuer "${ASC_ISSUER_ID}" \
-    --wait
+  submit_notary "${DMG_VER}"
   xcrun stapler staple "${DMG_VER}"
   xcrun stapler validate "${DMG_VER}"
 fi

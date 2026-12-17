@@ -1,18 +1,18 @@
 // StreamSettingsBuilder
 //
-// 把 Node.parameters 里 transport / TLS / REALITY 相关的 key 抽出来，组装成 xray-core 的
+// 把 Node.parameters 里 transport / TLS / REALITY 相关的 key 抽出来，组装成 xray-core v26.6.27 的
 // `streamSettings` 字典。trojan / vmess / vless 三种协议都依赖这个 helper —— 它们的传输层配置
 // 在 xray-core 里是同一套。
 //
-// 支持的 transport：tcp / ws / grpc / h2 / kcp / quic（kcp/quic 比较少见，只做最小映射）。
+// 支持的 transport：tcp(raw) / ws / grpc(gun) / httpupgrade / xhttp(splithttp, 含 legacy http/h2 迁移) / kcp(mkcp)。
 // 支持的 security：none / tls / reality / xtls（xtls 已被 xtls-rprx-vision flow 取代，仅留 fallback）。
 //
 // share link 里这些字段在不同客户端的命名不完全统一，这里尽量覆盖常见别名：
 //   - SNI: `sni` / `peer` / `host`
-//   - allowInsecure: `allowInsecure` / `skip-cert-verify` / `insecure`
-//   - WebSocket path: `path`
-//   - WebSocket host header: `host`
-//   - gRPC service name: `serviceName` / `path`
+//   - allowInsecure: 不输出（xray-core v26.6.27 已移除）
+//   - WebSocket path / host / heartbeatPeriod: `path` / `host` / `heartbeatPeriod`
+//   - gRPC service name / authority / keepalive: `serviceName` / `path` / `authority` / `idle_timeout` / `health_check_timeout`
+//   - HTTPUpgrade / XHTTP: `path` / `host` / `mode` / `extra`
 //   - ALPN: `alpn` 逗号分隔
 
 import Foundation
@@ -25,13 +25,14 @@ enum StreamSettingsBuilder {
     static func build(node: Node, defaultSecurity: String) throws -> [String: Any] {
         let p = node.parameters
 
-        let network = (p["type"] ?? p["net"] ?? "tcp").lowercased()
+        let rawNetwork = resolveNetwork(p, protocolType: node.protocolType)
+        let (network, migratedFromLegacyH2) = normalizeNetwork(rawNetwork)
         let security = (p["security"] ?? p["tls"].flatMap { $0.isEmpty ? nil : $0 } ?? defaultSecurity).lowercased()
         // 个别 vmess 链接里 tls 写的是 "tls"/"none"/"reality"，跟 security 字段语义一致 ——
         // 上面已经把 tls 当 security 的别名捡进来了。
 
         var stream: [String: Any] = [
-            "network": normalizeNetwork(network),
+            "network": network,
             "security": security == "" ? "none" : security
         ]
 
@@ -43,20 +44,30 @@ enum StreamSettingsBuilder {
         }
 
         // —— transport-specific 块 ——
-        switch normalizeNetwork(network) {
+        switch network {
         case "ws":
-            stream["wsSettings"] = buildWSSettings(p, host: node.host)
+            stream["wsSettings"] = buildWSSettings(p)
         case "grpc":
-            stream["grpcSettings"] = buildGRPCSettings(p)
-        case "h2":
-            stream["httpSettings"] = buildHTTPSettings(p, host: node.host)
+            stream["grpcSettings"] = buildGRPCSettings(p, protocolType: node.protocolType)
+        case "httpupgrade":
+            stream["httpupgradeSettings"] = buildHTTPUpgradeSettings(p)
+        case "xhttp":
+            stream["xhttpSettings"] = buildXHTTPSettings(
+                p,
+                protocolType: node.protocolType,
+                isLegacyH2: migratedFromLegacyH2
+            )
         case "kcp":
             stream["kcpSettings"] = buildKCPSettings(p)
+            if let finalmask = buildKCPFinalMask(p, protocolType: node.protocolType) {
+                stream["finalmask"] = finalmask
+            }
         case "quic":
             stream["quicSettings"] = buildQUICSettings(p)
         case "tcp":
-            // TCP + HTTP 伪装：只有 headerType=http 时才需要 tcpSettings
-            if let header = p["headerType"]?.lowercased(), header == "http" {
+            // TCP + HTTP 伪装：headerType=http（或 vmess JSON 里的 type=http）才需要 tcpSettings
+            let rawHeader = p["headerType"] ?? (node.protocolType == .vmess && p["net"] != nil ? p["type"] : nil)
+            if let header = rawHeader?.lowercased(), header == "http" {
                 stream["tcpSettings"] = buildTCPHTTPSettings(p, host: node.host)
             }
         default:
@@ -69,13 +80,34 @@ enum StreamSettingsBuilder {
 
     // MARK: - helpers
 
-    /// vmess 链接里 `net` 字段值有 "ws"/"tcp"/"http"/"grpc"/"kcp"/"quic"；
-    /// "http" 是 h2 的 v2rayN 老叫法 —— 统一成 xray-core 的 "h2"。
-    private static func normalizeNetwork(_ raw: String) -> String {
+    /// 解析传输层名称：
+    /// vmess:// JSON (v2rayN) 用 `net` 存 transport（ws/grpc/tcp/...），而 `type` 存伪装头或模式（none/http/multi）。
+    /// 若无条件按 `p["type"] ?? p["net"]` 取值，真实 `vmess://` 里的 `"type":"none"` 会盖掉 `"net":"ws"` 导致启动报错。
+    private static func resolveNetwork(_ p: [String: String], protocolType: ProxyProtocol) -> String {
+        if protocolType == .vmess, let net = p["net"], !net.isEmpty {
+            return net.lowercased()
+        }
+        if let type = p["type"], !type.isEmpty, type.lowercased() != "none" {
+            return type.lowercased()
+        }
+        if let net = p["net"], !net.isEmpty {
+            return net.lowercased()
+        }
+        return "tcp"
+    }
+
+    /// 归一化各客户端别名到 xray-core v26.6.27 支持的 transport 名：
+    /// - `http` / `h2` 已在 v26.6.27 硬移除，按上游迁移路径转为 `xhttp`（`mode = stream-one`）。
+    /// - `gun` → `grpc`，`websocket` → `ws`，`splithttp` → `xhttp`，`mkcp` → `kcp`，`raw` → `tcp`。
+    private static func normalizeNetwork(_ raw: String) -> (network: String, migratedFromLegacyH2: Bool) {
         switch raw {
-        case "http":  return "h2"
-        case "":      return "tcp"
-        default:      return raw
+        case "http", "h2":        return ("xhttp", true)
+        case "splithttp", "xhttp": return ("xhttp", false)
+        case "gun", "grpc":       return ("grpc", false)
+        case "websocket", "ws":   return ("ws", false)
+        case "mkcp", "kcp":       return ("kcp", false)
+        case "", "raw", "tcp":    return ("tcp", false)
+        default:                  return (raw, false)
         }
     }
 
@@ -111,39 +143,119 @@ enum StreamSettingsBuilder {
         return reality
     }
 
-    private static func buildWSSettings(_ p: [String: String], host: String) -> [String: Any] {
-        var ws: [String: Any] = ["path": p["path"] ?? "/"]
-        // WS 的 Host header：参数里 `host` 优先，没有就用节点 host
+    private static func buildWSSettings(_ p: [String: String]) -> [String: Any] {
+        let path = (p["path"].flatMap { $0.isEmpty ? nil : $0 }) ?? "/"
+        var ws: [String: Any] = ["path": path]
+        // xray-core v26.6.27 中 wsSettings.headers["Host"] 已弃用，统一写顶层 host 字段。
         if let h = p["host"], !h.isEmpty {
-            ws["headers"] = ["Host": h]
+            ws["host"] = h
+        }
+        if let rawHB = p["heartbeatPeriod"], let hb = Int(rawHB), hb >= 0 {
+            ws["heartbeatPeriod"] = hb
+        } else {
+            ws["heartbeatPeriod"] = XrayLongConnectionOptions.wsHeartbeatPeriod
         }
         return ws
     }
 
-    private static func buildGRPCSettings(_ p: [String: String]) -> [String: Any] {
+    private static func buildGRPCSettings(_ p: [String: String], protocolType: ProxyProtocol) -> [String: Any] {
         var grpc: [String: Any] = [:]
         // gRPC 的 service name：通常 share link 里写在 `serviceName`，部分客户端用 `path`
         grpc["serviceName"] = p["serviceName"] ?? p["path"] ?? ""
-        if let mode = p["mode"] { grpc["multiMode"] = (mode == "multi") }
+        if let mode = p["mode"], !mode.isEmpty {
+            grpc["multiMode"] = (mode.lowercased() == "multi")
+        } else if protocolType == .vmess, p["net"] != nil, p["type"]?.lowercased() == "multi" {
+            grpc["multiMode"] = true
+        }
+        if let authority = p["authority"], !authority.isEmpty {
+            grpc["authority"] = authority
+        }
+        if let rawIdle = p["idle_timeout"] ?? p["idleTimeout"], let idle = Int(rawIdle), idle >= 10 {
+            grpc["idle_timeout"] = idle
+        } else {
+            grpc["idle_timeout"] = XrayLongConnectionOptions.grpcIdleTimeout
+        }
+        if let rawHC = p["health_check_timeout"] ?? p["healthCheckTimeout"], let hc = Int(rawHC), hc > 0 {
+            grpc["health_check_timeout"] = hc
+        } else {
+            grpc["health_check_timeout"] = XrayLongConnectionOptions.grpcHealthCheckTimeout
+        }
         return grpc
     }
 
-    private static func buildHTTPSettings(_ p: [String: String], host: String) -> [String: Any] {
-        var http: [String: Any] = [:]
-        http["path"] = p["path"] ?? "/"
-        // h2 的 host：可以是逗号分隔的多个域名
-        let hostsRaw = p["host"] ?? host
-        http["host"] = hostsRaw.split(separator: ",").map { String($0) }
-        return http
+    private static func buildHTTPUpgradeSettings(_ p: [String: String]) -> [String: Any] {
+        let path = (p["path"].flatMap { $0.isEmpty ? nil : $0 }) ?? "/"
+        var hu: [String: Any] = ["path": path]
+        if let h = p["host"], !h.isEmpty {
+            hu["host"] = h
+        }
+        return hu
     }
 
+    private static func buildXHTTPSettings(
+        _ p: [String: String],
+        protocolType: ProxyProtocol,
+        isLegacyH2: Bool
+    ) -> [String: Any] {
+        let path = (p["path"].flatMap { $0.isEmpty ? nil : $0 }) ?? "/"
+        var xhttp: [String: Any] = ["path": path]
+        if let rawHost = p["host"], !rawHost.isEmpty {
+            let firstHost = rawHost.split(separator: ",").first.map {
+                String($0).trimmingCharacters(in: .whitespaces)
+            } ?? rawHost
+            if !firstHost.isEmpty {
+                xhttp["host"] = firstHost
+            }
+        }
+        let rawMode = p["mode"]
+            ?? (protocolType == .vmess && p["net"] != nil ? p["type"] : nil)
+            ?? (isLegacyH2 ? "stream-one" : nil)
+        if let mode = rawMode?.lowercased(),
+           ["auto", "packet-up", "stream-up", "stream-one"].contains(mode) {
+            xhttp["mode"] = mode
+        }
+        if let extraRaw = p["extra"], !extraRaw.isEmpty,
+           let extraData = extraRaw.data(using: .utf8),
+           let extraObj = try? JSONSerialization.jsonObject(with: extraData) as? [String: Any] {
+            xhttp["extra"] = extraObj
+        }
+        return xhttp
+    }
+
+    /// xray-core v26.6.27 已移除 kcpSettings.header 与 kcpSettings.seed，只保留传输参数；
+    /// 伪装头与 seed 迁至 `streamSettings.finalmask.udp` 的 `mkcp-legacy`。
     private static func buildKCPSettings(_ p: [String: String]) -> [String: Any] {
         var kcp: [String: Any] = [:]
-        if let header = p["headerType"], header != "none" {
-            kcp["header"] = ["type": header]
-        }
-        if let seed = p["seed"] { kcp["seed"] = seed }
+        if let raw = p["mtu"], let v = Int(raw), v >= 21 { kcp["mtu"] = v }
+        if let raw = p["tti"], let v = Int(raw), (10...1000).contains(v) { kcp["tti"] = v }
+        if let raw = p["uplinkCapacity"], let v = Int(raw), v >= 0 { kcp["uplinkCapacity"] = v }
+        if let raw = p["downlinkCapacity"], let v = Int(raw), v >= 0 { kcp["downlinkCapacity"] = v }
         return kcp
+    }
+
+    private static func buildKCPFinalMask(_ p: [String: String], protocolType: ProxyProtocol) -> [String: Any]? {
+        var udpMasks: [[String: Any]] = []
+        let seed = p["seed"] ?? (protocolType == .vmess && p["net"]?.lowercased() == "kcp" ? p["path"] : nil)
+        if let seed, !seed.isEmpty {
+            udpMasks.append([
+                "type": "mkcp-legacy",
+                "settings": ["value": seed]
+            ])
+        }
+        let rawHeader = p["headerType"] ?? (protocolType == .vmess && p["net"] != nil ? p["type"] : nil)
+        if let header = rawHeader?.lowercased(),
+           ["dns", "dtls", "srtp", "utp", "wechat-video", "wireguard"].contains(header) {
+            var settings: [String: Any] = ["header": header]
+            if header == "dns", let domain = p["host"], !domain.isEmpty {
+                settings["value"] = domain
+            }
+            udpMasks.append([
+                "type": "mkcp-legacy",
+                "settings": settings
+            ])
+        }
+        guard !udpMasks.isEmpty else { return nil }
+        return ["udp": udpMasks]
     }
 
     private static func buildQUICSettings(_ p: [String: String]) -> [String: Any] {
@@ -161,9 +273,12 @@ enum StreamSettingsBuilder {
     private static func buildTCPHTTPSettings(_ p: [String: String], host: String) -> [String: Any] {
         // headerType=http 的 TCP 伪装：只在主流模板里见过，最小覆盖即可
         var req: [String: Any] = ["version": "1.1"]
-        if let path = p["path"] { req["path"] = [path] }
-        if let h = p["host"] ?? Optional.some(host) {
-            req["headers"] = ["Host": [h]]
+        if let path = p["path"], !path.isEmpty {
+            req["path"] = path.split(separator: ",").map { String($0) }
+        }
+        let hostRaw = (p["host"].flatMap { $0.isEmpty ? nil : $0 }) ?? host
+        if !hostRaw.isEmpty {
+            req["headers"] = ["Host": hostRaw.split(separator: ",").map { String($0) }]
         }
         return [
             "header": [

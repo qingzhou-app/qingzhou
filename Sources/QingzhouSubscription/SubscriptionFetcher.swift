@@ -81,14 +81,21 @@ public struct URLSessionHTTPClient: HTTPClient {
 
 /// 高层订阅刷新 API。把 fetch + parse 串成一个调用，并写日志。
 public actor SubscriptionFetcher {
-    /// 机场常按 User-Agent 下发完全不同的订阅内容：同一 URL，ClashforWindows UA 只给 4 条
-    /// 占位节点，Clash Verge UA 给完整 38 条地区节点，浏览器 UA 给 base64 全量链接。
-    /// 优先尝试能拿到丰富结果的 UA；只有一个候选成功但节点数可疑地少时，再试下一个。
+    /// 机场常按 User-Agent 下发完全不同的订阅内容：同一 URL，ClashforWindows / Shadowrocket / 浏览器 UA
+    /// 可能只给 1 条或 4 条同指纹占位公告节点（去重后仅 1 条），而 Clash Verge / v2rayN / clash.meta 给完整地区节点。
+    /// 优先尝试支持 VLESS / Hysteria2 的现代客户端 UA（含体积更轻的 v2rayN base64 列表作次选），
+    /// 并按去重后的真实独立节点数（identityFingerprint）判定是否已拿到多节点列表。
     public static let userAgentCandidates: [String] = [
         "Clash Verge/2.0.0",
+        "v2rayN/6.45",
+        "clash.meta",
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
         "ClashforWindows/0.20.39"
     ]
+
+    static func uniqueNodeCount(_ nodes: [Node]) -> Int {
+        Set(nodes.map(\.identityFingerprint)).count
+    }
 
     private let client: HTTPClient
     private let logger: Logger?
@@ -102,6 +109,7 @@ public actor SubscriptionFetcher {
         let host = subscription.url.host ?? "redacted"
         logger?.info("Refreshing subscription \(subscription.name) (\(host))", category: "subscription")
         var best: (updated: Subscription, payload: SubscriptionPayload)?
+        var bestUniqueCount = -1
         var lastError: Error?
 
         for ua in Self.userAgentCandidates {
@@ -118,11 +126,20 @@ public actor SubscriptionFetcher {
                     lastError = SubscriptionRefreshError.noSupportedNodes
                     continue
                 }
+                let uniqueCount = Self.uniqueNodeCount(payload.nodes)
                 let result = decorate(subscription, with: payload)
-                logger?.info("Subscription \(subscription.name) [UA \(ua)]: parsed \(payload.nodes.count) nodes, \(payload.failedLines.count) failures", category: "subscription")
-                // 多节点结果就是我们要的；只有 0/1 条时才继续试其他 UA（真·单节点订阅会走完候选）。
-                if payload.nodes.count > 1 { return result }
-                if best == nil || payload.nodes.count > best!.payload.nodes.count { best = result }
+                logger?.info(
+                    "Subscription \(subscription.name) [UA \(ua)]: parsed \(payload.nodes.count) nodes (\(uniqueCount) unique), \(payload.failedLines.count) failures",
+                    category: "subscription"
+                )
+                // 仅当去重后的独立节点数 > 1 时提前返回；避免 4 条同 host/port 占位公告节点误判为多节点。
+                if uniqueCount > 1 { return result }
+                if best == nil
+                    || uniqueCount > bestUniqueCount
+                    || (uniqueCount == bestUniqueCount && payload.nodes.count > best!.payload.nodes.count) {
+                    best = result
+                    bestUniqueCount = uniqueCount
+                }
             } catch {
                 lastError = error
             }
@@ -138,7 +155,7 @@ public actor SubscriptionFetcher {
     ) -> (updated: Subscription, payload: SubscriptionPayload) {
         var updated = subscription
         updated.lastUpdatedAt = Date()
-        updated.nodeCount = payload.nodes.count
+        updated.nodeCount = Self.uniqueNodeCount(payload.nodes)
         if let info = payload.userInfo {
             updated.usedBytes = info.usedBytes
             updated.totalBytes = info.total

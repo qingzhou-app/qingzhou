@@ -1,4 +1,5 @@
 #if os(macOS)
+#if QINGZHOU_DIRECT_RELEASE
 import AppKit
 import QingzhouCore
 import SwiftUI
@@ -288,4 +289,5 @@ struct SettingsGuardSection: View {
         "sudo sh \"\(Self.guardBase)/uninstall.sh\""
     }
 }
+#endif
 #endif

@@ -78,4 +78,23 @@ final class FakeDNSResolverTests: XCTestCase {
         XCTAssertEqual(FakeDNSResolver.formatIPv6([0xfc,0,0,1,0,0,0,0,0,0,0,0,0,0,0,2]), "fc00:1::2")
         XCTAssertEqual(FakeDNSResolver.formatIPv6([0x20,1,0x0d,0xb8,0,0,0,0,0,0,0,0,0,0,0,1]), "2001:db8::1")
     }
+
+    func testExtractsMappingFromIPv6UDP53Packet() {
+        // IPv6 固定头(40)：version=6 (0x60), nextHeader=17 (UDP) at byte 6
+        var ipv6 = [UInt8](repeating: 0, count: 40)
+        ipv6[0] = 0x60
+        ipv6[6] = 17
+        let udp: [UInt8] = [0x00, 0x35, 0xC0, 0x00, 0x00, 0x00, 0x00, 0x00] // srcPort=53
+        let fc00_22: [UInt8] = [0xfc, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x00, 0x22]
+        let packet = ipv6 + udp + header(answers: 1) + question + aaaaRecord(fc00_22)
+        let maps = FakeDNSResolver.mappingsFromIPPacket(packet)
+        XCTAssertEqual(maps.count, 1)
+        XCTAssertEqual(maps.first?.ip, "fc00::22")
+        XCTAssertEqual(maps.first?.domain, "www.google.com")
+
+        // Next Header != 17 (例如 TCP=6) → 忽略
+        var tcpV6 = packet
+        tcpV6[6] = 6
+        XCTAssertTrue(FakeDNSResolver.mappingsFromIPPacket(tcpV6).isEmpty)
+    }
 }

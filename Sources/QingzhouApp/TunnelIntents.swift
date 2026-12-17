@@ -34,12 +34,15 @@ enum TunnelIntentRunner {
 
     private static func restoreTimeZoneIfNeeded() async {
         #if os(macOS)
-        let followExit = Persistence(directory: Persistence.defaultDirectory())
-            .loadSnapshot().settings.followExitRegion
+        #if QINGZHOU_DIRECT_RELEASE
+        // 小组件在独立沙盒容器运行，必须经 App Group 读取主 App 同步的 followExitRegion，
+        // 避免读到小组件自身空白容器导致恒为 false。
+        let followExit = AppGroupStorage.read(Bool.self, from: "follow-exit-region") ?? false
         guard followExit,
               let creds = GuardRelayCredentials.load(),
               creds.hasValidControlCredentials else { return }
         try? await AppState.sendControlCommand("RESTORE", creds: creds)
+        #endif
         #endif
     }
 

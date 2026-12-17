@@ -14,9 +14,14 @@ import QingzhouCore
 @main
 struct VPNiOSApp: App {
     @Environment(\.scenePhase) private var scenePhase
-    @State private var state: AppState = AppState(
-        logger: Logger(capacity: 5000, minimumLevel: .debug)
-    )
+    @State private var state: AppState = {
+        let logger = Logger(capacity: 5000, minimumLevel: .debug)
+        if let logsDir = AppGroupStorage.logsDirectoryURL {
+            try? logger.enableFileSink(at: logsDir.appendingPathComponent("app.log"))
+        }
+        MetricKitDiagnostics.shared.start()
+        return AppState(logger: logger, deferAuxiliaryHistoryLoad: true)
+    }()
 
     var body: some Scene {
         WindowGroup {

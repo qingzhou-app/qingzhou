@@ -31,4 +31,46 @@ final class XrayCoreTests: XCTestCase {
         // xray JSON 顶层应该有 outbounds 字段
         XCTAssertNotNil(obj["outbounds"])
     }
+
+    func testWriteProtectedTempConfigSets0600AndCleanupSweepsOrphans() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("xray-temp-sec-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let pingFile = try XrayCore.writeProtectedTempConfig(#"{"secret":"pw"}"#, prefix: "xray-ping", in: dir)
+        let testFile = try XrayCore.writeProtectedTempConfig(#"{"secret":"pw"}"#, prefix: "xray-test", in: dir)
+        let unrelated = dir.appendingPathComponent("keep-me.json")
+        try Data("{}".utf8).write(to: unrelated)
+
+        let attrs = try FileManager.default.attributesOfItem(atPath: pingFile.path)
+        let perms = (attrs[.posixPermissions] as? NSNumber)?.intValue
+        XCTAssertEqual(perms, 0o600, "临时凭据文件必须设为 0o600 仅当前用户可读写")
+
+        let vals = try pingFile.resourceValues(forKeys: [.isExcludedFromBackupKey])
+        XCTAssertEqual(vals.isExcludedFromBackup, true)
+
+        let swept = XrayCore.cleanupTemporaryConfigs(in: dir)
+        XCTAssertEqual(swept, 2)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: pingFile.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: testFile.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: unrelated.path))
+    }
+
+    func testTunnelAppGroupWriteProtectedSetsBackupExclusionAnd0600() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("tunnel-appgroup-sec-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let target = dir.appendingPathComponent("fakedns-map.json")
+        XCTAssertTrue(TunnelAppGroup.writeProtectedUTF8(#"{"198.18.0.1":"example.com"}"#, to: target))
+
+        let vals = try target.resourceValues(forKeys: [.isExcludedFromBackupKey])
+        XCTAssertEqual(vals.isExcludedFromBackup, true)
+        #if os(macOS)
+        let attrs = try FileManager.default.attributesOfItem(atPath: target.path)
+        XCTAssertEqual((attrs[.posixPermissions] as? NSNumber)?.intValue, 0o600)
+        #endif
+    }
 }

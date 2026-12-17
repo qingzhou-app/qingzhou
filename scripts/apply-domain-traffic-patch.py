@@ -15,4 +15,9 @@ anchor = '\thandler.Dispatch(ctx, link)\n'
 if hook not in text:
     if text.count(anchor) != 1:
         raise SystemExit("Dispatcher changed upstream; review the domain traffic hook before building")
-    path.write_text(text.replace(anchor, hook + anchor))
+    text = text.replace(anchor, hook + anchor)
+start_anchor = 'func (d *DefaultDispatcher) Start() error {\n'
+reset_hook = '\tResetQZDomainTraffic()\n'
+if start_anchor in text and reset_hook not in text:
+    text = text.replace(start_anchor, start_anchor + reset_hook, 1)
+path.write_text(text)

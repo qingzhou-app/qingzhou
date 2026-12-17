@@ -51,14 +51,25 @@ public enum FakeDNSResolver {
         return parseResponse(dns)
     }
 
-    /// 若 IP 包是 IPv4 的 DNS 响应（UDP 源端口 53），返回其中的 DNS 报文；否则 nil。
+    /// 若 IP 包是 IPv4 或 IPv6 的 DNS 响应（UDP 源端口 53），返回其中的 DNS 报文；否则 nil。
     static func dnsPayloadFromDNSResponse(_ packet: [UInt8]) -> [UInt8]? {
-        guard packet.count >= 20, packet[0] >> 4 == 4 else { return nil }   // IPv4
-        let ihl = Int(packet[0] & 0x0F) * 4
-        guard ihl >= 20, packet[9] == 17, packet.count >= ihl + 8 else { return nil }  // UDP
-        let srcPort = Int(packet[ihl]) << 8 | Int(packet[ihl + 1])
-        guard srcPort == 53 else { return nil }                            // DNS 响应从 53 来
-        return Array(packet[(ihl + 8)...])                                 // 跳过 IP 头 + UDP 头(8)
+        guard !packet.isEmpty else { return nil }
+        let version = packet[0] >> 4
+        if version == 4 {
+            guard packet.count >= 20 else { return nil }
+            let ihl = Int(packet[0] & 0x0F) * 4
+            guard ihl >= 20, packet[9] == 17, packet.count >= ihl + 8 else { return nil }  // UDP
+            let srcPort = Int(packet[ihl]) << 8 | Int(packet[ihl + 1])
+            guard srcPort == 53 else { return nil }                                        // DNS 响应从 53 来
+            return Array(packet[(ihl + 8)...])                                             // 跳过 IPv4 头 + UDP 头(8)
+        } else if version == 6 {
+            // IPv6 固定头 40 字节，Next Header 在字节 6（17 = UDP）
+            guard packet.count >= 48, packet[6] == 17 else { return nil }
+            let srcPort = Int(packet[40]) << 8 | Int(packet[41])
+            guard srcPort == 53 else { return nil }
+            return Array(packet[48...])                                                    // 跳过 IPv6 头(40) + UDP 头(8)
+        }
+        return nil
     }
 
     /// 把 16 字节 IPv6 格式化成 Go net.IP.String 的压缩形式（xray access log 用的就是它），

@@ -518,7 +518,7 @@ Mac VPN 全程 Connected，未再次重启 CoreDeviceService。修正测试侧�
 
 ---
 
-## 3. S2 真机翻墙测试 · 正式勾掉
+## 3. S2 真机隧道连通性测试 · 正式勾掉
 
 > 这是 ROADMAP 里挂了很久的「S2 唯一未完成项」（iPhone 真机访问 google.com 成功，
 > 见 [S2-TESTING.md](S2-TESTING.md)）。实际上日常真机使用早已覆盖该场景，

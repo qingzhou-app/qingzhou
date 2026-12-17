@@ -36,7 +36,11 @@ enum SettingsCategory: String, CaseIterable, Identifiable, Hashable, Sendable {
             return "自动择优、测速偏好与地区筛选"
         case .advanced:
             #if os(macOS)
+            #if QINGZHOU_DIRECT_RELEASE
             return "QUIC 策略、分流、断网保护、远程控制与规则"
+            #else
+            return "QUIC 策略、分流、远程控制与规则"
+            #endif
             #else
             return "QUIC 策略、IPv6 探测、遥控 Mac、规则与 Geo"
             #endif
@@ -55,6 +59,7 @@ public struct SettingsView: View {
     @State private var showPolicyGroupsSheet = false
     #endif
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(state: AppState) { self.state = state }
@@ -165,7 +170,9 @@ public struct SettingsView: View {
                         showPolicyGroupsSheet: $showPolicyGroupsSheet
                     )
                     SettingsRemoteControlSection(state: state)
+                    #if QINGZHOU_DIRECT_RELEASE
                     SettingsGuardSection()
+                    #endif
                     SettingsRuleSourceSection(state: state)
                     SettingsGeoDataSection(state: state)
                 case .diagnostics:
@@ -259,8 +266,8 @@ public struct SettingsView: View {
                 NavigationLink(value: SettingsCategory.diagnostics) {
                     categoryRow(
                         category: .diagnostics,
-                        trailing: appVersion,
-                        color: palette.accent,
+                        trailing: state.availableUpdate.map { L("新版本 \($0.version)") } ?? appVersion,
+                        color: state.availableUpdate != nil ? palette.connected : palette.accent,
                         palette: palette
                     )
                 }
@@ -407,6 +414,21 @@ public struct SettingsView: View {
             .padding(.vertical, 2)
 
             LabeledContent("App 版本", value: appVersion)
+            Toggle("自动检查更新", isOn: state.setting(\.autoCheckUpdates))
+            Button {
+                Task { await state.checkForAppUpdate(manual: true) }
+            } label: {
+                if state.updateCheckStatus == .checking {
+                    HStack(spacing: 6) {
+                        ProgressView().controlSize(.small)
+                        Text("检查中…")
+                    }
+                } else {
+                    Label("检查更新", systemImage: "arrow.triangle.2.circlepath")
+                }
+            }
+            .disabled(state.updateCheckStatus == .checking)
+            updateCheckStatusCaption(palette: palette)
             DisclosureGroup("技术信息") {
                 LabeledContent("数据目录", value: dataDir)
                     .font(.caption.monospaced())
@@ -414,6 +436,29 @@ public struct SettingsView: View {
             Link("GitHub 仓库", destination: URL(string: "https://github.com/qingzhou-app/qingzhou")!)
         } header: {
             JinghaiSectionHeader(title: "关于", systemImage: "info.circle", color: palette.accent)
+        }
+    }
+
+    @ViewBuilder
+    private func updateCheckStatusCaption(palette: JinghaiPalette) -> some View {
+        switch state.updateCheckStatus {
+        case .idle, .checking:
+            Text("开启后将在启动时自动检查 GitHub Releases 是否有新版本。")
+                .font(.caption2)
+                .foregroundStyle(palette.secondaryText)
+        case .upToDate(let checkedAt):
+            Text("已是最新版本 · \(checkedAt.formatted(Date.RelativeFormatStyle(presentation: .named).locale(locale)))")
+                .font(.caption2)
+                .foregroundStyle(palette.connected)
+        case .updateAvailable(let version):
+            Text("发现新版本 \(version)")
+                .font(.caption2)
+                .foregroundStyle(palette.connected)
+        case .failed(let message):
+            Text(message)
+                .font(.caption2)
+                .foregroundStyle(palette.danger)
+                .lineLimit(3)
         }
     }
 

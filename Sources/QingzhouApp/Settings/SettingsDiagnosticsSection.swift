@@ -1,9 +1,14 @@
 import SwiftUI
 import QingzhouCore
+import UniformTypeIdentifiers
+#if os(macOS)
+import AppKit
+#endif
 
-/// 运行诊断：隧道扩展内存水位、日志级别与日志入口。
+/// 运行诊断：隧道扩展内存水位、日志级别、日志入口与一键完整诊断包导出。
 struct SettingsDiagnosticsSection: View {
     @Bindable var state: AppState
+    @State private var isExportingBundle = false
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -60,11 +65,62 @@ struct SettingsDiagnosticsSection: View {
             } label: {
                 Label("日志", systemImage: "doc.text.magnifyingglass")
             }
+            ShareLink(
+                item: DiagnosticBundleFileExport(state: state),
+                preview: SharePreview("轻舟完整诊断包", image: Image(systemName: "doc.zipper"))
+            ) {
+                Label("导出完整诊断包", systemImage: "square.and.arrow.up")
+            }
+            #else
+            Button {
+                Task { await exportDiagnosticBundleMac() }
+            } label: {
+                HStack(spacing: 6) {
+                    if isExportingBundle {
+                        ProgressView().controlSize(.small)
+                    }
+                    Label("导出完整诊断包", systemImage: "square.and.arrow.up")
+                }
+            }
+            .disabled(isExportingBundle)
             #endif
+            Text("包含主进程日志、隧道扩展滚动日志、最近断连原因、扩展内存水位、脱敏配置与崩溃摘要（已自动剔除密码与 Token）。")
+                .font(.caption2)
+                .foregroundStyle(palette.secondaryText)
         } header: {
             JinghaiSectionHeader(title: "运行诊断", systemImage: "stethoscope", color: palette.accent)
         }
     }
+
+    #if os(macOS)
+    @MainActor
+    private func exportDiagnosticBundleMac() async {
+        guard !isExportingBundle else { return }
+        isExportingBundle = true
+        let text = await DiagnosticBundleBuilder.collectAndRender(state: state)
+        isExportingBundle = false
+
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.plainText]
+        panel.canCreateDirectories = true
+        panel.nameFieldStringValue = DiagnosticBundleBuilder.suggestedFileName()
+        let handleResponse: (NSApplication.ModalResponse) -> Void = { response in
+            guard response == .OK, let url = panel.url else { return }
+            do {
+                try text.write(to: url, atomically: true, encoding: .utf8)
+                state.showToast(L("完整诊断包已导出：\(url.lastPathComponent)"))
+            } catch {
+                state.logger.error("导出诊断包失败: \(error)", category: "app")
+                state.showToast(L("导出失败，详见日志"))
+            }
+        }
+        if let window = NSApp.keyWindow ?? NSApp.mainWindow {
+            panel.beginSheetModal(for: window, completionHandler: handleResponse)
+        } else {
+            handleResponse(panel.runModal())
+        }
+    }
+    #endif
 
     /// 「上次采样」的人话时间差。负值（时钟偏差）并进"刚刚"。
     static func ageText(_ age: TimeInterval) -> String {

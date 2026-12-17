@@ -178,3 +178,23 @@ func TestQingzhouDomainTrafficTracksSplitExitRoutes(t *testing.T) {
 		t.Fatalf("unexpected hop entry: %+v", rows[1])
 	}
 }
+
+func TestQingzhouDomainTrafficResetRotatesSessionAndClearsCap(t *testing.T) {
+	c := newQZDomainCollector(1)
+	c.counter("first.example", "proxy").upload.Add(10)
+	c.counter("overflow.example", "proxy").upload.Add(5)
+	beforeSession := c.snapshot().Session
+	c.reset()
+	afterSnap := c.snapshot()
+	if afterSnap.Session == beforeSession {
+		t.Fatalf("expected session rotation on reset, got %s", afterSnap.Session)
+	}
+	if len(afterSnap.Entries) != 0 {
+		t.Fatalf("expected empty entries after reset, got %+v", afterSnap.Entries)
+	}
+	c.counter("fresh.example", "proxy").upload.Add(42)
+	rows := c.snapshot().Entries
+	if len(rows) != 1 || rows[0].Domain != "fresh.example" || rows[0].Upload != 42 {
+		t.Fatalf("expected fresh domain to be tracked after reset, got %+v", rows)
+	}
+}

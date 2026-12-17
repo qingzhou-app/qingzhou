@@ -6,7 +6,7 @@
 
 NetworkExtension **强制要求 Apple Developer 真签名**。
 - `install.sh`（不带参数）= ad-hoc 签名 = VPN 必报 permission denied
-- `install.sh --signed` = 用你 Team UK7MME38H9 真签 = VPN 能工作
+- `install.sh --signed` = 用本地 `Apps/Signing.local.xcconfig` 配置的付费开发者 Team 真签 = VPN 能工作
 - 或者用 **Xcode ⌘R**（自动真签）
 
 ```bash
@@ -37,7 +37,7 @@ cd Apps
 
 ### 0. 前置（如果还没做）
 - [ ] iPhone 已经数据线连 Mac
-- [ ] Xcode → Settings → Accounts → 你的付费 Apple ID 已添加且能看到 `UK7MME38H9` Team
+- [ ] Xcode → Settings → Accounts → 你的付费 Apple ID 已添加且已在 `Apps/Signing.local.xcconfig` 填入对应 Team ID
 - [ ] iPhone 上「设置 → 通用 → VPN 与设备管理」之前如果信任过开发者就保留
 
 ### 1. 生成 Xcode 工程
@@ -85,7 +85,7 @@ open Qingzhou.xcodeproj
 
 iPhone Safari 打开 <https://ipinfo.io/json>，看返回的 `ip` 字段应该是**你 trojan 服务器的出口 IP**，不是你蜂窝/Wi-Fi 的 IP。
 
-或者打开 <https://www.google.com> —— 如果能加载，说明翻墙成功。
+或者打开目标测试站点 —— 如果能正常加载，说明隧道代理转发正常。
 
 ### 8. 关 VPN
 

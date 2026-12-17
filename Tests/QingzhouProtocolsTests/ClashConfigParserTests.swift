@@ -320,4 +320,158 @@ final class ClashConfigParserTests: XCTestCase {
         XCTAssertEqual(nodes[1].parameters["sni"], "v-alt.example")
         XCTAssertEqual(nodes[1].parameters["host"], "h2-single.example")
     }
+
+    func testParsesHTTPUpgradeXHTTPGRPCAuthorityAndVLESSEncryption() throws {
+        let yaml = """
+        proxies:
+          - name: WS-Upgrade
+            type: vless
+            server: hu.example
+            port: 443
+            uuid: 11111111-1111-1111-1111-111111111111
+            tls: true
+            network: ws
+            ws-opts:
+              path: /up
+              v2ray-http-upgrade: true
+              headers:
+                Host: h.example
+          - name: HU-Opts
+            type: vless
+            server: hu2.example
+            port: 443
+            uuid: 22222222-2222-2222-2222-222222222222
+            tls: true
+            network: httpupgrade
+            httpupgrade-opts:
+              path: /hu
+              host: hu.example
+          - name: XHTTP-Node
+            type: vless
+            server: xh.example
+            port: 443
+            uuid: 33333333-3333-3333-3333-333333333333
+            encryption: mlkem768x25519plus.native.0rtt.abc
+            tls: true
+            network: xhttp
+            xhttp-opts:
+              path: /xh
+              host: xh.example
+              mode: stream-up
+          - name: GRPC-Auth
+            type: vless
+            server: gr.example
+            port: 38007
+            uuid: 44444444-4444-4444-4444-444444444444
+            tls: true
+            network: grpc
+            grpc-opts:
+              grpc-service-name: svc
+              authority: auth.example
+        """
+        let (nodes, errors) = try ClashConfigParser.parse(yaml)
+        XCTAssertTrue(errors.isEmpty, "\(errors)")
+        XCTAssertEqual(nodes.count, 4)
+        XCTAssertEqual(nodes[0].parameters["net"], "httpupgrade")
+        XCTAssertEqual(nodes[0].parameters["path"], "/up")
+        XCTAssertEqual(nodes[0].parameters["host"], "h.example")
+        XCTAssertEqual(nodes[1].parameters["net"], "httpupgrade")
+        XCTAssertEqual(nodes[1].parameters["path"], "/hu")
+        XCTAssertEqual(nodes[1].parameters["host"], "hu.example")
+        XCTAssertEqual(nodes[2].parameters["net"], "xhttp")
+        XCTAssertEqual(nodes[2].parameters["path"], "/xh")
+        XCTAssertEqual(nodes[2].parameters["host"], "xh.example")
+        XCTAssertEqual(nodes[2].parameters["mode"], "stream-up")
+        XCTAssertEqual(nodes[2].parameters["encryption"], "mlkem768x25519plus.native.0rtt.abc")
+        XCTAssertEqual(nodes[3].parameters["serviceName"], "svc")
+        XCTAssertEqual(nodes[3].parameters["authority"], "auth.example")
+    }
+
+    func testParsesPrettyPrintedJSONClashConfigBeyond200Lines() throws {
+        // 模拟机场给 Clash Verge / clash.meta / ClashforWindows 下发的 pretty-printed JSON 格式 Clash 配置：
+        // "proxies" 带双引号且前面有超过 220 行 dns/hosts 字段。
+        let paddingHosts = (1...230).map { "    \"h\($0).example\": \"127.0.0.1\"" }.joined(separator: ",\n")
+        let json = """
+        {
+          "allow-lan": false,
+          "dns": {
+            "enable": true,
+            "nameserver": [
+              "223.5.5.5"
+            ]
+          },
+          "hosts": {
+        \(paddingHosts)
+          },
+          "proxies": [
+            {
+              "name": "HK-VLESS-GRPC",
+              "type": "vless",
+              "server": "hk.example.com",
+              "port": 38011,
+              "uuid": "11111111-2222-3333-4444-555555555555",
+              "tls": true,
+              "udp": true,
+              "servername": "sni.hk.example.com",
+              "network": "grpc",
+              "skip-cert-verify": false,
+              "grpc-opts": {
+                "grpc-service-name": "svc-hk"
+              }
+            },
+            {
+              "name": "SG-HY2",
+              "type": "hysteria2",
+              "server": "sg.example.com",
+              "port": 20000,
+              "ports": "20000-50000",
+              "password": "secret",
+              "sni": "sni.sg.example.com",
+              "obfs": "salamander",
+              "obfs-password": "obfsp",
+              "skip-cert-verify": true
+            },
+            {
+              "name": "US-VMESS",
+              "type": "vmess",
+              "server": "us.example.com",
+              "port": 80,
+              "uuid": "22222222-3333-4444-5555-666666666666",
+              "alterId": 0,
+              "cipher": "auto",
+              "tls": false,
+              "network": "ws",
+              "ws-opts": {
+                "path": "/ws",
+                "headers": {
+                  "Host": "ws.us.example.com"
+                }
+              }
+            }
+          ]
+        }
+        """
+
+        XCTAssertTrue(ClashConfigParser.isClashConfig(json), "JSON 格式 Clash 配置必须被识别")
+        let (nodes, errors) = try ClashConfigParser.parse(json)
+        XCTAssertTrue(errors.isEmpty, "Unexpected errors: \(errors)")
+        XCTAssertEqual(nodes.count, 3)
+        XCTAssertEqual(nodes[0].protocolType, .vless)
+        XCTAssertEqual(nodes[0].parameters["security"], "tls")
+        XCTAssertEqual(nodes[0].parameters["sni"], "sni.hk.example.com")
+        XCTAssertEqual(nodes[0].parameters["net"], "grpc")
+        XCTAssertEqual(nodes[0].parameters["serviceName"], "svc-hk")
+
+        XCTAssertEqual(nodes[1].protocolType, .hysteria2)
+        XCTAssertEqual(nodes[1].parameters["obfs"], "salamander")
+        XCTAssertEqual(nodes[1].parameters["obfs-password"], "obfsp")
+        XCTAssertEqual(nodes[1].parameters["mport"], "20000-50000")
+        XCTAssertEqual(nodes[1].parameters["allowInsecure"], "1")
+
+        XCTAssertEqual(nodes[2].protocolType, .vmess)
+        XCTAssertEqual(nodes[2].alterId, 0)
+        XCTAssertEqual(nodes[2].parameters["net"], "ws")
+        XCTAssertEqual(nodes[2].parameters["path"], "/ws")
+        XCTAssertEqual(nodes[2].parameters["host"], "ws.us.example.com")
+    }
 }

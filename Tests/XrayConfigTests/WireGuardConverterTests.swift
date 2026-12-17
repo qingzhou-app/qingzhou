@@ -59,6 +59,23 @@ final class WireGuardConverterTests: XCTestCase {
         XCTAssertEqual(settings["address"] as? [String], ["10.0.0.1/32"])
         let peers = try XCTUnwrap(settings["peers"] as? [[String: Any]])
         XCTAssertEqual(peers[0]["endpoint"] as? String, "[2606:4700:d0::a29f:c001]:2408")
+        XCTAssertEqual(peers[0]["keepAlive"] as? Int, 25, "未显式指定 keepalive 时默认 25s 防 NAT UDP 超时断流")
+    }
+
+    func testExplicitZeroKeepAliveDisablesDefaultAndCustomKeepAliveIsRespected() throws {
+        let disabled = Node(
+            name: "WG-NoKA", protocolType: .wireguard, host: "1.2.3.4", port: 51820,
+            password: privKey, parameters: ["publickey": pubKey, "keepalive": "0"]
+        )
+        let disabledPeers = try XCTUnwrap((try NodeConverter.toOutboundDict(disabled)["settings"] as? [String: Any])?["peers"] as? [[String: Any]])
+        XCTAssertNil(disabledPeers[0]["keepAlive"], "显式 keepalive=0 应关闭保活")
+
+        let custom = Node(
+            name: "WG-40", protocolType: .wireguard, host: "1.2.3.4", port: 51820,
+            password: privKey, parameters: ["publickey": pubKey, "persistent-keepalive": "40"]
+        )
+        let customPeers = try XCTUnwrap((try NodeConverter.toOutboundDict(custom)["settings"] as? [String: Any])?["peers"] as? [[String: Any]])
+        XCTAssertEqual(customPeers[0]["keepAlive"] as? Int, 40)
     }
 
     func testRejectsMissingOrMalformedKeysAndReserved() {

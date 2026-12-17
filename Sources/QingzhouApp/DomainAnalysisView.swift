@@ -254,11 +254,15 @@ public struct DomainAnalysisView: View {
             // tab 常驻，这个状态只用来区分「应用」tab 的两种空态：未开启 vs 已开启但暂无数据。
             // 必须走 loadFromPreferences 的版本 —— 冷启动后直接读 isEnabled 恒 false 会误判。
             // 注：不能写 `flag && (await …)`，&& 右侧是 autoclosure，不支持 await。
+            #if QINGZHOU_ENABLE_CONTENT_FILTER
             if FeatureFlags.sourceAppLabeling {
                 appTabAvailable = await ContentFilterManager.loadIsEnabled()
             } else {
                 appTabAvailable = false
             }
+            #else
+            appTabAvailable = false
+            #endif
         }
         #endif
     }

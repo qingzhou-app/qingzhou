@@ -42,6 +42,12 @@ jobs:
       - name: Resolve release metadata
         id: meta
         shell: sh
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_NOTARIZE: ${{ inputs.notarize }}
+          INPUT_PUBLISH_RELEASE: ${{ inputs.publish_release }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
         run: |
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             VERSION="${GITHUB_REF_NAME}"
@@ -50,10 +56,14 @@ jobs:
             IS_PRERELEASE="false"
             case "${VERSION}" in *-*) IS_PRERELEASE="true" ;; esac
           else
-            VERSION="${{ inputs.version }}"
-            DO_NOTARIZE="${{ inputs.notarize }}"
-            DO_PUBLISH="${{ inputs.publish_release }}"
-            IS_PRERELEASE="${{ inputs.prerelease }}"
+            VERSION="${INPUT_VERSION}"
+            DO_NOTARIZE="${INPUT_NOTARIZE}"
+            DO_PUBLISH="${INPUT_PUBLISH_RELEASE}"
+            IS_PRERELEASE="${INPUT_PRERELEASE}"
+          fi
+          if ! printf '%s' "${VERSION}" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "ERROR: Invalid release version '${VERSION}'. Expected vX.Y.Z or vX.Y.Z-prerelease." >&2
+            exit 1
           fi
           TEAM_ID="${APPLE_TEAM_ID:-}"
           if [ -z "${TEAM_ID}" ]; then
@@ -64,15 +74,14 @@ jobs:
           echo "notarize=${DO_NOTARIZE}" >> "${GITHUB_OUTPUT}"
           echo "publish=${DO_PUBLISH}" >> "${GITHUB_OUTPUT}"
           echo "prerelease=${IS_PRERELEASE}" >> "${GITHUB_OUTPUT}"
-        env:
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
 
-      - name: Preflight signing secrets
+      - name: Preflight signing secrets and version parity
         id: precheck
         shell: sh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.meta.outputs.version }}
+          DO_NOTARIZE: ${{ steps.meta.outputs.notarize }}
           MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
           MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -80,6 +89,33 @@ jobs:
           ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
           MACOS_PROFILES_B64: ${{ secrets.MACOS_PROVISIONING_PROFILES_TAR_BASE64 }}
         run: |
+          normalize_ver() {
+            v="$1"
+            v="${v#v}"
+            v="${v%%-*}"
+            case "${v}" in
+              *.*.*) printf '%s' "${v}" ;;
+              *.*) printf '%s.0' "${v}" ;;
+              *) printf '%s.0.0' "${v}" ;;
+            esac
+          }
+          PROJECT_VER="$(awk -F': ' '/^[[:space:]]*MARKETING_VERSION:/ {gsub(/"/, "", $2); print $2; exit}' Apps/project.yml)"
+          PROJECT_BUILD="$(awk -F': ' '/^[[:space:]]*CURRENT_PROJECT_VERSION:/ {gsub(/"/, "", $2); print $2; exit}' Apps/project.yml)"
+          if [ -z "${PROJECT_VER}" ] || [ -z "${PROJECT_BUILD}" ]; then
+            echo "ERROR: Could not read MARKETING_VERSION / CURRENT_PROJECT_VERSION from Apps/project.yml." >&2
+            exit 1
+          fi
+          if ! printf '%s' "${PROJECT_BUILD}" | grep -Eq '^[1-9][0-9]*$'; then
+            echo "ERROR: CURRENT_PROJECT_VERSION ('${PROJECT_BUILD}') must be a positive integer." >&2
+            exit 1
+          fi
+          NORM_TAG="$(normalize_ver "${VERSION}")"
+          NORM_PROJ="$(normalize_ver "${PROJECT_VER}")"
+          if [ "${NORM_TAG}" != "${NORM_PROJ}" ]; then
+            echo "ERROR: Release version ${VERSION} (normalized ${NORM_TAG}) does not match Apps/project.yml MARKETING_VERSION ${PROJECT_VER} (normalized ${NORM_PROJ})." >&2
+            exit 1
+          fi
+
           if [ -z "${MACOS_CERT_P12_BASE64}" ] || [ -z "${MACOS_CERT_PASSWORD}" ]; then
             ASSETS="$(gh release view "${VERSION}" --json assets --jq '.assets[].name' 2>/dev/null || true)"
             if printf '%s\n' "${ASSETS}" | grep -qx 'Qingzhou-macOS.dmg' && printf '%s\n' "${ASSETS}" | grep -qx 'SHA256SUMS.txt'; then
@@ -94,6 +130,10 @@ jobs:
           HAS_ASC=0
           if [ -n "${ASC_KEY_ID}" ] && [ -n "${ASC_ISSUER_ID}" ] && [ -n "${ASC_KEY_P8_BASE64}" ]; then
             HAS_ASC=1
+          fi
+          if [ "${DO_NOTARIZE}" = "true" ] && [ "${HAS_ASC}" -eq 0 ]; then
+            echo "ERROR: Notarization is enabled, so ASC_KEY_ID, ASC_ISSUER_ID, and ASC_KEY_P8_BASE64 are all required." >&2
+            exit 1
           fi
           if [ "${HAS_ASC}" -eq 0 ] && [ -z "${MACOS_PROFILES_B64}" ]; then
             echo "ERROR: Provide ASC_KEY_ID/ASC_ISSUER_ID/ASC_KEY_P8_BASE64 or MACOS_PROVISIONING_PROFILES_TAR_BASE64. See docs/RELEASE.md." >&2
@@ -120,6 +160,8 @@ jobs:
 
       - name: Generate Xcode project and run SwiftPM tests
         if: steps.precheck.outputs.skip_build != 'true'
+        env:
+          QINGZHOU_DIRECT_RELEASE: "1"
         run: |
           if ! command -v xcodegen >/dev/null 2>&1; then
             brew install xcodegen
@@ -136,6 +178,7 @@ jobs:
           IOS_CERT_P12_BASE64: ${{ secrets.IOS_CERT_P12_BASE64 }}
           IOS_CERT_PASSWORD: ${{ secrets.IOS_CERT_PASSWORD }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
           MACOS_PROFILES_B64: ${{ secrets.MACOS_PROVISIONING_PROFILES_TAR_BASE64 }}
           IOS_PROFILES_B64: ${{ secrets.IOS_PROVISIONING_PROFILES_TAR_BASE64 }}
@@ -162,7 +205,7 @@ jobs:
           if [ -n "${IOS_PROFILES_B64}" ]; then
             printf '%s' "${IOS_PROFILES_B64}" | base64 --decode | tar -xzf - -C "${HOME}/Library/MobileDevice/Provisioning Profiles"
           fi
-          if [ -n "${ASC_KEY_ID}" ] && [ -n "${ASC_KEY_P8_BASE64}" ]; then
+          if [ -n "${ASC_KEY_ID}" ] && [ -n "${ASC_ISSUER_ID}" ] && [ -n "${ASC_KEY_P8_BASE64}" ]; then
             ASC_PATH="${RUNNER_TEMP}/AuthKey_${ASC_KEY_ID}.p8"
             printf '%s' "${ASC_KEY_P8_BASE64}" | base64 --decode > "${ASC_PATH}"
             chmod 600 "${ASC_PATH}"
@@ -174,6 +217,7 @@ jobs:
         if: steps.precheck.outputs.skip_build != 'true'
         shell: sh
         env:
+          QINGZHOU_DIRECT_RELEASE: "1"
           TEAM_ID: ${{ steps.meta.outputs.team_id }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -198,6 +242,7 @@ jobs:
               -allowProvisioningUpdates \
               -authenticationKeyPath "${ASC_KEY_PATH}" -authenticationKeyID "${ASC_KEY_ID}" -authenticationKeyIssuerID "${ASC_ISSUER_ID}" \
               DEVELOPMENT_TEAM="${TEAM_ID}" \
+              SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) QINGZHOU_DIRECT_RELEASE' \
               OTHER_CODE_SIGN_FLAGS="--keychain ${SIGNING_KEYCHAIN}"
             xcodebuild -exportArchive \
               -archivePath "${ARCHIVE_PATH}" -exportPath "${EXPORT_PATH}" -exportOptionsPlist "${PLIST_PATH}" \
@@ -208,6 +253,7 @@ jobs:
               -project Apps/Qingzhou.xcodeproj -scheme Qingzhou-macOS -configuration Release \
               -destination 'generic/platform=macOS' -archivePath "${ARCHIVE_PATH}" \
               DEVELOPMENT_TEAM="${TEAM_ID}" \
+              SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) QINGZHOU_DIRECT_RELEASE' \
               OTHER_CODE_SIGN_FLAGS="--keychain ${SIGNING_KEYCHAIN}"
             xcodebuild -exportArchive \
               -archivePath "${ARCHIVE_PATH}" -exportPath "${EXPORT_PATH}" -exportOptionsPlist "${PLIST_PATH}"
@@ -242,16 +288,25 @@ jobs:
             <key>signingStyle</key><string>automatic</string>
           </dict></plist>
           EOF
-          xcodebuild archive \
-            -project Apps/Qingzhou.xcodeproj -scheme Qingzhou-iOS -configuration Release \
-            -destination 'generic/platform=iOS' -archivePath "${ARCHIVE_PATH}" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "${ASC_KEY_PATH}" -authenticationKeyID "${ASC_KEY_ID}" -authenticationKeyIssuerID "${ASC_ISSUER_ID}" \
-            DEVELOPMENT_TEAM="${TEAM_ID}" OTHER_CODE_SIGN_FLAGS="--keychain ${SIGNING_KEYCHAIN}"
-          xcodebuild -exportArchive \
-            -archivePath "${ARCHIVE_PATH}" -exportPath "${EXPORT_PATH}" -exportOptionsPlist "${PLIST_PATH}" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "${ASC_KEY_PATH}" -authenticationKeyID "${ASC_KEY_ID}" -authenticationKeyIssuerID "${ASC_ISSUER_ID}"
+          if [ -n "${ASC_KEY_PATH:-}" ] && [ -n "${ASC_KEY_ID}" ] && [ -n "${ASC_ISSUER_ID}" ]; then
+            xcodebuild archive \
+              -project Apps/Qingzhou.xcodeproj -scheme Qingzhou-iOS -configuration Release \
+              -destination 'generic/platform=iOS' -archivePath "${ARCHIVE_PATH}" \
+              -allowProvisioningUpdates \
+              -authenticationKeyPath "${ASC_KEY_PATH}" -authenticationKeyID "${ASC_KEY_ID}" -authenticationKeyIssuerID "${ASC_ISSUER_ID}" \
+              DEVELOPMENT_TEAM="${TEAM_ID}" OTHER_CODE_SIGN_FLAGS="--keychain ${SIGNING_KEYCHAIN}"
+            xcodebuild -exportArchive \
+              -archivePath "${ARCHIVE_PATH}" -exportPath "${EXPORT_PATH}" -exportOptionsPlist "${PLIST_PATH}" \
+              -allowProvisioningUpdates \
+              -authenticationKeyPath "${ASC_KEY_PATH}" -authenticationKeyID "${ASC_KEY_ID}" -authenticationKeyIssuerID "${ASC_ISSUER_ID}"
+          else
+            xcodebuild archive \
+              -project Apps/Qingzhou.xcodeproj -scheme Qingzhou-iOS -configuration Release \
+              -destination 'generic/platform=iOS' -archivePath "${ARCHIVE_PATH}" \
+              DEVELOPMENT_TEAM="${TEAM_ID}" OTHER_CODE_SIGN_FLAGS="--keychain ${SIGNING_KEYCHAIN}"
+            xcodebuild -exportArchive \
+              -archivePath "${ARCHIVE_PATH}" -exportPath "${EXPORT_PATH}" -exportOptionsPlist "${PLIST_PATH}"
+          fi
           IPA_SRC="$(find "${EXPORT_PATH}" -maxdepth 2 -name '*.ipa' | head -n 1)"
           if [ -n "${IPA_SRC}" ]; then
             cp "${IPA_SRC}" "${RUNNER_TEMP}/dist/Qingzhou-iOS-${VERSION}.ipa"
@@ -268,7 +323,11 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
-          if [ "${DO_NOTARIZE}" = "true" ] && [ -n "${ASC_KEY_PATH:-}" ]; then
+          if [ "${DO_NOTARIZE}" = "true" ]; then
+            if [ -z "${ASC_KEY_PATH:-}" ] || [ -z "${ASC_KEY_ID}" ] || [ -z "${ASC_ISSUER_ID}" ]; then
+              echo "ERROR: Refusing to silently skip notarization when DO_NOTARIZE=true." >&2
+              exit 1
+            fi
             sh scripts/package-macos-release.sh \
               --app "${RUNNER_TEMP}/export-macos/Qingzhou.app" \
               --out-dir "${RUNNER_TEMP}/dist" \
@@ -276,13 +335,17 @@ jobs:
               --team-id "${TEAM_ID}" \
               --require-developer-id \
               --notarize
-          else
+          elif [ "${DO_NOTARIZE}" = "false" ]; then
+            echo "WARNING: Notarization explicitly disabled via workflow_dispatch (notarize=false)."
             sh scripts/package-macos-release.sh \
               --app "${RUNNER_TEMP}/export-macos/Qingzhou.app" \
               --out-dir "${RUNNER_TEMP}/dist" \
               --version "${VERSION}" \
               --team-id "${TEAM_ID}" \
               --require-developer-id
+          else
+            echo "ERROR: Unexpected DO_NOTARIZE value: '${DO_NOTARIZE}'." >&2
+            exit 1
           fi
 
       - name: Upload workflow build artifact
@@ -299,12 +362,18 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.meta.outputs.version }}
           IS_PRERELEASE: ${{ steps.meta.outputs.prerelease }}
+          DO_NOTARIZE: ${{ steps.meta.outputs.notarize }}
         run: |
           NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
+          if [ "${DO_NOTARIZE}" = "true" ]; then
+            DMG_DESC="**macOS 14+ 公证安装包**：\`Qingzhou-macOS.dmg\`（含 \`Developer ID Application\` 签名、\`NetworkExtension\` 隧道权限与 Apple 公证装订）"
+          else
+            DMG_DESC="⚠️ **未公证测试安装包（notarize=false）**：\`Qingzhou-macOS.dmg\`（含 \`Developer ID Application\` 签名，但**未经 Apple 公证**，请勿作为正式版分发）"
+          fi
           cat > "${NOTES_FILE}" <<EOF
           ## 轻舟 / Qingzhou ${VERSION}
 
-          - **macOS 14+ 公证安装包**：\`Qingzhou-macOS.dmg\`（含 \`Developer ID Application\` 签名、\`NetworkExtension\` 隧道权限与 Apple 公证装订）
+          - ${DMG_DESC}
           - **macOS 便携压缩包**：\`Qingzhou-macOS.zip\`
           - **完整性校验**：下载 \`SHA256SUMS.txt\` 后执行 \`shasum -a 256 -c SHA256SUMS.txt\`
 

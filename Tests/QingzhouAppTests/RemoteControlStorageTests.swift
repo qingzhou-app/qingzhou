@@ -108,6 +108,7 @@ final class RemoteControlStorageTests: XCTestCase {
         XCTAssertEqual(baseQuery[kSecAttrService as String] as? String, "com.sbraveyoung.qingzhou.remote-control")
         XCTAssertEqual(baseQuery[kSecAttrAccount as String] as? String, "server-psk")
         XCTAssertEqual(baseQuery[kSecAttrSynchronizable as String] as? Bool, false)
+        XCTAssertEqual(baseQuery[kSecUseDataProtectionKeychain as String] as? Bool, true)
 
         let addQuery = systemKeychain.addQuery(for: serverSecret, account: RemoteControlKeychainAccount.serverPSK)
         XCTAssertEqual(

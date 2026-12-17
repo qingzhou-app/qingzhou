@@ -1,5 +1,13 @@
 // swift-tools-version: 6.0
+import Foundation
 import PackageDescription
+
+let withoutLibXray = ProcessInfo.processInfo.environment["QZ_WITHOUT_LIBXRAY"] == "1"
+let isDirectRelease = ProcessInfo.processInfo.environment["QINGZHOU_DIRECT_RELEASE"] == "1"
+
+let qingzhouAppSwiftSettings: [SwiftSetting] = isDirectRelease
+    ? [.define("QINGZHOU_DIRECT_RELEASE")]
+    : []
 
 let package = Package(
     name: "Qingzhou",
@@ -16,7 +24,6 @@ let package = Package(
         .library(name: "QingzhouLogging",      targets: ["QingzhouLogging"]),
         .library(name: "QingzhouApp",          targets: ["QingzhouApp"]),
         .library(name: "XrayConfig",           targets: ["XrayConfig"]),
-        .library(name: "XrayCore",             targets: ["XrayCore"]),
         .library(name: "QingzhouGuardRelayCore", targets: ["QingzhouGuardRelayCore"])
     ],
     dependencies: [
@@ -52,7 +59,8 @@ let package = Package(
                 // Go runtime），dyld 在主 App 启动时强制加载完才进 main()，会黑屏 1–3 秒。
                 // share link → 完整 xray 配置 的转换挪到了 Extension 里做，
                 // 见 Apps/Tunnel-Shared/PacketTunnelProvider.swift。
-            ]
+            ],
+            swiftSettings: qingzhouAppSwiftSettings
         ),
 
         // XrayConfig: 把 Node 转成 xray-core 的 outbound JSON，再加上 inbound / routing / dns
@@ -70,10 +78,19 @@ let package = Package(
         .testTarget(name: "QingzhouRulesTests",        dependencies: ["QingzhouRules"]),
         .testTarget(name: "QingzhouSpeedTestTests",    dependencies: ["QingzhouSpeedTest"]),
         .testTarget(name: "QingzhouLoggingTests",      dependencies: ["QingzhouLogging"]),
-        .testTarget(name: "QingzhouAppTests",          dependencies: ["QingzhouApp", "QingzhouSpeedTest"]),
+        .testTarget(
+            name: "QingzhouAppTests",
+            dependencies: ["QingzhouApp", "QingzhouSpeedTest"],
+            swiftSettings: qingzhouAppSwiftSettings
+        ),
         .testTarget(name: "XrayConfigTests",           dependencies: ["XrayConfig"]),
-        .testTarget(name: "QingzhouGuardRelayCoreTests", dependencies: ["QingzhouGuardRelayCore"]),
+        .testTarget(name: "QingzhouGuardRelayCoreTests", dependencies: ["QingzhouGuardRelayCore"])
+    ]
+)
 
+if !withoutLibXray {
+    package.products.append(.library(name: "XrayCore", targets: ["XrayCore"]))
+    package.targets.append(contentsOf: [
         // ─────────────────────────────────────────────────────────────────────
         // XrayCore：Swift 包装 LibXray.xcframework（xray-core 的 MIT 移动端 binding）。
         // xcframework 由 scripts/build-libxray.sh 通过 libXray 上游脚本构建产出，
@@ -110,7 +127,8 @@ let package = Package(
                 "XrayCore",
                 "QingzhouGuardRelayCore",
                 "QingzhouApp"
-            ]
+            ],
+            swiftSettings: qingzhouAppSwiftSettings
         )
-    ]
-)
+    ])
+}

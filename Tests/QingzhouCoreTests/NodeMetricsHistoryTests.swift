@@ -202,4 +202,17 @@ final class NodeMetricsHistoryTests: XCTestCase {
         let migratedJSON = String(data: try JSONEncoder().encode(migrated), encoding: .utf8) ?? ""
         XCTAssertFalse(migratedJSON.contains(node.identityFingerprint))
     }
+
+    func testMergeCombinesSamplesChronologicallyWithoutDroppingHistory() {
+        var loaded = NodeMetricsHistory()
+        loaded.recordDirect(fingerprint: fp, latencyMs: 80, at: t0)
+        loaded.recordDirect(fingerprint: "ss://a@b.com:443", latencyMs: 40, at: t0)
+
+        var startup = NodeMetricsHistory()
+        startup.recordDirect(fingerprint: fp, latencyMs: 55, at: t0.addingTimeInterval(120))
+
+        loaded.merge(from: startup)
+        XCTAssertEqual(loaded.samples(for: fp).map(\.latencyMs), [80, 55])
+        XCTAssertEqual(loaded.samples(for: "ss://a@b.com:443").map(\.latencyMs), [40])
+    }
 }

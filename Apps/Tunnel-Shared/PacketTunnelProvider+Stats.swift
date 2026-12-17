@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import os.log
 import QingzhouCore
 import UserNotifications
@@ -9,13 +10,91 @@ extension PacketTunnelProvider {
 
     /// xray 起来后调：在独立队列上立即上报首样本，之后每秒算一次速率并写进 App Group。
     func startStatsReporting() {
-        lastReportAt = Date()
-        statsQueue.async { [weak self] in self?.reportTrafficStats() }
+        statsQueue.async { [weak self] in
+            guard let self else { return }
+            self.lastReportAt = Date()
+            self.statsQueryInFlight = false
+            self.reportTrafficStats()
+        }
         let timer = DispatchSource.makeTimerSource(queue: statsQueue)
         timer.schedule(deadline: .now() + 1, repeating: 1)
         timer.setEventHandler { [weak self] in self?.reportTrafficStats() }
+        let previous = timerHandles.withLock { handles -> DispatchSourceTimer? in
+            let old = handles.statsTimer
+            handles.statsTimer = timer
+            return old
+        }
+        previous?.cancel()
         timer.resume()
-        statsTimer = timer
+        startPathMonitoring()
+    }
+
+    /// 监听底层物理网络变化（仅 Wi-Fi / 蜂窝 / 有线，屏蔽 utun 与 loopback）。
+    /// 当发生物理网卡切换或断网恢复时，主动清掉 xray-core 全局传输连接池（gRPC / SplitHTTP / Hysteria），
+    /// 避免旧 socket 挂死导致长连接 AI Agent / 流式请求长时间卡死。
+    func startPathMonitoring() {
+        statsQueue.async { [weak self] in
+            guard let self else { return }
+            self.pathMonitor?.cancel()
+            self.pathTracker = TunnelPathChangeTracker()
+            let monitor = NWPathMonitor(prohibitedInterfaceTypes: [.other, .loopback])
+            monitor.pathUpdateHandler = { [weak self, weak monitor] path in
+                guard let self, let monitor, self.pathMonitor === monitor else { return }
+                let interfaces = Self.physicalInterfaces(from: path)
+                let decision = self.pathTracker.shouldResetOnPathUpdate(
+                    isSatisfied: path.status == .satisfied,
+                    physicalInterfaces: interfaces,
+                    at: Date()
+                )
+                if decision.reset {
+                    self.resetPooledTransportsOnStatsQueue(
+                        reason: "path \(decision.previousSummary) -> \(decision.currentSummary)"
+                    )
+                }
+            }
+            self.pathMonitor = monitor
+            monitor.start(queue: self.statsQueue)
+        }
+    }
+
+    /// 停止底层物理网络监听（tunnel 停止或原地重配拆桥时调用）。
+    func stopPathMonitoring() {
+        statsQueue.async { [weak self] in
+            guard let self else { return }
+            self.pathMonitor?.cancel()
+            self.pathMonitor = nil
+        }
+    }
+
+    /// 在 `statsQueue` 上重置 xray-core 全局传输连接池，并通知健康检测重建基线。
+    func resetPooledTransportsOnStatsQueue(reason: String) {
+        guard XrayCore.isRunning else { return }
+        if healthControl.withLock({ $0.isSwitching }) {
+            os_log("skip pooled transport reset during switch (reason=%{public}@)",
+                   log: log, type: .default, reason)
+            return
+        }
+        do {
+            try XrayCore.resetTransportConnections()
+            healthControl.withLock { $0.needsBaselineReset = true }
+            os_log("reset pooled xray transports after %{public}@",
+                   log: log, type: .default, reason)
+        } catch {
+            os_log("reset pooled xray transports failed (%{public}@): %{public}@",
+                   log: log, type: .error, reason, error.localizedDescription)
+        }
+    }
+
+    private static func physicalInterfaces(from path: NWPath) -> [String] {
+        path.availableInterfaces.compactMap { iface -> String? in
+            switch iface.type {
+            case .wifi: return "wifi:\(iface.name)"
+            case .cellular: return "cellular:\(iface.name)"
+            case .wiredEthernet: return "wired:\(iface.name)"
+            case .loopback, .other: return nil
+            @unknown default: return nil
+            }
+        }
     }
 
     private func reportTrafficStats() {
@@ -71,12 +150,23 @@ extension PacketTunnelProvider {
         }
     }
 
-    /// QueryStats（metrics expvar）→ per-outbound 计数 → App Group。statsQueue 上跑。
-    /// 任何一步失败都静默跳过 —— 统计是增量观测，绝不影响 VPN 本体。
+    /// QueryStats（metrics expvar）→ per-outbound 计数 → App Group。statsQueue 上非阻塞异步采集。
+    /// 任何一步失败都静默跳过 —— 统计是增量观测，绝不影响 VPN 本体与 `statsQueue` 及时调度。
     private func reportXrayOutboundStats(at now: Date) {
-        guard let port = metricsPort else { return }
+        guard !statsQueryInFlight, let port = metricsPort else { return }
+        statsQueryInFlight = true
         let attributionBefore = bandwidthAttribution()
-        guard let expvar = try? XrayCore.queryStats(metricsPort: port) else { return }
+        XrayCore.queryStatsAsync(metricsPort: port) { [weak self] result in
+            guard let self else { return }
+            self.statsQueue.async {
+                self.statsQueryInFlight = false
+                guard case .success(let expvar) = result else { return }
+                self.handleXrayOutboundExpvar(expvar, at: Date(), attributionBefore: attributionBefore)
+            }
+        }
+    }
+
+    private func handleXrayOutboundExpvar(_ expvar: String, at now: Date, attributionBefore: UUID?) {
         if now.timeIntervalSince(domainTrafficRecordedAt) >= 10 {
             domainTrafficRecordedAt = now
             if domainTrafficRecorder == nil {
@@ -235,6 +325,7 @@ extension PacketTunnelProvider {
                         memWarningCount += 1
                         os_log("⚠️ memory footprint %lld MB ≥ 40 MB warn threshold (iOS jetsam limit 50 MB), warning #%d this session",
                                log: log, type: .error, fp / (1024 * 1024), memWarningCount)
+                        recordTunnelLog("WARN", "memory footprint \(fp / (1024 * 1024)) MB >= 40 MB warn threshold (warning #\(memWarningCount))")
                     }
                 } else if fp < Self.memWarnThreshold - 4 * 1024 * 1024 {
                     memInWarningZone = false
@@ -260,15 +351,24 @@ extension PacketTunnelProvider {
     }
 
     /// 从 xray 发回 App 的下行包里，把 DNS 响应解析成「假 IP → 域名」映射并累积。
+    /// 满额时按 FIFO 淘汰最旧键（避免 Dictionary 随机哈希序误删刚写入的热点域名）。
     func captureFakeDNS(_ packet: Data) {
         let maps = FakeDNSResolver.mappingsFromIPPacket([UInt8](packet))
         guard !maps.isEmpty else { return }
         fakeDNSState.withLock { state in
             for m in maps {
-                if state.map[m.ip] == nil, state.map.count >= Self.fakeDNSMaxEntries {
-                    for k in Array(state.map.keys.prefix(1024)) {
-                        state.map.removeValue(forKey: k)
+                let isNewKey = state.map[m.ip] == nil
+                if isNewKey {
+                    while state.map.count >= Self.fakeDNSMaxEntries, state.head < state.order.count {
+                        let oldest = state.order[state.head]
+                        state.head += 1
+                        state.map.removeValue(forKey: oldest)
                     }
+                    if state.head >= 1024 && state.head * 2 >= state.order.count {
+                        state.order.removeFirst(state.head)
+                        state.head = 0
+                    }
+                    state.order.append(m.ip)
                 }
                 if state.map[m.ip] != m.domain {
                     state.map[m.ip] = m.domain

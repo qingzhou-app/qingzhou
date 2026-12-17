@@ -67,4 +67,21 @@ final class RuleHitStatsTests: XCTestCase {
         XCTAssertEqual(back, s)
         XCTAssertEqual(back.hitCount(for: id), 1)
     }
+
+    func testMergeAccumulatesCountsAndKeepsEarlierTrackingSince() {
+        let id1 = UUID(), id2 = UUID()
+        var loaded = RuleHitStats(trackingSince: day0)
+        loaded.recordHit(id1, at: day0, calendar: cal)
+        loaded.recordHit(id1, at: day0.addingTimeInterval(30), calendar: cal)
+
+        let later = day0.addingTimeInterval(86_400)
+        var startup = RuleHitStats(trackingSince: later)
+        startup.recordHit(id1, at: day0, calendar: cal)
+        startup.recordHit(id2, at: later, calendar: cal)
+
+        loaded.merge(from: startup)
+        XCTAssertEqual(loaded.trackingSince, day0)
+        XCTAssertEqual(loaded.hitCount(for: id1), 3)
+        XCTAssertEqual(loaded.hitCount(for: id2), 1)
+    }
 }

@@ -14,14 +14,26 @@ import QingzhouLogging
 public final class Persistence: @unchecked Sendable {
     private let directory: URL
     private let saveQueue = DispatchQueue(label: "vpn.persistence.save", qos: .utility)
+    private static let queueKey = DispatchSpecificKey<UUID>()
+    private let queueToken = UUID()
 
     public init(directory: URL) {
         self.directory = directory
+        saveQueue.setSpecific(key: Self.queueKey, value: queueToken)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         var dirURL = directory
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try? dirURL.setResourceValues(values)
+    }
+
+    /// 统一把所有同步读写删收敛到 `saveQueue`，与异步 `saveAsync` / `saveSnapshotAsync` 严格串行；
+    /// 已在 `saveQueue` 上时直接执行以防重入死锁。
+    private func onSaveQueue<T>(_ body: () throws -> T) rethrows -> T {
+        if DispatchQueue.getSpecific(key: Self.queueKey) == queueToken {
+            return try body()
+        }
+        return try saveQueue.sync(execute: body)
     }
 
     private func makeEncoder() -> JSONEncoder {
@@ -58,24 +70,30 @@ public final class Persistence: @unchecked Sendable {
     }
 
     public func save<T: Encodable>(_ value: T, name: String) throws {
-        let data = try makeEncoder().encode(value)
-        let target = url(for: name)
-        #if os(iOS)
-        try data.write(to: target, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-        #else
-        try data.write(to: target, options: [.atomic])
-        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: target.path)
-        #endif
+        try onSaveQueue {
+            let data = try makeEncoder().encode(value)
+            let target = url(for: name)
+            #if os(iOS)
+            try data.write(to: target, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            #else
+            try data.write(to: target, options: [.atomic])
+            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: target.path)
+            #endif
+        }
     }
 
     public func load<T: Decodable>(_ type: T.Type, name: String) -> T? {
-        let url = url(for: name)
-        guard let data = try? Data(contentsOf: url) else { return nil }
-        return try? makeDecoder().decode(T.self, from: data)
+        onSaveQueue {
+            let url = url(for: name)
+            guard let data = try? Data(contentsOf: url) else { return nil }
+            return try? makeDecoder().decode(T.self, from: data)
+        }
     }
 
     public func delete(name: String) {
-        try? FileManager.default.removeItem(at: url(for: name))
+        onSaveQueue {
+            try? FileManager.default.removeItem(at: url(for: name))
+        }
     }
 
     /// 通用异步保存：编码 + 写盘都在后台串行队列，主线程立即返回。

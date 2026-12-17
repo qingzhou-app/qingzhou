@@ -30,6 +30,9 @@ public struct ConnectionTracker: Sendable {
     private var activeIDByKey: [String: UUID] = [:]
     private let maxCount: Int
 
+    /// O(1) 返回当前仍活跃的连接数（替代视图层 `connections.filter { $0.closedAt == nil }.count` 线性遍历）。
+    public var activeConnectionCount: Int { activeIDByKey.count }
+
     public init(maxCount: Int = 200) {
         self.maxCount = maxCount
     }

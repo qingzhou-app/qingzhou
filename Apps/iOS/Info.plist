@@ -27,7 +27,7 @@
 		<string>_qingzhou-ctrl._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>扫描二维码以快速添加节点或订阅</string>
+	<string>扫描二维码以导入节点配置或配对局域网 Mac 设备</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>轻舟用于局域网内发现并连接你已配对的 Mac 设备</string>
 	<key>NSSupportsLiveActivities</key>

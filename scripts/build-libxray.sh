@@ -136,6 +136,10 @@ cp "$REPO_ROOT/scripts/patches/libxray/qingzhou_switch_wrapper.go" "$LIBXRAY_DIR
 python3 "$REPO_ROOT/scripts/apply-domain-traffic-patch.py" "$XC_PATCHED"
 (cd "$XC_PATCHED" && go test ./app/dispatcher -run TestQingzhouDomain -count=1)
 
+# 5.9) 多路传输连接池回收与重置补丁（gRPC / XHTTP / Hysteria2）：Handler.Close 自动清理 + 休眠唤醒/切网排空。
+python3 "$REPO_ROOT/scripts/apply-transport-cleanup-patch.py" "$XC_PATCHED"
+(cd "$XC_PATCHED" && go test ./transport/internet/grpc ./transport/internet/hysteria -run TestQingzhou -count=1)
+
 # 6) gomobile bind
 # 注意：不要带 maccatalyst —— gomobile + Xcode 26 在 maccatalyst 上有
 # "duplicate framework path" bug（详见 docs/ROADMAP.md "S1 已知坑"）。

@@ -92,4 +92,16 @@ final class UpdateCheckerTests: XCTestCase {
         XCTAssertFalse(UpdateChecker.shouldPrompt(latest: "1.3.0", current: "1.2.0", ignored: "1.3.0"))
         XCTAssertFalse(UpdateChecker.shouldPrompt(latest: "1.2.5", current: "1.2.0", ignored: "1.3.0"))
     }
+
+    /// GitHub Releases 的 tag_name 通常带前导 `v` / `V`（如 "v1.2.0"），必须与无前缀版本号正确比较。
+    func testLeadingVPrefixNormalizedForComparisonAndPrompt() {
+        XCTAssertEqual(UpdateChecker.normalizeVersion("v1.2.0"), "1.2.0")
+        XCTAssertEqual(UpdateChecker.normalizeVersion("  V2.10.3  "), "2.10.3")
+        XCTAssertEqual(UpdateChecker.compareVersions("v1.2.0", "1.2.0"), .orderedSame)
+        XCTAssertEqual(UpdateChecker.compareVersions("v1.10.0", "v1.2.0"), .orderedDescending)
+        XCTAssertTrue(UpdateChecker.shouldPrompt(latest: "v1.1.0", current: "1.0", ignored: ""))
+        XCTAssertFalse(UpdateChecker.shouldPrompt(latest: "v1.1.0", current: "1.0", ignored: "1.1.0"))
+        XCTAssertFalse(UpdateChecker.shouldPrompt(latest: "v1.1.0", current: "1.0", ignored: "v1.1.0"))
+        XCTAssertTrue(UpdateChecker.shouldPrompt(latest: "v1.2.0", current: "1.0", ignored: "v1.1.0"))
+    }
 }

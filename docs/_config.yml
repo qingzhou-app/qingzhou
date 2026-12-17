@@ -39,12 +39,7 @@ exclude:
   - "PHASE2_PREP.md"
   - "S2-TESTING.md"
   - "TEST_REPORT.md"
-  - "APP_STORE.md"
-  - "APP_STORE_METADATA.md"
-  - "APP_STORE_STEP_BY_STEP.md"
-  - "ORG_ACCOUNT.md"
   - "ICON_BRIEF.md"
-  - "MARKETING.md"
   - "RELEASE.md"
 
 # Markdown 渲染开启表格 / 删除线 / footnote

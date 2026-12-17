@@ -77,9 +77,11 @@ public struct Settings: Codable, Sendable {
     /// 语义是「本次连接」的定时：到点断开后不自动重开，手动重开重新计时。
     /// 倒计时在隧道扩展进程里生效 —— 主 App 被系统回收也照样到点关。
     public var autoStopSeconds: TimeInterval
-    /// 用户「忽略此版本」选中的 App Store 版本号（App 内更新提醒用）。
+    /// 用户「忽略此版本」选中的版本号（App 内更新提醒用）。
     /// 同一版本不再提示；出了更新的版本（语义化比较更大）才会再提示。"" = 没忽略过任何版本。
     public var ignoredUpdateVersion: String
+    /// 启动时自动检查 GitHub Releases 是否有新版本并在 App 内提醒。默认开启。
+    public var autoCheckUpdates: Bool
     /// 显示灵动岛 / 锁屏实时活动（Live Activity）。默认开（仅 iOS 有效，macOS 忽略）。
     /// 关掉后连接期间不再起 Live Activity，已在显示的会立即结束。
     public var showLiveActivity: Bool
@@ -144,6 +146,7 @@ public struct Settings: Codable, Sendable {
         iCloudSyncEnabled: Bool = true,
         autoStopSeconds: TimeInterval = 0,
         ignoredUpdateVersion: String = "",
+        autoCheckUpdates: Bool = true,
         showLiveActivity: Bool = true,
         autoFailoverAlert: Bool = false,
         quicPolicy: QUICPolicy = .auto,
@@ -177,6 +180,7 @@ public struct Settings: Codable, Sendable {
         self.iCloudSyncEnabled = iCloudSyncEnabled
         self.autoStopSeconds = autoStopSeconds
         self.ignoredUpdateVersion = ignoredUpdateVersion
+        self.autoCheckUpdates = autoCheckUpdates
         self.showLiveActivity = showLiveActivity
         self.autoFailoverAlert = autoFailoverAlert
         self.quicPolicy = quicPolicy
@@ -205,6 +209,7 @@ public struct Settings: Codable, Sendable {
         case iCloudSyncEnabled
         case autoStopSeconds
         case ignoredUpdateVersion
+        case autoCheckUpdates
         case showLiveActivity
         case autoFailoverAlert
         case quicPolicy
@@ -244,6 +249,7 @@ public struct Settings: Codable, Sendable {
         self.iCloudSyncEnabled = try c.decodeIfPresent(Bool.self, forKey: .iCloudSyncEnabled) ?? true
         self.autoStopSeconds = try c.decodeIfPresent(TimeInterval.self, forKey: .autoStopSeconds) ?? 0
         self.ignoredUpdateVersion = try c.decodeIfPresent(String.self, forKey: .ignoredUpdateVersion) ?? ""
+        self.autoCheckUpdates = try c.decodeIfPresent(Bool.self, forKey: .autoCheckUpdates) ?? true
         self.showLiveActivity = try c.decodeIfPresent(Bool.self, forKey: .showLiveActivity) ?? true
         // 旧持久化数据没有此 key → 默认关（opt-in）
         self.autoFailoverAlert = try c.decodeIfPresent(Bool.self, forKey: .autoFailoverAlert) ?? false
@@ -286,6 +292,7 @@ public struct Settings: Codable, Sendable {
         try c.encode(iCloudSyncEnabled, forKey: .iCloudSyncEnabled)
         try c.encode(autoStopSeconds, forKey: .autoStopSeconds)
         try c.encode(ignoredUpdateVersion, forKey: .ignoredUpdateVersion)
+        try c.encode(autoCheckUpdates, forKey: .autoCheckUpdates)
         try c.encode(showLiveActivity, forKey: .showLiveActivity)
         try c.encode(autoFailoverAlert, forKey: .autoFailoverAlert)
         try c.encode(quicPolicy, forKey: .quicPolicy)

@@ -221,6 +221,9 @@ public enum VaultSnapshotNormalizer {
             sub.usedBytes = nil
             return sub
         }
+        // 设备专属系统状态不跨机同步：防止恢复到未安装 guard 的 Mac 直接阻断启动，或未经同意静默注册开机登录项。
+        s.settings.launchAtLogin = false
+        s.settings.guardRelayEnabled = false
         return s
     }
 
@@ -455,19 +458,36 @@ public enum VaultSyncLogic {
         lastDeclinedRevision: Int? = nil,
         cloudContentHash: String? = nil,
         localContentHash: String? = nil,
+        lastMirroredContentHash: String? = nil,
         currentSchemaVersion: Int = VaultDocument.currentSchemaVersion
     ) -> VaultStartupAction {
         guard let cloud = cloudHeader else { return .mirrorLocal }
         if cloud.schemaVersion > currentSchemaVersion {
             return .incompatibleCloud(schemaVersion: cloud.schemaVersion)
         }
+        let cloudHash = cloudContentHash ?? cloud.contentHash
         // lastSyncedRevision == nil：本机从没同步过、云端却有数据 —— 卸载重装 / 新设备，
         // 和「云端更新」一样走内容比对 → 提示恢复的流程。
         if let last = lastSyncedRevision {
             if cloud.revision < last { return .mirrorLocal }
-            if cloud.revision == last { return .alreadyInSync }
+            if cloud.revision == last {
+                // 同 revision 并发写防护：离线/同步窗口双端同时生成同一 revision 时，
+                // 必须校验内容哈希；云端已变为另一台设备的不同内容 → 绝不能误判 alreadyInSync。
+                if let cloudHash {
+                    if let localContentHash, cloudHash == localContentHash {
+                        return .alreadyInSync
+                    }
+                    let baselineHash = lastMirroredContentHash ?? localContentHash
+                    if let baselineHash, cloudHash != baselineHash {
+                        if let lastDeclinedRevision, cloud.revision == lastDeclinedRevision {
+                            return .skipDeclinedRevision(cloud)
+                        }
+                        return .offerRestore(cloud)
+                    }
+                }
+                return .alreadyInSync
+            }
         }
-        let cloudHash = cloudContentHash ?? cloud.contentHash
         if let cloudHash, let localContentHash, cloudHash == localContentHash {
             return .adoptCloudRevision(cloud)
         }

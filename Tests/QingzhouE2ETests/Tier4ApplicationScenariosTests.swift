@@ -507,5 +507,49 @@ final class Tier4ApplicationScenariosTests: XCTestCase {
         check.waitUntilExit()
         XCTAssertEqual(check.terminationStatus, 0)
         #endif
+
+        // 5. Compliance & identity hygiene: zero corporate entity, Team ID, store ID, payment links, or circumvention slang in public files
+        let fundingURL = TestFixtures.repoRoot.appendingPathComponent(".github/FUNDING.yml")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: fundingURL.path), ".github/FUNDING.yml must be removed")
+
+        let forbiddenLowerTokens = [
+            "xiang" + "shui",
+            "zhou" + "xing",
+            "uk7mme" + "38h9",
+            "67870" + "37928",
+            "18966" + "71931",
+            "afdian" + ".com",
+            "ko-fi" + ".com",
+            "tdczvrxs" + "mnz6ysqwipxqlfvgdqpnrpcoae",
+            "爱发" + "电",
+            "翻" + "墙",
+            "科学" + "上网",
+            "g" + "fw",
+            "不在中国" + "大陆",
+            "排除中国" + "大陆",
+            "mainland " + "china",
+        ]
+        var auditRelPaths: [String] = [
+            "README.md",
+            "LICENSE",
+            "Apps/project.yml",
+            "Apps/DeviceAcceptance/project.yml",
+            "Apps/install.sh",
+            "Sources/XrayConfig/XrayConfigComposer.swift",
+        ]
+        for file in try FileManager.default.subpathsOfDirectory(atPath: docsDir.path)
+            where file.hasSuffix(".md") || file.hasSuffix(".html") || file.hasSuffix(".yml") {
+            auditRelPaths.append("docs/\(file)")
+        }
+        var violations: [String] = []
+        for rel in auditRelPaths {
+            let url = TestFixtures.repoRoot.appendingPathComponent(rel)
+            guard FileManager.default.fileExists(atPath: url.path) else { continue }
+            let lowered = try String(contentsOf: url, encoding: .utf8).lowercased()
+            for token in forbiddenLowerTokens where lowered.contains(token) {
+                violations.append("\(rel):\(token)")
+            }
+        }
+        XCTAssertTrue(violations.isEmpty, "Compliance hygiene violations: \(violations.joined(separator: ", "))")
     }
 }

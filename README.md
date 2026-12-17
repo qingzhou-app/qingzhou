@@ -7,21 +7,26 @@
 [![Website](https://img.shields.io/badge/website-GitHub%20Pages-0C3A63)](https://qingzhou-app.github.io/qingzhou/)
 [![Platform](https://img.shields.io/badge/platform-iOS%2017%2B%20%7C%20macOS%2014%2B-1C6CA8)]()
 [![Swift](https://img.shields.io/badge/Swift-6.0-F05138)]()
-[![Tests](https://img.shields.io/badge/tests-1%2C458%2B%20SwiftPM-15803D)]()
+[![Tests](https://img.shields.io/badge/tests-1%2C487%2B%20SwiftPM-15803D)]()
 [![License](https://img.shields.io/badge/license-MIT-0F5C99)](LICENSE)
 
 🌐 **官方网站 / Project Site**：https://qingzhou-app.github.io/qingzhou/ · 🎬 **双端原生交互演示视频**：https://qingzhou-app.github.io/qingzhou/#showcase · 📄 **隐私政策 / Privacy**：https://qingzhou-app.github.io/qingzhou/PRIVACY
 
 ---
 
-## 下载与安装 / Download
+## 获取与源码构建 / Build from Source
 
-所有正式版由 GitHub Actions 自动构建、通过 1,458+ 项自动化回归测试，并使用 Apple `Developer ID Application` 签名与 Apple 公证装订后发布至 [GitHub Releases](https://github.com/qingzhou-app/qingzhou/releases)：
+轻舟以纯开源代码形式分发（MIT 协议）。因 Apple 系统限制 `NEPacketTunnelProvider` 网络扩展必须由付费 Apple Developer 账号签名方可在真机启用，请按以下步骤使用自己的开发团队在本地编译安装：
 
-- **macOS 14+ 公证安装包（推荐）**：[`Qingzhou-macOS.dmg`](https://github.com/qingzhou-app/qingzhou/releases/latest/download/Qingzhou-macOS.dmg)
-- **macOS 14+ 便携压缩包**：[`Qingzhou-macOS.zip`](https://github.com/qingzhou-app/qingzhou/releases/latest/download/Qingzhou-macOS.zip)
-- **SHA-256 校验文件**：[`SHA256SUMS.txt`](https://github.com/qingzhou-app/qingzhou/releases/latest/download/SHA256SUMS.txt)
-- **全部历史版本与 iOS 获取说明**：[GitHub Releases](https://github.com/qingzhou-app/qingzhou/releases) · [自动化签名发版说明](docs/RELEASE.md)
+1. 克隆仓库并构建本地 `LibXray.xcframework`（仅首次需要）：`./scripts/build-libxray.sh`
+2. 复制本地签名模板并填入你自己的 Apple Developer Team ID（该文件已加入 `.gitignore`，不会入库）：
+   ```bash
+   cp Apps/Signing.local.xcconfig.example Apps/Signing.local.xcconfig
+   ```
+3. 生成工程并运行校验：`brew install xcodegen && ./scripts/verify.sh`
+4. 真机安装：
+   - **macOS 14+**：执行 `sh Tools/install-app.sh` 或在 Xcode 中选择 `Qingzhou-macOS` 运行；
+   - **iOS 17+ / iPadOS 17+**：在 Xcode 中选择 `Qingzhou-iOS` 真机运行，或使用私网无线安装脚本 `sh Tools/install-ios-ota.sh`（详见 [docs/BUILD.md](docs/BUILD.md)）。
 
 ---
 
@@ -96,7 +101,7 @@ cd qingzhou
 brew install xcodegen
 xcodegen generate --spec Apps/project.yml
 
-# 3. 一键全量校验（xcodegen → 1,458+ swift test → iOS & macOS 双端构建）
+# 3. 一键全量校验（xcodegen → 1,487+ swift test → iOS & macOS 双端构建）
 ./scripts/verify.sh
 
 # 4. 打开工程真机运行
@@ -133,32 +138,10 @@ open Apps/Qingzhou.xcodeproj
 | [libXray](https://github.com/xtlsapi/libXray) | MIT | xray-core 的 iOS / macOS binding |
 | [Yams](https://github.com/jpsim/Yams) | MIT | Clash / Mihomo YAML 解析 |
 
-## 使用须知
+## 使用须知 / Compliance Notice
 
-- 17 岁以上用户使用。
-- 不应用于任何违反当地法律法规的用途。
-- 开发者不运营任何代理节点，不为通过本工具的流量负责。
-
-## 支持这个项目 / Support
-
-轻舟是免费开源项目，靠用户捐赠维持开发。如果它帮到了你：
-
-[![爱发电](https://img.shields.io/badge/爱发电-支持一下-946ce6?logo=github-sponsors&logoColor=white)](https://afdian.com/a/qingzhou-app)
-[![Ko-fi](https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-ff5e5b?logo=ko-fi&logoColor=white)](https://ko-fi.com/qingzhou)
-
-- 🇨🇳 大陆用户：[爱发电](https://afdian.com/a/qingzhou-app)（支付宝 / 微信）
-- 🌍 Overseas: [Ko-fi](https://ko-fi.com/qingzhou) (credit card / PayPal)
-- ₮ USDT (TRC-20): `TDczVRXsMNZ6ySqWipxqLfVgdqpnrpCoAE`
-
-捐赠者如愿意留名，会列入下方鸣谢名单（默认匿名）。
-Sponsors who opt in will be credited below (anonymous by default).
-
-### 鸣谢 / Sponsors
-
-感谢每一位支持者。Thank you to all our sponsors!
-
-<!-- sponsors:start -->
-<!-- sponsors:end -->
+- 本项目为纯开源网络协议与路由可观测客户端代码，不提供、不内置、不推荐任何代理服务器或节点服务。
+- 使用者须严格遵守所在地适用法律法规，仅可用于合法的网络调试、远程办公与技术研究用途。
 
 ## 反馈
 

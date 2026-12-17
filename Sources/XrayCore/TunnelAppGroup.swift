@@ -19,6 +19,38 @@ public enum TunnelAppGroup {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupIdentifier)
     }
 
+    /// 标记指定文件或目录排除出 iCloud / iTunes 整机备份。
+    public static func excludeFromBackup(_ url: URL) {
+        var mutableURL = url
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? mutableURL.setResourceValues(values)
+    }
+
+    /// 统一写保护辅助：iOS 使用 `.completeFileProtectionUntilFirstUserAuthentication`（锁屏后扩展仍可读写），
+    /// macOS 设为 `0o600` 仅当前用户可读写；写入后统一设置 `isExcludedFromBackup = true`。
+    @discardableResult
+    public static func writeProtectedUTF8(_ text: String, to url: URL) -> Bool {
+        guard let data = text.data(using: .utf8) else { return false }
+        return writeProtectedData(data, to: url)
+    }
+
+    @discardableResult
+    public static func writeProtectedData(_ data: Data, to url: URL) -> Bool {
+        do {
+            #if os(iOS)
+            try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            #else
+            try data.write(to: url, options: [.atomic])
+            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+            #endif
+            excludeFromBackup(url)
+            return true
+        } catch {
+            return false
+        }
+    }
+
     // MARK: - xray JSON 配置
 
     private static var configURL: URL? {
@@ -30,12 +62,7 @@ public enum TunnelAppGroup {
     @discardableResult
     public static func writeXrayConfig(_ json: String) -> Bool {
         guard let url = configURL else { return false }
-        do {
-            try json.write(to: url, atomically: true, encoding: .utf8)
-            return true
-        } catch {
-            return false
-        }
+        return writeProtectedUTF8(json, to: url)
     }
 
     /// Extension 调：读出当前应启动的 xray JSON 配置。
@@ -53,11 +80,23 @@ public enum TunnelAppGroup {
     // MARK: - xray 工作目录（geo 文件、mph cache 等）
 
     /// xray 内部用的工作目录。geosite.dat / geoip.dat / mph.cache 都放在这。
-    /// Extension 启动时调，目录不存在时自动创建。
+    /// Extension 启动时调，目录不存在时自动创建，并标记容器与工作目录不进备份。
     public static func ensureWorkingDirectory() -> URL? {
         guard let base = containerURL else { return nil }
+        excludeFromBackup(base)
         let dir = base.appendingPathComponent("xray-data", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        excludeFromBackup(dir)
+        return dir
+    }
+
+    /// 隧道滚动日志目录（`logs/`），供扩展与主 App 诊断包共享。
+    public static func ensureLogsDirectory() -> URL? {
+        guard let base = containerURL else { return nil }
+        excludeFromBackup(base)
+        let dir = base.appendingPathComponent("logs", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        excludeFromBackup(dir)
         return dir
     }
 
@@ -77,12 +116,7 @@ public enum TunnelAppGroup {
     @discardableResult
     public static func writeTrafficStats(_ json: String) -> Bool {
         guard let url = trafficStatsURL else { return false }
-        do {
-            try json.write(to: url, atomically: true, encoding: .utf8)
-            return true
-        } catch {
-            return false
-        }
+        return writeProtectedUTF8(json, to: url)
     }
 
     // MARK: - xray 内置流量统计（Extension 写、主 App 轮询读）—— per-outbound 拆分
@@ -99,7 +133,7 @@ public enum TunnelAppGroup {
     @discardableResult
     public static func writeXrayStats(_ json: String) -> Bool {
         guard let url = xrayStatsURL else { return false }
-        return (try? json.write(to: url, atomically: true, encoding: .utf8)) != nil
+        return writeProtectedUTF8(json, to: url)
     }
 
     // MARK: - access log（xray 写、主 App 增量读解析成真实连接）
@@ -116,7 +150,17 @@ public enum TunnelAppGroup {
     /// **绝不让 access log 拖垮 VPN**。
     public static func accessLogPath() -> String? {
         guard let url = accessLogURL else { return nil }
-        guard FileManager.default.createFile(atPath: url.path, contents: nil) else { return nil }
+        #if os(iOS)
+        let attrs: [FileAttributeKey: Any] = [
+            .protectionKey: FileProtectionType.completeUntilFirstUserAuthentication
+        ]
+        #else
+        let attrs: [FileAttributeKey: Any] = [.posixPermissions: 0o600]
+        #endif
+        guard FileManager.default.createFile(atPath: url.path, contents: nil, attributes: attrs) else {
+            return nil
+        }
+        excludeFromBackup(url)
         return url.path
     }
 
@@ -134,7 +178,7 @@ public enum TunnelAppGroup {
     @discardableResult
     public static func writeTunnelSession(_ json: String) -> Bool {
         guard let url = tunnelSessionURL else { return false }
-        return (try? json.write(to: url, atomically: true, encoding: .utf8)) != nil
+        return writeProtectedUTF8(json, to: url)
     }
 
     // MARK: - 扩展内存统计（Extension 写、主 App 读；Extension 启动时也读 —— 接续历史峰值）
@@ -151,7 +195,7 @@ public enum TunnelAppGroup {
     @discardableResult
     public static func writeMemoryStats(_ json: String) -> Bool {
         guard let url = memoryStatsURL else { return false }
-        return (try? json.write(to: url, atomically: true, encoding: .utf8)) != nil
+        return writeProtectedUTF8(json, to: url)
     }
 
     /// Extension 启动时调：读上次落盘的内存统计（取 allTimePeakBytes 接着累计）。
@@ -175,7 +219,7 @@ public enum TunnelAppGroup {
     @discardableResult
     public static func writeNodeHealth(_ json: String) -> Bool {
         guard let url = nodeHealthURL else { return false }
-        return (try? json.write(to: url, atomically: true, encoding: .utf8)) != nil
+        return writeProtectedUTF8(json, to: url)
     }
 
     // MARK: - FakeDNS 映射（Extension 写、主 App 读）
@@ -192,6 +236,6 @@ public enum TunnelAppGroup {
     @discardableResult
     public static func writeFakeDNSMap(_ json: String) -> Bool {
         guard let url = fakeDNSMapURL else { return false }
-        return (try? json.write(to: url, atomically: true, encoding: .utf8)) != nil
+        return writeProtectedUTF8(json, to: url)
     }
 }

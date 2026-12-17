@@ -1,6 +1,7 @@
 import Foundation
 import QingzhouCore
 import QingzhouProtocols
+import QingzhouSubscription
 
 extension AppState {
     // MARK: - 节点 & 地区
@@ -103,7 +104,22 @@ extension AppState {
                 return (0, [("WireGuard .conf", error)])
             }
         }
-        let (parsed, errors) = ProxyURLParser.parseBatch(text)
+        // SIP008 在线配置 JSON（含 servers 数组）
+        if SIP008Parser.looksLikeSIP008(text),
+           let (parsed, errs) = try? SIP008Parser.parse(text) {
+            for node in parsed { merge(node: node) }
+            if !parsed.isEmpty {
+                logger.info("Imported \(parsed.count) SIP008 nodes", category: "app")
+                persist()
+            }
+            let errors = errs.map { ($0.name, NSError(
+                domain: "SIP008", code: -1,
+                userInfo: [NSLocalizedDescriptionKey: $0.reason]) as Error) }
+            return (parsed.count, errors)
+        }
+        // 兼容整段 Base64 编码的分享链接列表（如从订阅响应体直接粘贴）
+        let candidateText = SubscriptionParser.decodeIfBase64(text)
+        let (parsed, errors) = ProxyURLParser.parseBatch(candidateText)
         for node in parsed { merge(node: node) }
         if !parsed.isEmpty {
             logger.info("Manually added \(parsed.count) nodes", category: "app")
@@ -160,13 +176,12 @@ extension AppState {
     }
 
     func clearDanglingSplitExitNodes() {
-        #if os(macOS)
+        // 双端删节点时均清理悬空的 splitExit 节点引用，防止 iOS 删节点后同步回 Mac 产生悬空 ID。
         if let exitId = settings.splitExitExitNodeID, !nodes.contains(where: { $0.id == exitId }) {
             settings.splitExitExitNodeID = nil
         }
         if let hopId = settings.splitExitHopNodeID, !nodes.contains(where: { $0.id == hopId }) {
             settings.splitExitHopNodeID = nil
         }
-        #endif
     }
 }

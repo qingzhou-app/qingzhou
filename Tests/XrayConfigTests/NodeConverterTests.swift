@@ -44,8 +44,18 @@ final class NodeConverterTests: XCTestCase {
         XCTAssertEqual(stream["network"] as? String, "ws")
         let ws = stream["wsSettings"] as! [String: Any]
         XCTAssertEqual(ws["path"] as? String, "/proxy")
-        let headers = ws["headers"] as! [String: String]
-        XCTAssertEqual(headers["Host"], "cdn.example.com")
+        XCTAssertEqual(ws["host"] as? String, "cdn.example.com")
+        XCTAssertNil(ws["headers"], "v26.6.27 中 Host 应放在顶层 wsSettings.host，避免 deprecated headers.Host 警告")
+        XCTAssertEqual(ws["heartbeatPeriod"] as? Int, 20)
+
+        let customHeartbeatNode = Node(
+            name: "trojan-ws-custom", protocolType: .trojan,
+            host: "tr.example.com", port: 443,
+            password: "pw",
+            parameters: ["type": "ws", "path": "/proxy", "heartbeatPeriod": "30"]
+        )
+        let customWS = streamSettings(try NodeConverter.toOutboundDict(customHeartbeatNode))["wsSettings"] as! [String: Any]
+        XCTAssertEqual(customWS["heartbeatPeriod"] as? Int, 30)
     }
 
     func testTrojanGRPC() throws {
@@ -59,6 +69,31 @@ final class NodeConverterTests: XCTestCase {
         XCTAssertEqual(stream["network"] as? String, "grpc")
         let grpc = stream["grpcSettings"] as! [String: Any]
         XCTAssertEqual(grpc["serviceName"] as? String, "tunnel")
+        XCTAssertEqual(grpc["idle_timeout"] as? Int, 300)
+        XCTAssertEqual(grpc["health_check_timeout"] as? Int, 20)
+    }
+
+    func testVLESSGRPCDefaultsKeepaliveAndSupportsGunAndAuthority() throws {
+        let gunNode = Node(
+            name: "vl-gun", protocolType: .vless,
+            host: "sg.example.com", port: 38007,
+            uuid: "u-1",
+            parameters: [
+                "type": "gun",
+                "security": "tls",
+                "serviceName": "tucl0ud",
+                "authority": "auth.example.com",
+                "idle_timeout": "45",
+                "health_check_timeout": "15"
+            ]
+        )
+        let stream = streamSettings(try NodeConverter.toOutboundDict(gunNode))
+        XCTAssertEqual(stream["network"] as? String, "grpc")
+        let grpc = stream["grpcSettings"] as! [String: Any]
+        XCTAssertEqual(grpc["serviceName"] as? String, "tucl0ud")
+        XCTAssertEqual(grpc["authority"] as? String, "auth.example.com")
+        XCTAssertEqual(grpc["idle_timeout"] as? Int, 45)
+        XCTAssertEqual(grpc["health_check_timeout"] as? Int, 15)
     }
 
     func testTrojanAlpnFingerprintAndNoAllowInsecure() throws {
@@ -131,8 +166,40 @@ final class NodeConverterTests: XCTestCase {
         XCTAssertEqual((stream["tlsSettings"] as! [String: Any])["serverName"] as? String, "sni.example")
     }
 
-    func testVMessHTTP2NetworkNormalisedToH2() throws {
-        // vmess 老链接里 net=http 实际是 HTTP/2 transport
+    func testVMessRealShareLinkWithTypeNonePreservesWSTransport() throws {
+        // v2rayN vmess:// JSON 同时带 "net":"ws" 和 "type":"none"，绝不能把 "type":"none" 当成 transport。
+        let node = Node(
+            name: "vmess-ws-real", protocolType: .vmess,
+            host: "vm.example.com", port: 443,
+            uuid: "u",
+            parameters: ["net": "ws", "type": "none", "host": "cdn.example.com", "path": "/ws", "tls": "tls"]
+        )
+        let stream = streamSettings(try NodeConverter.toOutboundDict(node))
+        XCTAssertEqual(stream["network"] as? String, "ws")
+        let ws = stream["wsSettings"] as! [String: Any]
+        XCTAssertEqual(ws["path"] as? String, "/ws")
+        XCTAssertEqual(ws["host"] as? String, "cdn.example.com")
+        XCTAssertEqual(ws["heartbeatPeriod"] as? Int, 20)
+    }
+
+    func testVMessGRPCMultiModeFromTypeField() throws {
+        let node = Node(
+            name: "vmess-grpc-multi", protocolType: .vmess,
+            host: "vm.example.com", port: 443,
+            uuid: "u",
+            parameters: ["net": "grpc", "type": "multi", "path": "mySvc", "tls": "tls"]
+        )
+        let stream = streamSettings(try NodeConverter.toOutboundDict(node))
+        XCTAssertEqual(stream["network"] as? String, "grpc")
+        let grpc = stream["grpcSettings"] as! [String: Any]
+        XCTAssertEqual(grpc["serviceName"] as? String, "mySvc")
+        XCTAssertEqual(grpc["multiMode"] as? Bool, true)
+        XCTAssertEqual(grpc["idle_timeout"] as? Int, 300)
+        XCTAssertEqual(grpc["health_check_timeout"] as? Int, 20)
+    }
+
+    func testVMessHTTP2NetworkMigratedToXHTTPStreamOneForXray26() throws {
+        // xray-core v26.6.27 已移除 h2/http transport 并迁移至 xhttp stream-one
         let node = Node(
             name: "v", protocolType: .vmess,
             host: "h", port: 443,
@@ -140,10 +207,59 @@ final class NodeConverterTests: XCTestCase {
             parameters: ["net": "http", "host": "a.example,b.example", "path": "/h2"]
         )
         let stream = streamSettings(try NodeConverter.toOutboundDict(node))
-        XCTAssertEqual(stream["network"] as? String, "h2")
-        let http = stream["httpSettings"] as! [String: Any]
-        XCTAssertEqual(http["path"] as? String, "/h2")
-        XCTAssertEqual(http["host"] as? [String], ["a.example", "b.example"])
+        XCTAssertEqual(stream["network"] as? String, "xhttp")
+        let xhttp = stream["xhttpSettings"] as! [String: Any]
+        XCTAssertEqual(xhttp["path"] as? String, "/h2")
+        XCTAssertEqual(xhttp["host"] as? String, "a.example")
+        XCTAssertEqual(xhttp["mode"] as? String, "stream-one")
+    }
+
+    func testVLESSHTTPUpgradeAndXHTTPTransports() throws {
+        let huNode = Node(
+            name: "vl-hu", protocolType: .vless,
+            host: "hu.example.com", port: 443,
+            uuid: "u-1",
+            parameters: ["type": "httpupgrade", "security": "tls", "host": "cdn.hu.example", "path": "/upgrade"]
+        )
+        let huStream = streamSettings(try NodeConverter.toOutboundDict(huNode))
+        XCTAssertEqual(huStream["network"] as? String, "httpupgrade")
+        let hu = huStream["httpupgradeSettings"] as! [String: Any]
+        XCTAssertEqual(hu["path"] as? String, "/upgrade")
+        XCTAssertEqual(hu["host"] as? String, "cdn.hu.example")
+
+        let xhttpNode = Node(
+            name: "vl-xhttp", protocolType: .vless,
+            host: "xh.example.com", port: 443,
+            uuid: "u-2",
+            parameters: ["type": "splithttp", "security": "tls", "host": "cdn.xh.example", "path": "/xh", "mode": "stream-up"]
+        )
+        let xhStream = streamSettings(try NodeConverter.toOutboundDict(xhttpNode))
+        XCTAssertEqual(xhStream["network"] as? String, "xhttp")
+        let xh = xhStream["xhttpSettings"] as! [String: Any]
+        XCTAssertEqual(xh["path"] as? String, "/xh")
+        XCTAssertEqual(xh["host"] as? String, "cdn.xh.example")
+        XCTAssertEqual(xh["mode"] as? String, "stream-up")
+    }
+
+    func testKCPUsesFinalmaskMkcpLegacyInsteadOfRemovedKCPHeaderSeed() throws {
+        let kcpNode = Node(
+            name: "vl-kcp", protocolType: .vless,
+            host: "kcp.example.com", port: 12345,
+            uuid: "u-kcp",
+            parameters: ["type": "kcp", "headerType": "srtp", "seed": "my-seed"]
+        )
+        let stream = streamSettings(try NodeConverter.toOutboundDict(kcpNode))
+        XCTAssertEqual(stream["network"] as? String, "kcp")
+        let kcp = stream["kcpSettings"] as! [String: Any]
+        XCTAssertNil(kcp["header"], "xray-core v26.6.27 已移除 kcpSettings.header")
+        XCTAssertNil(kcp["seed"], "xray-core v26.6.27 已移除 kcpSettings.seed")
+        let fm = try XCTUnwrap(stream["finalmask"] as? [String: Any])
+        let udp = try XCTUnwrap(fm["udp"] as? [[String: Any]])
+        XCTAssertEqual(udp.count, 2)
+        XCTAssertEqual(udp[0]["type"] as? String, "mkcp-legacy")
+        XCTAssertEqual((udp[0]["settings"] as? [String: Any])?["value"] as? String, "my-seed")
+        XCTAssertEqual(udp[1]["type"] as? String, "mkcp-legacy")
+        XCTAssertEqual((udp[1]["settings"] as? [String: Any])?["header"] as? String, "srtp")
     }
 
     func testVMessRejectsMissingUUID() {

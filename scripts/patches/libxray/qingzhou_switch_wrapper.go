@@ -28,3 +28,8 @@ func SwitchOutbound(requestJSON string) string {
 	}
 	return encodeInvokeNoDataResponse(xray.SwitchOutbound(request.OutboundJSON))
 }
+
+// ResetTransportConnections 排空运行中实例缓存的多路传输连接池（休眠唤醒 / 切网自愈）。
+func ResetTransportConnections() string {
+	return encodeInvokeNoDataResponse(xray.ResetTransportConnections())
+}

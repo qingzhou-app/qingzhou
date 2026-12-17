@@ -87,4 +87,44 @@ final class QingzhouLoggingTests: XCTestCase {
         XCTAssertTrue(content.contains("[INFO]"))
         XCTAssertTrue(content.contains("[ERROR]"))
     }
+
+    func testConcurrentFileSinkAndReentrantAutoclosureNoDeadlock() async throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("logger-tsan-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let logURL = dir.appendingPathComponent("app.log")
+        let logger = Logger(capacity: 256, minimumLevel: .debug)
+        try logger.enableFileSink(at: logURL, maxFileBytes: 8192)
+
+        // 同线程重入求值 @autoclosure 不死锁
+        logger.info({
+            logger.debug("reentrant inner log")
+            return "outer log"
+        }())
+
+        // 16 并发高频写盘 + 滚动
+        await withTaskGroup(of: Void.self) { group in
+            for worker in 0..<16 {
+                group.addTask {
+                    for idx in 0..<50 {
+                        logger.info("worker=\(worker) seq=\(idx) payload=0123456789abcdef", category: "stress")
+                    }
+                }
+            }
+        }
+        logger.flushFileSink()
+        logger.disableFileSink()
+
+        XCTAssertEqual(logger.count, 256)
+        XCTAssertEqual(logger.snapshot().count, 256)
+        let currentExists = FileManager.default.fileExists(atPath: logURL.path)
+        let prevExists = FileManager.default.fileExists(atPath: logURL.appendingPathExtension("prev").path)
+        XCTAssertTrue(currentExists)
+        XCTAssertTrue(prevExists, "超过 maxFileBytes 时必须滚动生成 .prev 日志文件")
+
+        let vals = try logURL.resourceValues(forKeys: [.isExcludedFromBackupKey])
+        XCTAssertEqual(vals.isExcludedFromBackup, true)
+    }
 }

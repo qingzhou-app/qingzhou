@@ -36,6 +36,7 @@ build/
 
 ## 本地临时状态（不进库，但保留在磁盘上）
 .brooks-lint-history.json
+.harness/
 .planning/.active_plan
 .claude/worktrees/
 .ua/
@@ -43,3 +44,8 @@ build/
 
 ## 断网开关的编译产物（build-relay.sh 生成）
 Tools/qingzhou-guard/build/
+
+## 本地开发者签名与私有笔记（绝不入库）
+Apps/Signing.local.xcconfig
+growth-strategy.md
+findings.md

@@ -87,7 +87,7 @@ sudo sh "/Library/Application Support/qingzhou-guard/enable.sh"
 
 ## 3. Xcode 真机签名构建 & App Store Connect（S4/S5）
 
-参考 `docs/BUILD.md` 与 `docs/APP_STORE_STEP_BY_STEP.md`：
+参考 `docs/BUILD.md`：
 
 ```sh
 cd Apps
@@ -95,14 +95,10 @@ xcodegen generate
 open Qingzhou.xcodeproj
 ```
 
-- [ ] **Qingzhou-iOS（真机签名）**：选择 Team `UK7MME38H9` + 真机 iPhone → ⌘B / ⌘R 构建并安装成功；开关 VPN 验证隧道建立与流量转发；确认 `Apps/App-Shared/PrivacyInfo.xcprivacy` 已随主 App 与 Tunnel/Widget 扩展打包入 `.ipa`。
+- [ ] **Qingzhou-iOS（真机签名）**：在 `Apps/Signing.local.xcconfig` 填入本地付费 Team + 真机 iPhone → ⌘B / ⌘R 构建并安装成功；开关 VPN 验证隧道建立与流量转发；确认 `Apps/App-Shared/PrivacyInfo.xcprivacy` 已随主 App 与 Tunnel/Widget 扩展打包入 `.ipa`。
 - [ ] **Qingzhou-macOS（真机签名）**：选择 `My Mac` → ⌘B / ⌘R 构建并安装成功；运行 `pluginkit -m -v -i com.sbraveyoung.qingzhou.mac.tunnel` 确认仅注册当前 App 内嵌扩展。
 - [ ] **`LibXray.xcframework` deployment target 告警核查**：检查 Xcode 构建日志中关于 `LibXray` `MinimumOSVersion = 100.0` / `minos` 的链接器告警；若目标最低系统版本（iOS 17 / macOS 14）真机运行有异常，按 `scripts/build-libxray.sh` 重新打包校验。
-- [ ] **App Store Connect（S4/S5 手工操作，见 `docs/APP_STORE_STEP_BY_STEP.md`）**：
-  - [ ] 归档并上传合并后最新 build（`1.0(38)`+）至 ASC（Apple ID `6787037928`）。
-  - [ ] 部署 GitHub Pages（`main /docs`）发布 `docs/PRIVACY.md`（按审核需要确认仓库可见性）。
-  - [ ] 补齐 ASC 元数据：App 隐私（全 No）、导出合规（`ITSAppUsesNonExemptEncryption = false`）、EU DSA 交易商状态或取消勾选欧盟地区、排除中国大陆、17+ 分级、6.9"/6.5" 真机截图、审核备注（附稳定测试节点/订阅）。
-  - [ ] 完成 TestFlight 外部测试（≥1 周、Crash-free ≥99%）后 **Submit for Review**。
+- [ ] **归档与签名权限检查**：归档并校验最新签名构建的 Entitlements（`packet-tunnel-provider`、`App Group`）与 `Apps/App-Shared/PrivacyInfo.xcprivacy` 隐私清单。
 
 ---
 

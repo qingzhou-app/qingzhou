@@ -42,14 +42,19 @@ extension PacketTunnelProvider {
                             iovec(iov_base: UnsafeMutableRawPointer(mutating: pktPtr.baseAddress), iov_len: pktPtr.count)
                         )
                         let iovCount: Int32 = pktPtr.isEmpty ? 1 : 2
+                        var written: Int = -1
                         withUnsafeMutablePointer(to: &iovs) { tuplePtr in
                             tuplePtr.withMemoryRebound(to: iovec.self, capacity: 2) { iovPtr in
-                                while writev(swiftFd, iovPtr, iovCount) < 0 && errno == EINTR {}
+                                repeat {
+                                    written = writev(swiftFd, iovPtr, iovCount)
+                                } while written < 0 && errno == EINTR
                             }
+                        }
+                        if written > 0 {
+                            batchUp += packets[i].count
                         }
                     }
                 }
-                batchUp += packets[i].count
             }
             let total = Int64(batchUp)   // 固化成 let，withLock 闭包不能捕获可变的 batchUp
             self.byteCounters.withLock { $0.up += total }
@@ -108,15 +113,23 @@ extension PacketTunnelProvider {
                 let packet = Data(buf[4..<Int(n)])
                 self.byteCounters.withLock { $0.down += Int64(packetLen) }
 
-                // 仅当是 IPv4 UDP 源端口 53（DNS 响应）时才拷贝字节做 FakeDNS 解析。
-                let isIPv4DNSResponse: Bool = {
-                    guard packetLen >= 28, (buf[4] >> 4) == 4 else { return false }
-                    let ihl = Int(buf[4] & 0x0F) * 4
-                    guard ihl >= 20, buf[4 + 9] == 17, packetLen >= ihl + 8 else { return false }
-                    let srcPort = (Int(buf[4 + ihl]) << 8) | Int(buf[4 + ihl + 1])
-                    return srcPort == 53
+                // 仅当是 IPv4 或 IPv6 UDP 源端口 53（DNS 响应）时才进入 FakeDNS 解析。
+                let isDNSResponse: Bool = {
+                    guard packetLen >= 28 else { return false }
+                    let version = buf[4] >> 4
+                    if version == 4 {
+                        let ihl = Int(buf[4] & 0x0F) * 4
+                        guard ihl >= 20, buf[4 + 9] == 17, packetLen >= ihl + 8 else { return false }
+                        let srcPort = (Int(buf[4 + ihl]) << 8) | Int(buf[4 + ihl + 1])
+                        return srcPort == 53
+                    } else if version == 6 {
+                        guard packetLen >= 48, buf[4 + 6] == 17 else { return false }
+                        let srcPort = (Int(buf[4 + 40]) << 8) | Int(buf[4 + 41])
+                        return srcPort == 53
+                    }
+                    return false
                 }()
-                if isIPv4DNSResponse {
+                if isDNSResponse {
                     self.captureFakeDNS(packet)
                 }
 
@@ -137,8 +150,13 @@ extension PacketTunnelProvider {
     }
 
     func tearDownBridge(closeXrayFd: Bool = false) {
-        statsTimer?.cancel()
-        statsTimer = nil
+        let oldStatsTimer = timerHandles.withLock { handles -> DispatchSourceTimer? in
+            let taken = handles.statsTimer
+            handles.statsTimer = nil
+            return taken
+        }
+        oldStatsTimer?.cancel()
+        stopPathMonitoring()
         let pair = bridgeState.withLock { state -> (swift: Int32, xray: Int32)? in
             state.active = false
             let taken = state.pair

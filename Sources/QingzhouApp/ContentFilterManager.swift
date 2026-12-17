@@ -1,4 +1,5 @@
 #if os(macOS)
+#if QINGZHOU_ENABLE_CONTENT_FILTER
 import NetworkExtension
 import SystemExtensions
 
@@ -82,4 +83,5 @@ extension ContentFilterManager: OSSystemExtensionRequestDelegate {
         .replace
     }
 }
+#endif
 #endif

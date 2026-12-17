@@ -26,32 +26,40 @@ public struct QRCodeScannerView: UIViewControllerRepresentable {
 
     private final class CaptureSessionBox: @unchecked Sendable {
         let session = AVCaptureSession()
+        var isConfigured = false
     }
 
     public final class ScannerViewController: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
         var onScan: ((String) -> Void)?
         var onError: ((String) -> Void)?
         private let sessionBox = CaptureSessionBox()
-        private var session: AVCaptureSession { sessionBox.session }
         private let sessionQueue = DispatchQueue(label: "com.sbraveyoung.qingzhou.qr-session")
         private var previewLayer: AVCaptureVideoPreviewLayer?
-        private var isCameraConfigured = false
+        private var isViewVisible = false
         private var didEmitScan = false
 
         public override func viewDidLoad() {
             super.viewDidLoad()
             view.backgroundColor = .black
+            // 预览层在主线程提前挂载到同一个 AVCaptureSession；硬件输入/输出装配与启停全部串行落在 sessionQueue。
+            let layer = AVCaptureVideoPreviewLayer(session: sessionBox.session)
+            layer.videoGravity = .resizeAspectFill
+            layer.frame = view.bounds
+            view.layer.addSublayer(layer)
+            previewLayer = layer
             checkAuthorizationAndSetupCamera()
         }
 
         public override func viewWillAppear(_ animated: Bool) {
             super.viewWillAppear(animated)
+            isViewVisible = true
             didEmitScan = false
             startSessionIfNeeded()
         }
 
         public override func viewWillDisappear(_ animated: Bool) {
             super.viewWillDisappear(animated)
+            isViewVisible = false
             let box = sessionBox
             sessionQueue.async {
                 if box.session.isRunning {
@@ -68,14 +76,13 @@ public struct QRCodeScannerView: UIViewControllerRepresentable {
         private func checkAuthorizationAndSetupCamera() {
             switch AVCaptureDevice.authorizationStatus(for: .video) {
             case .authorized:
-                setupCamera()
+                configureCameraOnSessionQueue()
             case .notDetermined:
                 AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
                     DispatchQueue.main.async {
                         guard let self else { return }
                         if granted {
-                            self.setupCamera()
-                            self.startSessionIfNeeded()
+                            self.configureCameraOnSessionQueue()
                         } else {
                             self.onError?(L("请在系统设置中允许访问相机"))
                         }
@@ -89,42 +96,57 @@ public struct QRCodeScannerView: UIViewControllerRepresentable {
         }
 
         private func startSessionIfNeeded() {
-            guard isCameraConfigured, !didEmitScan else { return }
+            guard isViewVisible, !didEmitScan else { return }
             let box = sessionBox
             sessionQueue.async {
-                if !box.session.isRunning {
-                    box.session.startRunning()
-                }
+                guard box.isConfigured, !box.session.isRunning else { return }
+                box.session.startRunning()
             }
         }
 
-        private func setupCamera() {
-            guard !isCameraConfigured else { return }
-            guard let device = AVCaptureDevice.default(for: .video) else {
-                onError?(L("没有可用摄像头")); return
-            }
-            do {
-                let input = try AVCaptureDeviceInput(device: device)
-                guard session.canAddInput(input) else {
-                    onError?(L("无法添加摄像头输入")); return
+        /// 将耗时的 `AVCaptureDeviceInput` 初始化与 `addInput`/`addOutput` 全部串行移入 `sessionQueue`，
+        /// 严守 AVFoundation 单队列串行契约并消除主线程弹窗卡顿。
+        private func configureCameraOnSessionQueue() {
+            let box = sessionBox
+            sessionQueue.async { [weak self] in
+                guard let self else { return }
+                if box.isConfigured {
+                    DispatchQueue.main.async { [weak self] in self?.startSessionIfNeeded() }
+                    return
                 }
-                session.addInput(input)
-                let output = AVCaptureMetadataOutput()
-                guard session.canAddOutput(output) else {
-                    onError?(L("无法添加 QR 输出")); return
+                guard let device = AVCaptureDevice.default(for: .video) else {
+                    DispatchQueue.main.async { [weak self] in self?.onError?(L("没有可用摄像头")) }
+                    return
                 }
-                session.addOutput(output)
-                output.setMetadataObjectsDelegate(self, queue: .main)
-                output.metadataObjectTypes = [.qr]
-
-                let layer = AVCaptureVideoPreviewLayer(session: session)
-                layer.videoGravity = .resizeAspectFill
-                layer.frame = view.bounds
-                view.layer.addSublayer(layer)
-                previewLayer = layer
-                isCameraConfigured = true
-            } catch {
-                onError?("\(error)")
+                do {
+                    let input = try AVCaptureDeviceInput(device: device)
+                    let output = AVCaptureMetadataOutput()
+                    box.session.beginConfiguration()
+                    guard box.session.canAddInput(input) else {
+                        box.session.commitConfiguration()
+                        DispatchQueue.main.async { [weak self] in self?.onError?(L("无法添加摄像头输入")) }
+                        return
+                    }
+                    box.session.addInput(input)
+                    guard box.session.canAddOutput(output) else {
+                        box.session.commitConfiguration()
+                        DispatchQueue.main.async { [weak self] in self?.onError?(L("无法添加 QR 输出")) }
+                        return
+                    }
+                    box.session.addOutput(output)
+                    output.setMetadataObjectsDelegate(self, queue: .main)
+                    output.metadataObjectTypes = [.qr]
+                    box.session.commitConfiguration()
+                    box.isConfigured = true
+                    DispatchQueue.main.async { [weak self] in
+                        self?.previewLayer?.frame = self?.view.bounds ?? .zero
+                        self?.startSessionIfNeeded()
+                    }
+                } catch {
+                    box.session.commitConfiguration()
+                    let errMsg = "\(error)"
+                    DispatchQueue.main.async { [weak self] in self?.onError?(errMsg) }
+                }
             }
         }
 

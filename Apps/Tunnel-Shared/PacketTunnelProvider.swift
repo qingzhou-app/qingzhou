@@ -20,6 +20,7 @@
 //（GeoDataManager，含 sha256 校验），启动时优先用它 —— 见 resolveGeoData()。
 
 import Darwin
+import Network
 import NetworkExtension
 import os
 import os.log
@@ -45,11 +46,27 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     let bridgeState = OSAllocatedUnfairLock(initialState: BridgeState())
     let bridgeQueue = DispatchQueue(label: "com.sbraveyoung.qingzhou.tunnel.bridge", qos: .userInitiated)
 
-    /// 本次会话 xray 用的 geo 数据目录（datDir）。startTunnel / reconfigure 里由
-    /// resolveGeoData() 先行解析（App Group 完整版优先，否则内置 Resources），
-    /// bringUpXray 直接用 —— compose（要 hasFullGeoIP）和 XrayCore.run（要 datDir）
-    /// 必须口径一致，不能各查各的。
-    var activeGeoDir: String?
+    /// 跨队列共享的运行时配置（由 `OSAllocatedUnfairLock` 统一保护，消除 `@unchecked Sendable` 下的数据竞争）。
+    struct RuntimeConfig: Sendable {
+        var activeGeoDir: String?
+        var autoFailoverAlertEnabled = false
+        var metricsPort: Int?
+        var blockQUIC = true
+        var bypassTailscaleControl = false
+    }
+    let runtimeConfig = OSAllocatedUnfairLock(initialState: RuntimeConfig())
+
+    var activeGeoDir: String? {
+        get { runtimeConfig.withLock { $0.activeGeoDir } }
+        set { runtimeConfig.withLock { $0.activeGeoDir = newValue } }
+    }
+
+    /// 跨队列管理的定时器引用（由锁原子替换/取消，避免 NE 主队列 / IPC 线程 / statsQueue 并发竞态）。
+    struct TimerHandles: @unchecked Sendable {
+        var statsTimer: DispatchSourceTimer?
+        var autoStopTimer: DispatchSourceTimer?
+    }
+    let timerHandles = OSAllocatedUnfairLock(initialState: TimerHandles())
 
     /// 流量统计：两个拷贝循环在不同线程各自累加字节（上行在 readPackets 回调队列、
     /// 下行在 bridgeQueue），用 unfair lock 保护。定时器每秒算 delta 速率 + 写 App Group，
@@ -59,12 +76,23 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         var configurationWindow = TrafficConfigurationWindow()
     }
     let byteCounters = OSAllocatedUnfairLock(initialState: ByteCounters())
-    var statsTimer: DispatchSourceTimer?
     /// 流量统计定时器**专用**串行队列。绝不能复用 bridgeQueue —— 那上面跑着
     /// runFdToWritePacketsLoop 的阻塞 read 死循环，定时器会被饿死、触发间隔远大于 1 秒，
     /// 于是几秒的字节增量被当成「每秒」速率，严重高估（实测下行飙到 ~9MB/s）。
     let statsQueue = DispatchQueue(label: "com.sbraveyoung.qingzhou.tunnel.stats")
+    /// 以下 2 项仅在 `statsQueue` 上读写。
     var lastReportAt: Date?
+    var statsQueryInFlight = false
+
+    /// 扩展诊断日志落盘串行队列（写至 App Group `logs/tunnel.log`，单文件上限 1.5 MiB 双文件滚动）。
+    let tunnelLogQueue = DispatchQueue(label: "com.sbraveyoung.qingzhou.tunnel.filelog", qos: .utility)
+
+    /// 底层物理网络路径监听与状态跟踪器（**仅在 statsQueue 上读写**）。
+    /// 使用 `Network.NWPathMonitor`（替代已弃用的 `NEProvider.defaultPath`），排除 `.other`/`.loopback`
+    /// 以免 `utun` 自身建链触发误判；在切网（Wi-Fi / 蜂窝 / 有线）、断网恢复或休眠唤醒后
+    /// 触发 `XrayCore.resetTransportConnections()` 清理 xray-core 死连接池。
+    var pathMonitor: NWPathMonitor?
+    var pathTracker = TunnelPathChangeTracker()
 
     /// 扩展内存观测（iOS 对 NE 扩展有 50 MiB phys_footprint 的 jetsam 硬上限，超限即"断流"）。
     /// 随 stats 定时器每秒采一次（一次 mach call，微秒级），写 App Group 给主 App 显示。
@@ -76,22 +104,29 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     var memInWarningZone = false       // 迟滞：越线记一次，回落 4MB 后再越才再计
     static let memWarnThreshold: Int64 = 40 * 1024 * 1024
 
-    /// FakeDNS 映射「假 IP → 域名」及其脏标记。从 xray 发回 App 的 DNS 响应里解析出来（见 captureFakeDNS），
-    /// 仅在发生新增或变更时随 reportTrafficStats 写进 App Group，上限 4096 条以控住 NE 内存预算。
+    /// FakeDNS 映射「假 IP → 域名」、FIFO 淘汰队列与脏标记。
+    /// 满额时按写入顺序淘汰最旧键（避免 Swift Dictionary 随机哈希序误删热点域名）。
     struct FakeDNSState: Sendable {
         var map: [String: String] = [:]
+        var order: [String] = []
+        var head: Int = 0
         var dirty = false
     }
     let fakeDNSState = OSAllocatedUnfairLock(initialState: FakeDNSState())
     static let fakeDNSMaxEntries = 4096
 
     /// 是否开启节点故障检测与通知（来自主 App providerConfiguration；分流方案强制为 false）。
-    var autoFailoverAlertEnabled = false
+    var autoFailoverAlertEnabled: Bool {
+        get { runtimeConfig.withLock { $0.autoFailoverAlertEnabled } }
+        set { runtimeConfig.withLock { $0.autoFailoverAlertEnabled = newValue } }
+    }
 
     /// xray 内置流量统计（stats/metrics）的 expvar 端口。bringUpXray 前向内核要一个
     /// 空闲端口传给 compose；拿不到（罕见）就 nil = 本会话不开统计，VPN 照常起。
-    /// 只在 startTunnel / reconfigure / bringUpXray 的串行流程里写，statsQueue 上只读。
-    var metricsPort: Int?
+    var metricsPort: Int? {
+        get { runtimeConfig.withLock { $0.metricsPort } }
+        set { runtimeConfig.withLock { $0.metricsPort = newValue } }
+    }
     let publicIPPort = OSAllocatedUnfairLock<Int?>(initialState: nil)
     /// 统计轮询节流：每 2 个 stats tick（≈2 秒）查一次 QueryStats，别每秒都 GET。
     var statsTickCount = 0
@@ -103,11 +138,17 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     /// 阻断 QUIC（reject UDP 443）。startTunnel 从 providerConfig 读一次存下来，
     /// reconfigure / performTest 从存的配置重组时也复用同一值 —— 否则切节点/预检后 QUIC 又放开了。
     /// 默认 true（缺字段/旧配置也阻断，QUIC 经代理普遍不通，见 XrayConfigComposer / docs/QUIC.md）。
-    var blockQUIC = true
+    var blockQUIC: Bool {
+        get { runtimeConfig.withLock { $0.blockQUIC } }
+        set { runtimeConfig.withLock { $0.blockQUIC = newValue } }
+    }
 
     /// 允许 Tailscale 控制面（domain:tailscale.com / domain:tailscale.io）直连逃生，
     /// 避免代理节点挂死时阻断远程控制通道（分流 + guardRelay 时抑制）。
-    var bypassTailscaleControl = false
+    var bypassTailscaleControl: Bool {
+        get { runtimeConfig.withLock { $0.bypassTailscaleControl } }
+        set { runtimeConfig.withLock { $0.bypassTailscaleControl = newValue } }
+    }
 
     /// 分流方案的两个节点：出口（住宅 SOCKS5）+ 跳板。nil = 未启用分流，走原有单节点路径。
     ///
@@ -149,20 +190,55 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     ///   statsQueue（每秒统计定时器）。
     let probeQueue = DispatchQueue(label: "com.sbraveyoung.qingzhou.tunnel.probe", qos: .utility)
 
-    /// 定时自动关闭（防忘关）：倒计时**必须**在扩展进程里跑 —— iOS 主 App 随时会被系统
-    /// 回收，主 App 侧 Timer 靠不住。一次性 DispatchSourceTimer，内存开销可忽略（NE 50MB 预算）。
-    /// 挂 statsQueue（轻量定时器专用队列，绝不能上 bridgeQueue —— 那里的阻塞 read 会饿死它）。
-    /// 到点自停能成立的前提：启用定时的连接主 App 没开 On-Demand（见 VPNTunnelManager.configure），
-    /// cancelTunnelWithError(nil) 后系统不会把隧道拉回来。
-    var autoStopTimer: DispatchSourceTimer?
     /// 本次会话标记（写 App Group 给主 App 画倒计时用）。到点自停时回填 stoppedAt 再写一次。
     let sessionInfo = OSAllocatedUnfairLock(initialState: TunnelSessionInfo?.none)
+
+    /// 将隧道扩展关键生命周期与告警落盘到 App Group `logs/tunnel.log`（1.5 MiB 双文件滚动），
+    /// 供主 App 诊断包一键导出定位 Jetsam / 崩溃 / 断流现场。
+    func recordTunnelLog(_ level: String, _ message: String) {
+        let now = Date()
+        tunnelLogQueue.async {
+            guard let dir = TunnelAppGroup.ensureLogsDirectory() else { return }
+            let url = dir.appendingPathComponent("tunnel.log")
+            let prevURL = dir.appendingPathComponent("tunnel.log.prev")
+            let formatter = ISO8601DateFormatter()
+            formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            let line = "\(formatter.string(from: now)) [\(level)] [tunnel] \(message)\n"
+            guard let data = line.data(using: .utf8) else { return }
+            let fm = FileManager.default
+            if let attrs = try? fm.attributesOfItem(atPath: url.path),
+               let size = (attrs[.size] as? NSNumber)?.intValue,
+               size + data.count > 1_572_864 {
+                try? fm.removeItem(at: prevURL)
+                try? fm.moveItem(at: url, to: prevURL)
+                TunnelAppGroup.excludeFromBackup(prevURL)
+            }
+            if !fm.fileExists(atPath: url.path) {
+                #if os(iOS)
+                try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+                #else
+                try? data.write(to: url, options: [.atomic])
+                try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+                #endif
+                TunnelAppGroup.excludeFromBackup(url)
+                return
+            }
+            if let handle = try? FileHandle(forWritingTo: url) {
+                defer { try? handle.close() }
+                _ = try? handle.seekToEnd()
+                try? handle.write(contentsOf: data)
+            }
+        }
+    }
 
     override func startTunnel(
         options: [String: NSObject]?,
         completionHandler: @escaping (Error?) -> Void
     ) {
         os_log("startTunnel begin", log: log, type: .default)
+        // 启动时清扫可能因 Jetsam SIGKILL 遗留的 ping/test 临时明文配置文件
+        let swept = XrayCore.cleanupTemporaryConfigs()
+        recordTunnelLog("INFO", "startTunnel begin (sweptTempConfigs=\(swept))")
 
         // 1) 从 providerConfiguration 读启动信息
         //    新路径：nodeJSON → 纯 Swift NodeConverter（XrayConfig 模块）→ xray outbounds
@@ -505,8 +581,13 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
     override func stopTunnel(with reason: NEProviderStopReason, completionHandler: @escaping () -> Void) {
         os_log("stopTunnel reason=%d", log: log, type: .default, reason.rawValue)
-        autoStopTimer?.cancel()
-        autoStopTimer = nil
+        recordTunnelLog("INFO", "stopTunnel reason=\(reason.rawValue)")
+        let oldAutoStop = timerHandles.withLock { handles -> DispatchSourceTimer? in
+            let taken = handles.autoStopTimer
+            handles.autoStopTimer = nil
+            return taken
+        }
+        oldAutoStop?.cancel()
         _ = XrayCore.stop()
         TunnelAppGroup.clearXrayConfig()
         tearDownBridge()
@@ -553,8 +634,22 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         handleControlMessage(messageData, completionHandler: completionHandler)
     }
 
-    override func sleep(completionHandler: @escaping () -> Void) { completionHandler() }
-    override func wake() { }
+    override func sleep(completionHandler: @escaping () -> Void) {
+        let box = UncheckedSendableBox(value: completionHandler)
+        statsQueue.async { [weak self] in
+            self?.pathTracker.recordSleep(at: Date())
+            box.value()
+        }
+    }
+
+    override func wake() {
+        statsQueue.async { [weak self] in
+            guard let self else { return }
+            if self.pathTracker.shouldResetOnWake(at: Date()) {
+                self.resetPooledTransportsOnStatsQueue(reason: "system wake")
+            }
+        }
+    }
 }
 
 /// 并发安全由 `OSAllocatedUnfairLock` 与各自独立串行调度队列保障。

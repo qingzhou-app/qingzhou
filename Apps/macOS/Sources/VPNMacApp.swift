@@ -47,9 +47,14 @@ struct VPNMacApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     #endif
 
-    @State private var state: AppState = AppState(
-        logger: Logger(capacity: 10000, minimumLevel: .debug)
-    )
+    @State private var state: AppState = {
+        let logger = Logger(capacity: 10000, minimumLevel: .debug)
+        if let logsDir = AppGroupStorage.logsDirectoryURL {
+            try? logger.enableFileSink(at: logsDir.appendingPathComponent("app.log"))
+        }
+        MetricKitDiagnostics.shared.start()
+        return AppState(logger: logger, deferAuxiliaryHistoryLoad: true)
+    }()
 
     @State private var didBootstrapMacRuntime = false
 

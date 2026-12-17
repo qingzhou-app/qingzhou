@@ -65,10 +65,35 @@ jobs:
             git diff --exit-code -- $TRACKED_META
           fi
 
-      - name: Run SwiftPM tests (when LibXray.xcframework is available)
+      - name: Cache LibXray.xcframework
+        id: libxray-cache
+        uses: actions/cache@v4
+        with:
+          path: Frameworks/LibXray.xcframework
+          key: libxray-v1-${{ hashFiles('scripts/build-libxray.sh', 'scripts/patches/**') }}
+
+      - name: Setup Go (on LibXray cache miss)
+        if: steps.libxray-cache.outputs.cache-hit != 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+
+      - name: Build LibXray.xcframework (on cache miss)
+        if: steps.libxray-cache.outputs.cache-hit != 'true'
+        run: ./scripts/build-libxray.sh
+
+      - name: Run full SwiftPM test suite
+        run: swift test
+
+      - name: Build unsigned iOS and macOS Xcode targets (App + Tunnel + Widget)
         run: |
-          if [ -d Frameworks/LibXray.xcframework ]; then
-            swift test
-          else
-            echo "Skipping swift test: Frameworks/LibXray.xcframework (~380MB gitignored) is not present in CI."
-          fi
+          xcodebuild -project Apps/Qingzhou.xcodeproj \
+            -scheme Qingzhou-iOS \
+            -configuration Debug \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -project Apps/Qingzhou.xcodeproj \
+            -scheme Qingzhou-macOS \
+            -configuration Debug \
+            -destination 'generic/platform=macOS' \
+            CODE_SIGNING_ALLOWED=NO build

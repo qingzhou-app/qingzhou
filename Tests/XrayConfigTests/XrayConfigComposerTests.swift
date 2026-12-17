@@ -441,7 +441,7 @@ final class XrayConfigComposerTests: XCTestCase {
         XCTAssertEqual(system["statsOutboundUplink"] as? Bool, true)
         XCTAssertEqual(system["statsOutboundDownlink"] as? Bool, true)
         let level0 = try XCTUnwrap((policy["levels"] as? [String: Any])?["0"] as? [String: Any])
-        XCTAssertEqual(level0["connIdle"] as? Int, 600)
+        XCTAssertEqual(level0["connIdle"] as? Int, 300)
         XCTAssertEqual(level0["handshake"] as? Int, 10)
         XCTAssertEqual(level0["uplinkOnly"] as? Int, 5)
         XCTAssertEqual(level0["downlinkOnly"] as? Int, 10)
@@ -468,7 +468,7 @@ final class XrayConfigComposerTests: XCTestCase {
         let policy = try XCTUnwrap(json["policy"] as? [String: Any])
         XCTAssertNil(policy["system"])
         let level0 = try XCTUnwrap((policy["levels"] as? [String: Any])?["0"] as? [String: Any])
-        XCTAssertEqual(level0["connIdle"] as? Int, 600)
+        XCTAssertEqual(level0["connIdle"] as? Int, 300)
         XCTAssertEqual(level0["handshake"] as? Int, 10)
         XCTAssertEqual(level0["uplinkOnly"] as? Int, 5)
         XCTAssertEqual(level0["downlinkOnly"] as? Int, 10)
@@ -512,6 +512,46 @@ final class XrayConfigComposerTests: XCTestCase {
         let hyStream = try XCTUnwrap(hyProxy["streamSettings"] as? [String: Any])
         XCTAssertNil(hyStream["sockopt"], "UDP/QUIC Hysteria outbound should not gain TCP keepalive sockopt")
         XCTAssertNil(hyStream["finalmask"], "Hysteria outbound should not gain synthetic finalmask/quicParams")
+    }
+
+    func testComposeBackfillsGRPCAndWebSocketKeepalivesOnRawFallbackOutbounds() throws {
+        let rawGRPC = #"""
+        {
+          "outbounds": [{
+            "protocol": "vless",
+            "settings": {"vnext": [{"address": "sg.example.com", "port": 38007, "users": [{"id": "u", "encryption": "none"}]}]},
+            "streamSettings": {
+              "network": "grpc",
+              "security": "tls",
+              "tlsSettings": {"serverName": "sg.example.com"},
+              "grpcSettings": {"serviceName": "tucl0ud"}
+            }
+          }]
+        }
+        """#
+        let grpcConfig = try parse(try XrayConfigComposer.compose(outboundsJSON: rawGRPC, mode: .global))
+        let grpcProxy = try XCTUnwrap((grpcConfig["outbounds"] as? [[String: Any]])?.first { $0["tag"] as? String == "proxy" })
+        let grpcSettings = try XCTUnwrap((grpcProxy["streamSettings"] as? [String: Any])?["grpcSettings"] as? [String: Any])
+        XCTAssertEqual(grpcSettings["idle_timeout"] as? Int, 300)
+        XCTAssertEqual(grpcSettings["health_check_timeout"] as? Int, 20)
+
+        let rawWS = #"""
+        {
+          "outbounds": [{
+            "protocol": "vmess",
+            "settings": {"vnext": [{"address": "us.example.com", "port": 80, "users": [{"id": "u", "alterId": 0, "security": "auto"}]}]},
+            "streamSettings": {
+              "network": "ws",
+              "security": "none",
+              "wsSettings": {"path": "/ws"}
+            }
+          }]
+        }
+        """#
+        let wsConfig = try parse(try XrayConfigComposer.compose(outboundsJSON: rawWS, mode: .global))
+        let wsProxy = try XCTUnwrap((wsConfig["outbounds"] as? [[String: Any]])?.first { $0["tag"] as? String == "proxy" })
+        let wsSettings = try XCTUnwrap((wsProxy["streamSettings"] as? [String: Any])?["wsSettings"] as? [String: Any])
+        XCTAssertEqual(wsSettings["heartbeatPeriod"] as? Int, 20)
     }
 
     // MARK: - 错误路径

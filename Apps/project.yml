@@ -15,6 +15,10 @@ packages:
   Qingzhou:
     path: ..
 
+configFiles:
+  Debug: Signing.xcconfig
+  Release: Signing.xcconfig
+
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -54,7 +58,9 @@ settings:
     #               master/teamwork 合并 feat/split-exit（分流方案 + 断网开关 + M1–M4 加固重构）。
     # build 39 = 「断网开关」新手说明与命令卡片排版、次级页面「静海玻璃」UI 收尾、
     #            设置页新手友好分层重构、60fps 轻舟波形踏浪动效、Release 合规收口。
-    CURRENT_PROJECT_VERSION: "39"
+    # build 40 = 全传输层长连接保活与连接池回收、gRPC 300s 探活对齐服务端策略与退避唤醒、
+    #            Hysteria2/SplitHTTP 连接池清理、物理切网与系统休眠唤醒重置。
+    CURRENT_PROJECT_VERSION: "40"
     # 调试期间用自动签名 + 你自己的 Personal Team
     CODE_SIGN_STYLE: Automatic
 
@@ -83,7 +89,7 @@ targets:
         # 加密合规：只用系统标准 TLS + xray-core 内置标准算法，走 Mass Market 豁免。
         # 声明为 false 后 ASC 不再每个 build 追问「Uses Non-Exempt Encryption」。
         ITSAppUsesNonExemptEncryption: false
-        NSCameraUsageDescription: 扫描二维码以快速添加节点或订阅
+        NSCameraUsageDescription: 扫描二维码以导入节点配置或配对局域网 Mac 设备
         NSLocalNetworkUsageDescription: 轻舟用于局域网内发现并连接你已配对的 Mac 设备
         NSBonjourServices:
           - _qingzhou-ctrl._tcp
@@ -118,7 +124,6 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.sbraveyoung.qingzhou.ios
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        DEVELOPMENT_TEAM: UK7MME38H9
     entitlements:
       path: iOS/Resources/Qingzhou-iOS.entitlements
       properties:
@@ -147,7 +152,7 @@ targets:
         product: QingzhouLogging
       # 主 App 不再 link XrayCore —— 那会拖进 LibXray.xcframework（85 MB Go runtime），
       # 让 dyld 在启动时多花 1–3 秒。share link → xray 配置的转换挪到了 Extension。
-      # PacketTunnel Extension：嵌入到 App（真机运行需签名，entitlement 已在 Org Team UK7MME38H9 就位）
+      # PacketTunnel Extension：嵌入到 App（真机运行需在 Apps/Signing.local.xcconfig 配置付费 Apple Developer Team）
       - target: Qingzhou-Tunnel-iOS
         embed: true
         codeSign: true
@@ -183,10 +188,6 @@ targets:
         NSLocalNetworkUsageDescription: 轻舟用于局域网内接收已配对手机的加密控制指令
         NSBonjourServices:
           - _qingzhou-ctrl._tcp
-        # 安装系统扩展（来源 App 标注的 content filter）时向用户展示的用途说明。
-        # network_extension 类的系统扩展强制要求主 App Info.plist 有这个键，
-        # 缺了激活会报 OSSystemExtensionErrorDomain #9 validationFailed。
-        NSSystemExtensionUsageDescription: 轻舟需要安装网络扩展，用于标注每条连接由哪个 App 发起（仅本机分析，不上传）。
         # iCloud Drive 文档容器在 Finder 的 iCloud Drive 里可见（vault：配置镜像，卸载不丢）。
         # 注意：首次让文件夹现身，除了这段还要 CFBundleVersion 变一次 + 设备登录 iCloud。
         NSUbiquitousContainers:
@@ -225,10 +226,12 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.sbraveyoung.qingzhou.mac
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_HARDENED_RUNTIME: YES
-        DEVELOPMENT_TEAM: UK7MME38H9
         # 可执行名 / .app 名 = Qingzhou（不带 -macOS 后缀，菜单栏与进程名更干净）；
         # 图标下的显示名仍是 CFBundleDisplayName「轻舟」。不影响 bundle id / 扩展嵌入。
         PRODUCT_NAME: Qingzhou
+        # App Store (MAS) 构建默认不定义 QINGZHOU_DIRECT_RELEASE；GitHub Developer ID DMG 直发版通过
+        # 环境变量 QINGZHOU_DIRECT_RELEASE=1 与 SWIFT_ACTIVE_COMPILATION_CONDITIONS 单独开启。
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited)"
     dependencies:
       - package: Qingzhou
         product: QingzhouApp
@@ -238,7 +241,7 @@ targets:
         product: QingzhouLogging
       # 主 App 不再 link XrayCore —— 那会拖进 LibXray.xcframework（85 MB Go runtime），
       # 让 dyld 在启动时多花 1–3 秒。share link → xray 配置的转换挪到了 Extension。
-      # PacketTunnel Extension：嵌入到 App（真机运行需签名，entitlement 已在 Org Team UK7MME38H9 就位）
+      # PacketTunnel Extension：嵌入到 App（真机运行需在 Apps/Signing.local.xcconfig 配置付费 Apple Developer Team）
       - target: Qingzhou-Tunnel-macOS
         embed: true
         codeSign: true
@@ -252,7 +255,7 @@ targets:
   # PacketTunnel Extension targets
   # 共享 Tunnel-Shared/PacketTunnelProvider*.swift，基于 XrayCore（LibXray.xcframework）
   # 与纯 Swift 的 XrayConfig 模块生成配置并运行 xray-core。
-  # `packet-tunnel-provider` entitlement 已在 Org Team（UK7MME38H9）就位，
+  # `packet-tunnel-provider` entitlement 需付费 Apple Developer Team（配置于 Apps/Signing.local.xcconfig），
   # 非签名构建可用 CODE_SIGNING_ALLOWED=NO，真机运行完整 VPN 需签名构建。
   # ===========================================================================
   Qingzhou-Tunnel-iOS:
@@ -289,7 +292,6 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sbraveyoung.qingzhou.ios.tunnel
-        DEVELOPMENT_TEAM: UK7MME38H9
         SWIFT_VERSION: "6.0"
     dependencies:
       - package: Qingzhou
@@ -336,7 +338,6 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sbraveyoung.qingzhou.mac.tunnel
-        DEVELOPMENT_TEAM: UK7MME38H9
         SWIFT_VERSION: "6.0"
         ENABLE_HARDENED_RUNTIME: YES
     dependencies:
@@ -388,7 +389,6 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sbraveyoung.qingzhou.ios.widget
-        DEVELOPMENT_TEAM: UK7MME38H9
         SWIFT_VERSION: "6.0"
     dependencies:
       - package: Qingzhou
@@ -418,6 +418,8 @@ targets:
       properties:
         # macOS 扩展必须沙箱化，否则装载校验直接拒绝
         com.apple.security.app-sandbox: true
+        # 小组件 / Intent 涉及网络探测或连接状态校验时需要出站网络客户端权限
+        com.apple.security.network.client: true
         # 同 iOS：widget 进程内执行 Toggle intent 启停 VPN，需要 NE entitlement
         com.apple.developer.networking.networkextension:
           - packet-tunnel-provider
@@ -426,7 +428,6 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sbraveyoung.qingzhou.mac.widget
-        DEVELOPMENT_TEAM: UK7MME38H9
         SWIFT_VERSION: "6.0"
         ENABLE_HARDENED_RUNTIME: YES
     dependencies:
@@ -490,7 +491,6 @@ targets:
         # PRODUCT_NAME 带点会污染自动推导的 Swift 模块名，显式钉住，保证 Info.plist 里
         # $(PRODUCT_MODULE_NAME).FilterDataProvider 稳定解析成 Qingzhou_Filter_macOS.FilterDataProvider
         PRODUCT_MODULE_NAME: Qingzhou_Filter_macOS
-        DEVELOPMENT_TEAM: UK7MME38H9
         SWIFT_VERSION: "6.0"
         ENABLE_HARDENED_RUNTIME: YES
 

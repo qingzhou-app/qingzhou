@@ -139,6 +139,9 @@ extension AppState {
         }
         #if os(macOS)
         syncAppLaunchWatcher()
+        #if QINGZHOU_DIRECT_RELEASE
+        AppGroupStorage.write(settings.followExitRegion, to: "follow-exit-region")
+        #endif
         #endif
     }
 

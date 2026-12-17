@@ -53,6 +53,8 @@ public final class AppState {
     /// 它负责「同身份重现刷新活跃时间 + 超时置 closedAt」——否则「已关闭」分组永远为空
     /// （xray access log 只记连接建立，没有关闭事件）。
     public var connections: [Connection] { connectionTracker.connections }
+    /// O(1) 当前活跃连接数，供侧栏角标与概览读取，避免全表过滤。
+    public var activeConnectionCount: Int { connectionTracker.activeConnectionCount }
     var connectionTracker = ConnectionTracker()
     /// 按天 × 主域名的聚合历史（域名分析「每日」视图数据源）。connections 只留内存最近
     /// 200 条、重启清零，每日历史必须靠它。⚠️ 访问历史属敏感数据：独立文件落本地
@@ -106,6 +108,11 @@ public final class AppState {
                 proxyProbeContext &+= 1
                 nodeProbeCooldown.reset()
             }
+            if oldValue.autoCheckUpdates && !settings.autoCheckUpdates {
+                updateCheckTask?.cancel()
+                updateCheckTask = nil
+                availableUpdate = nil
+            }
             #if os(macOS)
             if oldValue.followExitRegion && !settings.followExitRegion {
                 requestSystemTimeZone(nil)
@@ -121,8 +128,10 @@ public final class AppState {
         }
     }
     /// App 内「发现新版本」提示的数据源（非 nil 时 RootView 弹更新 alert）。
-    /// App Store 版启动时静默查一次 iTunes Lookup API；未上架 / 失败 → 保持 nil，不打扰。
+    /// 开启「自动检查更新」时静默查询 GitHub Releases；无新版本 / 失败 → 保持 nil，不打扰。
     public internal(set) var availableUpdate: AvailableUpdate?
+    /// 设置页手动/自动检查更新的状态反馈。
+    public internal(set) var updateCheckStatus: AppUpdateCheckStatus = .idle
     public var lastSpeedTestReport: SpeedTestReport?
     public internal(set) var lastSelectionReport: NodeSelectionReport?
     /// 正在测速的节点 id 集合 —— UI 据此在对应行显示旋转 loading。
@@ -147,6 +156,10 @@ public final class AppState {
                 proxyProbeContext &+= 1
                 nodeProbeCooldown.reset()
                 WidgetRefresher.reload()
+                if isVPNRunning && settings.autoCheckUpdates && !hasCompletedAutoUpdateCheck
+                    && schedulersStarted && NSClassFromString("XCTestCase") == nil {
+                    scheduleAutoUpdateCheck(delaySeconds: 2)
+                }
             }
         }
     }
@@ -305,8 +318,8 @@ public final class AppState {
     var proxiedProbeRound = 0
     /// 完整版 geo 数据的下载/版本管理（主备源 + sha256 校验）。测试可注入假下载器。
     public let geoData: GeoDataManager
-    /// App Store 版本查询器（App 内更新提醒用）。测试可注入假实现跳过真实出网。
-    let updateFetcher: any AppStoreVersionLookup
+    /// GitHub Releases 版本查询器（App 内更新提醒用）。测试可注入假实现跳过真实出网。
+    let updateFetcher: any AppUpdateLookup
     /// iCloud Drive vault 的读写层。测试可注入指向临时目录的假容器。
     let cloudVault: any CloudVaultAccess
     /// 镜像到 iCloud 的防抖任务（连续 persist 只留最后一次）。internal 供测试 await。
@@ -318,6 +331,8 @@ public final class AppState {
     var directMeasurementID: UUID?
     var subscriptionRefreshIDs: [UUID: UUID] = [:]
     var updateCheckTask: Task<Void, Never>?
+    var hasCompletedAutoUpdateCheck = false
+    var isAutoUpdateCheckInFlight = false
     var trafficPollingTask: Task<Void, Never>?
     var accessLogPollingTask: Task<Void, Never>?
     var toastTask: Task<Void, Never>?
@@ -407,9 +422,10 @@ public final class AppState {
         proxiedProber: (any ProxiedLatencyProbing)? = nil,
         cloudVault: (any CloudVaultAccess)? = nil,
         geoDataManager: GeoDataManager? = nil,
-        updateFetcher: (any AppStoreVersionLookup)? = nil,
+        updateFetcher: (any AppUpdateLookup)? = nil,
         measurementNow: @escaping @MainActor () -> Date = Date.init,
-        remoteControlKeychain: (any RemoteControlKeychainStore)? = nil
+        remoteControlKeychain: (any RemoteControlKeychainStore)? = nil,
+        deferAuxiliaryHistoryLoad: Bool = false
     ) {
         self.measurementNow = measurementNow
         self.logger = logger
@@ -428,7 +444,7 @@ public final class AppState {
         self.proxiedProber = proxiedProber ?? self.tunnelManager
         self.cloudVault = cloudVault ?? CloudVaultStore()
         self.geoData = geoDataManager ?? GeoDataManager()
-        self.updateFetcher = updateFetcher ?? AppStoreUpdateFetcher(logger: logger)
+        self.updateFetcher = updateFetcher ?? GitHubReleaseUpdateFetcher(logger: logger)
 
         let snapshot = persistence.loadSnapshot()
         self.subscriptions = snapshot.subscriptions
@@ -441,23 +457,75 @@ public final class AppState {
         }
         #endif
         self.currentNodeId = snapshot.currentNodeId
-        // 域名每日历史：独立文件（敏感访问历史，不进 Snapshot / 不上云），加载后顺手滚动清理
-        var history = persistence.load(DomainDailyHistory.self, name: Self.domainHistoryFile)
-            ?? DomainDailyHistory()
-        history.prune()
-        self.domainHistory = history
-        // 规则命中计数：同 domainHistory 的隐私/落盘约定，首次运行从现在起跟踪
-        var hits = persistence.load(RuleHitStats.self, name: Self.ruleHitStatsFile)
-            ?? RuleHitStats()
-        hits.prune()
-        self.ruleHitStats = hits
-        // 节点测量历史：同 domainHistory 的落盘约定。加载时清掉已不存在节点的指纹 ——
-        // 订阅换代留下的孤儿历史别在文件里越攒越多
-        var metrics = persistence.load(NodeMetricsHistory.self, name: Self.nodeMetricsFile)
-            ?? NodeMetricsHistory()
-        metrics.migrateLegacyIdentities(for: snapshot.nodes)
-        metrics.prune(keeping: Set(snapshot.nodes.map(\.identityFingerprint)))
-        self.nodeMetricsHistory = metrics
+
+        if deferAuxiliaryHistoryLoad {
+            // App 冷启动优化：将非首屏必需的历史统计 JSON 解码与清理移出 @MainActor，避免阻塞首帧渲染。
+            self.domainHistory = DomainDailyHistory()
+            self.ruleHitStats = RuleHitStats()
+            self.nodeMetricsHistory = NodeMetricsHistory()
+            let capturedPersistence = persistence
+            let capturedNodes = snapshot.nodes
+            let domainFile = Self.domainHistoryFile
+            let ruleHitFile = Self.ruleHitStatsFile
+            let metricsFile = Self.nodeMetricsFile
+            Task.detached(priority: .utility) { [weak self] in
+                var history = capturedPersistence.load(DomainDailyHistory.self, name: domainFile)
+                    ?? DomainDailyHistory()
+                history.prune()
+                var hits = capturedPersistence.load(RuleHitStats.self, name: ruleHitFile)
+                    ?? RuleHitStats()
+                hits.prune()
+                var metrics = capturedPersistence.load(NodeMetricsHistory.self, name: metricsFile)
+                    ?? NodeMetricsHistory()
+                metrics.migrateLegacyIdentities(for: capturedNodes)
+                metrics.prune(keeping: Set(capturedNodes.map(\.identityFingerprint)))
+                let loadedHistory = history
+                let loadedHits = hits
+                let loadedMetrics = metrics
+                await MainActor.run { [weak self] in
+                    guard let self else { return }
+                    if self.domainHistory.days.isEmpty {
+                        self.domainHistory = loadedHistory
+                    } else {
+                        var merged = loadedHistory
+                        merged.merge(from: self.domainHistory)
+                        self.domainHistory = merged
+                    }
+                    if self.ruleHitStats.days.isEmpty {
+                        self.ruleHitStats = loadedHits
+                    } else {
+                        var merged = loadedHits
+                        merged.merge(from: self.ruleHitStats)
+                        self.ruleHitStats = merged
+                    }
+                    if self.nodeMetricsHistory.samples.isEmpty {
+                        self.nodeMetricsHistory = loadedMetrics
+                    } else {
+                        var merged = loadedMetrics
+                        merged.merge(from: self.nodeMetricsHistory)
+                        self.nodeMetricsHistory = merged
+                    }
+                }
+            }
+        } else {
+            // 域名每日历史：独立文件（敏感访问历史，不进 Snapshot / 不上云），加载后顺手滚动清理
+            var history = persistence.load(DomainDailyHistory.self, name: Self.domainHistoryFile)
+                ?? DomainDailyHistory()
+            history.prune()
+            self.domainHistory = history
+            // 规则命中计数：同 domainHistory 的隐私/落盘约定，首次运行从现在起跟踪
+            var hits = persistence.load(RuleHitStats.self, name: Self.ruleHitStatsFile)
+                ?? RuleHitStats()
+            hits.prune()
+            self.ruleHitStats = hits
+            // 节点测量历史：同 domainHistory 的落盘约定。加载时清掉已不存在节点的指纹 ——
+            // 订阅换代留下的孤儿历史别在文件里越攒越多
+            var metrics = persistence.load(NodeMetricsHistory.self, name: Self.nodeMetricsFile)
+                ?? NodeMetricsHistory()
+            metrics.migrateLegacyIdentities(for: snapshot.nodes)
+            metrics.prune(keeping: Set(snapshot.nodes.map(\.identityFingerprint)))
+            self.nodeMetricsHistory = metrics
+        }
         measurementNetworkDidChange()
         logger.info(
             "AppState restored: \(subscriptions.count) subs, \(nodes.count) nodes, \(customRules.count) custom rules",

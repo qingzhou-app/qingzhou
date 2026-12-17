@@ -50,6 +50,7 @@ extension AppState {
     /// 通过 `timeZoneCommandTask` FIFO 串行化，保证 `SET-TZ` 与 `RESTORE` 不会乱序竞态。
     public func requestSystemTimeZone(_ timezoneID: String?) {
         #if os(macOS)
+        #if QINGZHOU_DIRECT_RELEASE
         guard let creds = GuardRelayCredentials.load(),
               creds.hasValidControlCredentials else { return }
         let command = timezoneID.map { "SET-TZ \($0)" } ?? "RESTORE"
@@ -65,8 +66,11 @@ extension AppState {
         }
         timeZoneCommandTask = task
         #endif
+        #endif
     }
 
+    #if os(macOS)
+    #if QINGZHOU_DIRECT_RELEASE || DEBUG
     /// 连控制端口 → 校验分离控制凭据 → AUTH → 发一条命令 → 严格要求单行响应为 "OK"。
     nonisolated static func sendControlCommand(_ command: String,
                                                creds: GuardRelayCredentials,
@@ -241,4 +245,6 @@ extension AppState {
         guard isValid else { throw URLError(.badServerResponse) }
         return reply
     }
+    #endif
+    #endif
 }

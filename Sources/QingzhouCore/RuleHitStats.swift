@@ -36,6 +36,18 @@ public struct RuleHitStats: Codable, Sendable, Equatable {
         days[key, default: [:]][id.uuidString, default: 0] += 1
     }
 
+    /// 合并另一份增量命中计数（保留更早的 trackingSince 并累加每日计数）。
+    public mutating func merge(from other: RuleHitStats) {
+        trackingSince = min(trackingSince, other.trackingSince)
+        for (dayKey, counts) in other.days {
+            var bucket = days[dayKey] ?? [:]
+            for (ruleID, count) in counts {
+                bucket[ruleID, default: 0] += count
+            }
+            days[dayKey] = bucket
+        }
+    }
+
     /// 只保留最近 `keepDays` 天（含今天）；解析不了的天键一并清掉。
     public mutating func prune(keepDays: Int = defaultKeepDays, now: Date = Date(),
                                calendar: Calendar = .current) {

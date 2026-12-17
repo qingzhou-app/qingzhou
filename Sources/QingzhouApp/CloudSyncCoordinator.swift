@@ -292,7 +292,7 @@ final class CloudSyncCoordinator {
         var cloudContentHash = header?.contentHash
         if cloudContentHash == nil, let header,
            header.schemaVersion <= VaultDocument.currentSchemaVersion,
-           header.revision > (lastSynced?.lastSyncedRevision ?? Int.min),
+           header.revision >= (lastSynced?.lastSyncedRevision ?? Int.min),
            let document = try? await state.cloudVault.loadDocument() {
             cloudContentHash = try? VaultSnapshotNormalizer.contentHash(
                 of: VaultSnapshotNormalizer.normalized(document.snapshot))
@@ -304,7 +304,8 @@ final class CloudSyncCoordinator {
             lastSyncedRevision: lastSynced?.lastSyncedRevision,
             lastDeclinedRevision: lastSynced?.lastDeclinedRevision,
             cloudContentHash: cloudContentHash,
-            localContentHash: localContentHash
+            localContentHash: localContentHash,
+            lastMirroredContentHash: lastSynced?.lastMirroredContentHash
         ) {
         case .mirrorLocal:
             // 防呆：本机是空的且从没同步过（新装机）→ 没什么值得镜像的，也避免在 iCloud
@@ -381,22 +382,37 @@ final class CloudSyncCoordinator {
             if case .restoredHistory(let confirmed) = authorization, header != confirmed.header {
                 throw CloudVaultStore.StoreError.conflict
             }
-            if case .normal = authorization, let header, header.revision > (lastSynced?.lastSyncedRevision ?? 0),
+            if case .normal = authorization, let header,
                lastSynced?.lastDeclinedRevision != header.revision {
-                var remoteHash = header.contentHash
-                if remoteHash == nil, let remote = try await state.cloudVault.loadDocument() {
-                    remoteHash = try VaultSnapshotNormalizer.contentHash(of: VaultSnapshotNormalizer.normalized(remote.snapshot))
-                }
-                guard isCurrent(ticket) else { return }
-                if remoteHash != contentHash {
-                    status = .manualRestoreAvailable(revision: header.revision)
-                    return
+                let isNewerRevision = header.revision > (lastSynced?.lastSyncedRevision ?? 0)
+                let isSameRevision = lastSynced.map { header.revision == $0.lastSyncedRevision } ?? false
+                if isNewerRevision || isSameRevision {
+                    var remoteHash = header.contentHash
+                    if remoteHash == nil, let remote = try await state.cloudVault.loadDocument() {
+                        remoteHash = try VaultSnapshotNormalizer.contentHash(of: VaultSnapshotNormalizer.normalized(remote.snapshot))
+                    }
+                    guard isCurrent(ticket) else { return }
+                    if isNewerRevision {
+                        if remoteHash != contentHash {
+                            status = .manualRestoreAvailable(revision: header.revision)
+                            return
+                        }
+                    } else if isSameRevision,
+                              let lastMirroredHash = lastSynced?.lastMirroredContentHash,
+                              let remoteHash,
+                              remoteHash != lastMirroredHash,
+                              remoteHash != contentHash {
+                        // 双端离线并发写了同一 revision：云端内容已分叉，拦截自动覆盖（覆盖订阅/规则/设置/节点全部写路径）。
+                        status = .manualRestoreAvailable(revision: header.revision)
+                        return
+                    }
                 }
             }
             // 内容去重：云端就是本机上次写的那个 revision、且规范化内容没变 → 什么都不做
             if let header, let lastSynced, let contentHash,
                header.revision == lastSynced.lastSyncedRevision,
-               lastSynced.lastMirroredContentHash == contentHash {
+               lastSynced.lastMirroredContentHash == contentHash,
+               (header.contentHash == nil || header.contentHash == contentHash) {
                 status = .synced(lastSynced.lastSyncedAt)
                 return
             }

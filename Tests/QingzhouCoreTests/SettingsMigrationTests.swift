@@ -139,6 +139,26 @@ final class SettingsMigrationTests: XCTestCase {
         XCTAssertEqual(Settings().ignoredUpdateVersion, "")
     }
 
+    // MARK: - autoCheckUpdates（GitHub Releases 自动检查更新开关）
+
+    /// 旧 JSON 没有 autoCheckUpdates → 默认开启（true），解码不能崩。
+    func testDecodeWithoutAutoCheckUpdatesDefaultsToTrue() throws {
+        XCTAssertTrue(try decode("{}").autoCheckUpdates)
+        let old = try decode("""
+        { "proxyMode": "global", "autoSelectTrigger": "off", "logLevel": "WARN" }
+        """)
+        XCTAssertTrue(old.autoCheckUpdates)
+    }
+
+    func testAutoCheckUpdatesDefaultIsTrueAndRoundtripsFalse() throws {
+        XCTAssertTrue(Settings().autoCheckUpdates)
+        var s = Settings()
+        s.autoCheckUpdates = false
+        let data = try JSONEncoder().encode(s)
+        let reloaded = try JSONDecoder().decode(Settings.self, from: data)
+        XCTAssertFalse(reloaded.autoCheckUpdates)
+    }
+
     // MARK: - scoringProfile（三档打分预设）
 
     /// 旧 JSON 没有 scoringProfile → 默认 .balanced（均衡，= P1 现状权重），解码不能崩。

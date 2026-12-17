@@ -52,8 +52,13 @@ struct SettingsSplitExitSection: View {
 
                 Divider()
 
+                #if QINGZHOU_DIRECT_RELEASE
                 Toggle("跟随出口地区（全局系统时区 + 界面语言）",
                        isOn: state.setting(\.followExitRegion))
+                #else
+                Toggle("跟随出口地区（应用内时区 + 界面语言）",
+                       isOn: state.setting(\.followExitRegion))
+                #endif
                 if state.settings.followExitRegion {
                     if let region = state.exitRegion {
                         Text("出口地区：\(region.localizedSummary)")
@@ -63,8 +68,13 @@ struct SettingsSplitExitSection: View {
                                 .font(.caption2).foregroundStyle(palette.secondaryText)
                         }
                         if region.timezoneID != nil {
+                            #if QINGZHOU_DIRECT_RELEASE
                             Text("系统时区将切换为 \(region.localizedSummary)（需先启用下方 guard，断开自动还原）。")
                                 .font(.caption2).foregroundStyle(palette.secondaryText)
+                            #else
+                            Text("应用内时间将切换为 \(region.localizedSummary)（仅连接期间生效）。")
+                                .font(.caption2).foregroundStyle(palette.secondaryText)
+                            #endif
                         }
                     } else {
                         Text("连上 VPN 并拿到出口信息后显示。")
@@ -72,6 +82,7 @@ struct SettingsSplitExitSection: View {
                     }
                 }
 
+                #if QINGZHOU_DIRECT_RELEASE
                 Divider()
 
                 VStack(alignment: .leading, spacing: 4) {
@@ -84,6 +95,7 @@ struct SettingsSplitExitSection: View {
                             .font(.caption2).foregroundStyle(palette.secondaryText)
                     }
                 }
+                #endif
 
                 Divider()
 

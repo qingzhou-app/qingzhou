@@ -19,7 +19,11 @@ extension ProxyURLParseError: CustomStringConvertible {
     /// 面向用户的中文可读信息（UI 用 `String(describing:)` 展示解析失败原因）。
     public var description: String {
         switch self {
-        case let .unsupportedScheme(s):    return "不支持的链接类型：\(s)"
+        case let .unsupportedScheme(s):
+            if s.lowercased() == "http" || s.lowercased() == "https" {
+                return "这是 HTTP 订阅链接，请到「订阅」页添加并刷新"
+            }
+            return "不支持的链接类型：\(s)"
         case let .unsupportedProtocol(n):  return "暂不支持 \(n) 协议（xray-core v26.6.27 未原生支持，无法作为出站）"
         case .malformedURL:                return "链接格式错误"
         case .missingHost:                 return "缺少服务器地址"

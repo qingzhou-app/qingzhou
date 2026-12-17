@@ -45,11 +45,21 @@ extension AppState {
         // 当前节点：新 vault 不带 currentNodeId（设备本地选择）→ 尽量沿用本机的；
         // 旧文档带了就尊重它。恢复后指向的节点不存在则清空。
         let preservedCurrentId = currentNodeId
+        #if os(macOS)
+        // 设备本地系统开关（开机自启 / root 中继）绝不因恢复云端配置被跨机覆盖。
+        let preservedLaunchAtLogin = settings.launchAtLogin
+        let preservedGuardRelayEnabled = settings.guardRelayEnabled
+        #endif
 
         subscriptions = snapshot.subscriptions
         nodes = snapshot.nodes
         customRules = snapshot.customRules
         settings = snapshot.settings
+        #if os(macOS)
+        settings.launchAtLogin = preservedLaunchAtLogin
+        settings.guardRelayEnabled = preservedGuardRelayEnabled
+        #endif
+        clearDanglingSplitExitNodes()
         #if os(macOS)
         if settings.splitExitEnabled && settings.proxyMode != .rule {
             settings.proxyMode = .rule

@@ -60,6 +60,8 @@ public struct NodesView: View {
                             NodeRow(
                                 state: state,
                                 node: node,
+                                isMeasuring: state.measuringNodeIds.contains(node.id),
+                                isProxiedMeasuring: state.proxiedMeasuringNodeIds.contains(node.id),
                                 onShare: { qrShareNode = $0 },
                                 onDetail: { detailNode = $0 }
                             )
@@ -95,7 +97,7 @@ public struct NodesView: View {
                             ProgressView().controlSize(.small)
                             Text("\(measureDone)/\(measureTotal)")
                                 .font(.caption.monospaced())
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(palette.secondaryText)
                         }
                     } else {
                         Label("测速", systemImage: "speedometer")
@@ -167,7 +169,7 @@ public struct NodesView: View {
                             ProgressView().controlSize(.small)
                             Text("\(proxiedMeasureDone)/\(proxiedMeasureTotal)")
                                 .font(.caption.monospaced())
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(palette.secondaryText)
                         }
                     } else {
                         Label("更多", systemImage: "ellipsis.circle")
@@ -270,9 +272,9 @@ public struct NodesView: View {
                 Label {
                     // .relative 会自动随系统时钟刷新文字（"刚刚" / "3 分钟前" / ...）
                     Text("上次测速 \(mostRecent, format: .relative(presentation: .named))")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.secondaryText)
                 } icon: {
-                    Image(systemName: "speedometer").foregroundStyle(.secondary)
+                    Image(systemName: "speedometer").foregroundStyle(palette.secondaryText)
                 }
                 .font(.caption)
             }
@@ -297,7 +299,7 @@ public struct NodesView: View {
                 }
             }
             Text("支持：trojan:// / ss:// / vmess:// / vless:// / hysteria2:// / wireguard:// 链接（多行）、WireGuard .conf 或 Clash / Mihomo YAML 配置。")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(palette.secondaryText)
             TextEditor(text: $addInput)
                 .frame(minHeight: 100)
                 .font(.system(.caption, design: .monospaced))
@@ -353,7 +355,7 @@ public struct NodesView: View {
             QRCodeView(text: shareString(for: node), size: 240)
             Text(shareString(for: node))
                 .font(.caption2.monospaced()).lineLimit(2).truncationMode(.middle)
-                .textSelection(.enabled).foregroundStyle(.secondary).padding(.horizontal)
+                .textSelection(.enabled).foregroundStyle(palette.secondaryText).padding(.horizontal)
             HStack {
                 Button {
                     copyLink(shareString(for: node))
@@ -462,6 +464,8 @@ private func copyToPasteboard(_ text: String) {
 private struct NodeRow: View {
     @Bindable var state: AppState
     let node: Node
+    let isMeasuring: Bool
+    let isProxiedMeasuring: Bool
     let onShare: (Node) -> Void
     let onDetail: (Node) -> Void
     @Environment(\.colorScheme) private var colorScheme
@@ -597,8 +601,9 @@ private struct NodeRow: View {
 
     @ViewBuilder
     private var directChipOrSpinner: some View {
-        if state.measuringNodeIds.contains(node.id) {
+        if isMeasuring {
             ProgressView().controlSize(.small)
+                .accessibilityLabel("正在测直连延迟")
         } else {
             latencyChip(node.lastLatencyMs)
         }
@@ -606,8 +611,9 @@ private struct NodeRow: View {
 
     @ViewBuilder
     private var proxiedChipOrSpinner: some View {
-        if state.proxiedMeasuringNodeIds.contains(node.id) {
+        if isProxiedMeasuring {
             ProgressView().controlSize(.small)
+                .accessibilityLabel("正在测经代理延迟")
         } else if let pms = node.lastProxiedLatencyMs {
             proxiedLatencyChip(pms)
         }
@@ -646,10 +652,12 @@ private struct NodeRow: View {
                     .background(color(for: ms).opacity(0.18))
                     .foregroundStyle(color(for: ms))
                     .clipShape(Capsule())
+                    .accessibilityLabel(L("直连延迟 \(ms) 毫秒"))
             } else {
                 Text("—")
                     .font(.caption.monospaced())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.secondaryText)
+                    .accessibilityLabel(L("直连未测速"))
             }
         }
     }
@@ -659,6 +667,7 @@ private struct NodeRow: View {
         HStack(spacing: 2) {
             Image(systemName: "point.3.connected.trianglepath.dotted")
                 .font(.caption2)
+                .accessibilityHidden(true)
             Text("\(ms) ms")
                 .font(.caption.monospaced())
         }
@@ -666,6 +675,8 @@ private struct NodeRow: View {
         .background(proxiedColor(for: ms).opacity(0.18))
         .foregroundStyle(proxiedColor(for: ms))
         .clipShape(Capsule())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L("经代理延迟 \(ms) 毫秒"))
         .help("经代理延迟：真实通过该节点访问网站的全链路耗时")
     }
 

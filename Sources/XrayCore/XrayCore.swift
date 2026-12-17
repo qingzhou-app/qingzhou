@@ -86,6 +86,17 @@ public enum XrayCore {
         #endif
     }
 
+    /// 主动排空并关闭 xray-core 全局缓存的多路传输连接池（gRPC / XHTTP / Hysteria2），
+    /// 供系统休眠唤醒或物理网络切换后立刻清理半开旧连接。
+    public static func resetTransportConnections() throws {
+        #if canImport(LibXray)
+        let resp = LibXrayResetTransportConnections()
+        _ = try parseEnvelope(resp)
+        #else
+        throw XrayError.libXrayNotLinked
+        #endif
+    }
+
     /// 停掉 xray-core 实例。
     @discardableResult
     public static func stop() -> String {
@@ -122,6 +133,55 @@ public enum XrayCore {
     public static let pingDelayError = 10_000
     public static let pingDelayTimeout = 11_000
 
+    /// 复用单一轻量无缓存 `URLSession` 查询本机 xray metrics expvar，避免每 2 秒新建 URLSession 引发扩展内存抖动。
+    private static let statsSession: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 2
+        config.timeoutIntervalForResource = 2
+        config.waitsForConnectivity = false
+        config.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        config.httpMaximumConnectionsPerHost = 1
+        return URLSession(configuration: config)
+    }()
+
+    /// 将含节点凭据的临时 xray 配置文件以严格权限写入临时目录：
+    /// iOS 启用 `.completeFileProtectionUntilFirstUserAuthentication`，双端均设置 `0o600` 与 `isExcludedFromBackup`。
+    static func writeProtectedTempConfig(
+        _ configJSON: String,
+        prefix: String,
+        in directory: URL = FileManager.default.temporaryDirectory
+    ) throws -> URL {
+        let tmpURL = directory.appendingPathComponent("\(prefix)-\(UUID().uuidString).json")
+        guard let data = configJSON.data(using: .utf8) else {
+            throw XrayError.invalidResponse("configJSON not utf8")
+        }
+        #if os(iOS)
+        try data.write(to: tmpURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        #else
+        try data.write(to: tmpURL, options: [.atomic])
+        #endif
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: tmpURL.path)
+        TunnelAppGroup.excludeFromBackup(tmpURL)
+        return tmpURL
+    }
+
+    /// 清理上次进程被 Jetsam `SIGKILL` 后可能残留的明文临时配置文件（`xray-ping-*.json` / `xray-test-*.json`）。
+    @discardableResult
+    public static func cleanupTemporaryConfigs(
+        in directory: URL = FileManager.default.temporaryDirectory
+    ) -> Int {
+        let fm = FileManager.default
+        guard let entries = try? fm.contentsOfDirectory(atPath: directory.path) else { return 0 }
+        var removed = 0
+        for name in entries where (name.hasPrefix("xray-ping-") || name.hasPrefix("xray-test-")) && name.hasSuffix(".json") {
+            let url = directory.appendingPathComponent(name)
+            if (try? fm.removeItem(at: url)) != nil {
+                removed += 1
+            }
+        }
+        return removed
+    }
+
     /// 「经代理延迟」：对一份 **临时 xray 配置**（socks inbound + 节点 outbound）起一个
     /// 独立的短命 xray 实例，真实通过该节点发一次 HTTP HEAD，返回全链路延迟毫秒数。
     ///
@@ -141,9 +201,7 @@ public enum XrayCore {
         datDir: String = ""
     ) throws -> Int {
         #if canImport(LibXray)
-        let tmpURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("xray-ping-\(UUID().uuidString).json")
-        try configJSON.write(to: tmpURL, atomically: true, encoding: .utf8)
+        let tmpURL = try writeProtectedTempConfig(configJSON, prefix: "xray-ping")
         defer { try? FileManager.default.removeItem(at: tmpURL) }
 
         var env: [String: String] = [:]
@@ -171,9 +229,7 @@ public enum XrayCore {
     /// 失败抛出 xray-core 原生的可读错误。同样只认配置文件路径，内部落临时文件。
     public static func testConfig(configJSON: String, datDir: String) throws {
         #if canImport(LibXray)
-        let tmpURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("xray-test-\(UUID().uuidString).json")
-        try configJSON.write(to: tmpURL, atomically: true, encoding: .utf8)
+        let tmpURL = try writeProtectedTempConfig(configJSON, prefix: "xray-test")
         defer { try? FileManager.default.removeItem(at: tmpURL) }
 
         var env: [String: String] = [:]
@@ -199,60 +255,51 @@ public enum XrayCore {
         #endif
     }
 
-    /// 查询 xray 内置流量统计：GET http://127.0.0.1:port/debug/vars（metrics expvar），
-    /// 返回原始 JSON 字符串。需要配置里开了 stats + metrics（见 XrayConfigComposer
-    /// 的 metricsPort 参数）。解析用 `parseOutboundStats`。
-    /// 新版 libXray 删掉了 QueryStats 导出 —— 本来就是一次 loopback HTTP GET，
-    /// 这里直接用 Foundation 实现，少一层依赖（阻塞式，调用方在轮询队列里跑）。
-    public static func queryStats(metricsPort: Int) throws -> String {
+    /// 异步非阻塞查询 xray 内置流量统计：复用长驻轻量 `statsSession`，
+    /// 避免在 `statsQueue` 上使用 `DispatchSemaphore` 阻塞定时关闭 / 切网回调 / 系统休眠。
+    public static func queryStatsAsync(
+        metricsPort: Int,
+        completion: @escaping @Sendable (Result<String, Error>) -> Void
+    ) {
         guard (1...65535).contains(metricsPort),
               let url = URL(string: "http://127.0.0.1:\(metricsPort)/debug/vars") else {
+            completion(.failure(XrayError.invalidResponse("bad metrics port")))
+            return
+        }
+        let task = statsSession.dataTask(with: url) { data, response, error in
+            if let error {
+                completion(.failure(XrayError.libXrayError("queryStats: \(error.localizedDescription)")))
+            } else if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+                completion(.failure(XrayError.libXrayError("queryStats: HTTP \(http.statusCode)")))
+            } else if let data, let text = String(data: data, encoding: .utf8) {
+                completion(.success(text))
+            } else if data != nil {
+                completion(.failure(XrayError.invalidResponse("metrics response not utf8")))
+            } else {
+                completion(.failure(XrayError.invalidResponse("empty metrics response")))
+            }
+        }
+        task.resume()
+    }
+
+    /// 同步查询封装（保留供既有单测调用；内部同样复用长驻 `statsSession`）。
+    public static func queryStats(metricsPort: Int) throws -> String {
+        guard (1...65535).contains(metricsPort) else {
             throw XrayError.invalidResponse("bad metrics port")
         }
-        let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 2
-        config.timeoutIntervalForResource = 2
-        config.waitsForConnectivity = false
-        config.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-        let session = URLSession(configuration: config)
         let semaphore = DispatchSemaphore(value: 0)
-        let resultBox = OSAllocatedUnfairLock<Result<Data, Error>?>(initialState: nil)
-
-        let task = session.dataTask(with: url) { data, response, error in
-            let outcome: Result<Data, Error>
-            if let error {
-                outcome = .failure(error)
-            } else if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-                outcome = .failure(XrayError.libXrayError("queryStats: HTTP \(http.statusCode)"))
-            } else if let data {
-                outcome = .success(data)
-            } else {
-                outcome = .failure(XrayError.invalidResponse("empty metrics response"))
-            }
+        let resultBox = OSAllocatedUnfairLock<Result<String, Error>?>(initialState: nil)
+        queryStatsAsync(metricsPort: metricsPort) { outcome in
             resultBox.withLock { $0 = outcome }
             semaphore.signal()
         }
-        task.resume()
         if semaphore.wait(timeout: .now() + 2.5) == .timedOut {
-            task.cancel()
-            session.invalidateAndCancel()
             throw XrayError.libXrayError("queryStats: timed out")
         }
-        session.finishTasksAndInvalidate()
         guard let result = resultBox.withLock({ $0 }) else {
             throw XrayError.libXrayError("queryStats: missing response")
         }
-        do {
-            let data = try result.get()
-            guard let text = String(data: data, encoding: .utf8) else {
-                throw XrayError.invalidResponse("metrics response not utf8")
-            }
-            return text
-        } catch let error as XrayError {
-            throw error
-        } catch {
-            throw XrayError.libXrayError("queryStats: \(error.localizedDescription)")
-        }
+        return try result.get()
     }
 
     /// 把 /debug/vars 的 expvar JSON 解析成 per-outbound 计数。

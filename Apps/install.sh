@@ -33,12 +33,16 @@ trap "rm -rf '$BUILD_DIR'" EXIT
 if [ "$SIGNED_MODE" = "1" ]; then
   echo "==> Building Release (Apple Developer signed; needs Xcode logged into Apple ID)"
   # -allowProvisioningUpdates 让 xcodebuild 在 profile 缺失时自动创建
-  # Team ID 从 project.yml 来；这里再保险写一遍
+  # Team ID 从 Apps/Signing.local.xcconfig 自动读取（也可通过环境变量 DEVELOPMENT_TEAM 覆盖）
+  TEAM_ARGS=()
+  if [ -n "${DEVELOPMENT_TEAM:-}" ]; then
+    TEAM_ARGS+=("DEVELOPMENT_TEAM=${DEVELOPMENT_TEAM}")
+  fi
   xcodebuild -project Qingzhou.xcodeproj -scheme Qingzhou-macOS \
     -configuration Release \
     -derivedDataPath "$BUILD_DIR" \
     -allowProvisioningUpdates \
-    DEVELOPMENT_TEAM=UK7MME38H9 \
+    "${TEAM_ARGS[@]}" \
     build 2>&1 | tail -5
 else
   echo "==> Building Release (ad-hoc; VPN tunnel won't work — use --signed for real VPN)"

@@ -55,6 +55,23 @@ final class AppStateTests: XCTestCase {
         XCTAssertEqual(state.nodes.count, 2)
     }
 
+    func testAddNodesFromTextDecodesBase64ShareLinkBatchAndGuidesHTTPSubscriptionURL() {
+        let state = makeState()
+        let raw = """
+        vless://11111111-2222-3333-4444-555555555555@sg1.example.com:38007?type=grpc&security=tls&serviceName=svc#SG-01
+        hy2://pw@hy.example.com:443?sni=hy.example.com#SG-HY2
+        """
+        let base64 = Data(raw.utf8).base64EncodedString()
+        let b64Result = state.addNodes(fromText: base64)
+        XCTAssertEqual(b64Result.added, 2)
+        XCTAssertEqual(state.nodes.count, 2)
+
+        let urlResult = state.addNodes(fromText: "https://example.com/subscribe/token")
+        XCTAssertEqual(urlResult.added, 0)
+        XCTAssertEqual(urlResult.errors.count, 1)
+        XCTAssertTrue(String(describing: urlResult.errors[0].1).contains("订阅"))
+    }
+
     // MARK: - QUIC 运行态（设置页状态行，纯观测 —— docs/QUIC.md「状态可视化」）
 
     func testQuicRuntimeStatusNilWhenTunnelOff() throws {
@@ -475,5 +492,54 @@ final class AppStateTests: XCTestCase {
         // 热切换 stop→start 的中间态不能被误读成「用户关了 VPN」
         state.reconcileVPNStatus(with: .disconnected)
         XCTAssertTrue(state.isVPNRunning)
+    }
+
+    // MARK: - 启动补刷判断（超期 / 无刷新记录 / 单节点无流量头降级恢复）
+
+    func testShouldRefreshSubscriptionOnLaunchCoversOverdueNilAndDegradedSingleNode() {
+        let state = makeState()
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        state.settings.subscriptionRefreshIntervalSeconds = 3600
+
+        let freshHealthy = Subscription(
+            name: "healthy",
+            url: URL(string: "https://example.com/a")!,
+            lastUpdatedAt: now.addingTimeInterval(-60),
+            nodeCount: 35,
+            totalBytes: 100_000_000_000
+        )
+        XCTAssertFalse(state.shouldRefreshSubscriptionOnLaunch(freshHealthy, now: now))
+
+        let overdue = Subscription(
+            name: "overdue",
+            url: URL(string: "https://example.com/b")!,
+            lastUpdatedAt: now.addingTimeInterval(-3601),
+            nodeCount: 35,
+            totalBytes: 100_000_000_000
+        )
+        XCTAssertTrue(state.shouldRefreshSubscriptionOnLaunch(overdue, now: now))
+
+        let neverUpdated = Subscription(
+            name: "never",
+            url: URL(string: "https://example.com/c")!,
+            lastUpdatedAt: nil,
+            nodeCount: 35,
+            totalBytes: 100_000_000_000
+        )
+        XCTAssertTrue(state.shouldRefreshSubscriptionOnLaunch(neverUpdated, now: now))
+
+        let degradedSingle = Subscription(
+            name: "degraded",
+            url: URL(string: "https://example.com/d")!,
+            lastUpdatedAt: now.addingTimeInterval(-60),
+            nodeCount: 1,
+            totalBytes: nil
+        )
+        XCTAssertTrue(state.shouldRefreshSubscriptionOnLaunch(degradedSingle, now: now))
+
+        // 自动刷新关闭（interval == 0）时启动绝不触发补刷
+        state.settings.subscriptionRefreshIntervalSeconds = 0
+        XCTAssertFalse(state.shouldRefreshSubscriptionOnLaunch(overdue, now: now))
+        XCTAssertFalse(state.shouldRefreshSubscriptionOnLaunch(degradedSingle, now: now))
     }
 }

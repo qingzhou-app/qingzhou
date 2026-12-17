@@ -41,9 +41,25 @@ func newQZDomainCollector(limit int) *qzDomainCollector {
 }
 
 var qzDomainTraffic = newQZDomainCollector(512)
+var qzDomainSessionSeq atomic.Int64
 
 func init() {
 	expvar.Publish("qingzhouDomainTraffic", expvar.Func(func() any { return qzDomainTraffic.snapshot() }))
+}
+
+// ResetQZDomainTraffic 在同一扩展进程内重启 xray 实例时轮转会话并清空域名计数桶，
+// 防止 512 域名上限跨会话耦合导致新域名永久落入 __other__。
+func (c *qzDomainCollector) reset() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	seq := qzDomainSessionSeq.Add(1)
+	c.session = fmt.Sprintf("%d-%d", time.Now().UnixNano(), seq)
+	c.namedCount = 0
+	c.counters = make(map[qzDomainKey]*qzDomainCounter)
+}
+
+func ResetQZDomainTraffic() {
+	qzDomainTraffic.reset()
 }
 
 func (c *qzDomainCollector) counter(domain, route string) *qzDomainCounter {

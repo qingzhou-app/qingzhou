@@ -65,12 +65,17 @@ actor DirectInterfaceResolver {
     private var cached: (interface: NWInterface?, at: ContinuousClock.Instant)?
     private var inFlight: Task<NWInterface?, Never>?
     private let ttl: Duration = .seconds(3)
+    /// 离线 / 无物理网卡时保留 1 秒短负缓存，避免批量测速在离线窗口内反复串行撞击 500ms NWPathMonitor 超时。
+    private let negativeTTL: Duration = .seconds(1)
     private let clock = ContinuousClock()
 
     /// 当前应绑定的物理接口；nil 表示找不到（调用方报告接口不可用）。
     func currentPhysicalInterface() async -> NWInterface? {
-        if let cached, clock.now - cached.at < ttl {
-            return cached.interface
+        if let cached {
+            let effectiveTTL = cached.interface != nil ? ttl : negativeTTL
+            if clock.now - cached.at < effectiveTTL {
+                return cached.interface
+            }
         }
         if let inFlight {
             return await inFlight.value
@@ -78,7 +83,7 @@ actor DirectInterfaceResolver {
         let task = Task { await Self.snapshotAndPick() }
         inFlight = task
         let picked = await task.value
-        cached = picked.map { ($0, clock.now) }
+        cached = (picked, clock.now)
         inFlight = nil
         return picked
     }

@@ -1,24 +1,20 @@
 import SwiftUI
 import QingzhouCore
 import QingzhouSpeedTest
+#if os(macOS)
+import AppKit
+#endif
 
 public struct HomeView: View {
     @Bindable var state: AppState
-    /// 跟随 App 语言设置的 locale（根视图注入），日期/相对时间格式化用
-    @Environment(\.locale) private var locale
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isRefreshingIP = false
-    @State private var isTestingSpeed = false
-    @State private var singleTesting: Set<SpeedTestTarget> = []
     @State private var showMonthlyTraffic = false
+    @State private var showEmptySetupSheet = false
     #if os(iOS)
     /// iOS 上「连接」不再占 tab（tab 收敛到 5 个），从流量卡的入口 push 进来。
     @State private var showConnections = false
     @State private var showRemoteControl = false
     #endif
-
-    private var palette: JinghaiPalette { JinghaiPalette(colorScheme: colorScheme) }
 
     public init(state: AppState) {
         self.state = state
@@ -34,22 +30,39 @@ public struct HomeView: View {
                         if FailoverBanner.shouldShow(state: state) {
                             FailoverBanner(state: state)
                         }
-                        vpnSwitchCard
+                        HomeVPNSwitchCard(state: state, showEmptySetupSheet: $showEmptySetupSheet)
+                        if Self.shouldShowQuickStart(
+                            nodeCount: state.nodes.count,
+                            subscriptionCount: state.subscriptions.count,
+                            proxyMode: state.settings.proxyMode
+                        ) {
+                            HomeQuickStartCard(state: state)
+                        }
                         // Tier 1: 多跳链路与出口溯源（全宽突出展示，保留截图锚点）
                         SplitExitPipelineCard(state: state, isRefreshingIP: $isRefreshingIP)
                             .id("qz-card-network")
-                        // Tier 2: 核心运维与测速网格
+                        // Tier 2: 核心运维与测速网格（拆分为独立子 View struct，隔离 1Hz 流量采样重绘）
                         LazyVGrid(
                             columns: [GridItem(.adaptive(minimum: 300), spacing: 14)],
                             spacing: 14
                         ) {
-                            trafficCard
-                            currentNodeCard
-                            subscriptionCard
-                            speedTestCard
+                            HomeTrafficCard(
+                                state: state,
+                                showMonthlyTraffic: $showMonthlyTraffic,
+                                onOpenConnections: {
+                                    #if os(iOS)
+                                    showConnections = true
+                                    #else
+                                    state.activeSection = .connections
+                                    #endif
+                                }
+                            )
+                            HomeCurrentNodeCard(state: state)
+                            HomeSubscriptionCard(state: state)
+                            HomeSpeedTestCard(state: state)
                         }
                         // Tier 3: 低频系统元信息收敛到底部状态条
-                        systemMetadataStrip
+                        HomeSystemMetadataStrip(state: state)
                     }
                     .padding()
                 }
@@ -66,6 +79,9 @@ public struct HomeView: View {
         .navigationTitle(AppSection.home.localizedTitle(language: state.effectiveLanguage))
         .sheet(isPresented: $showMonthlyTraffic) {
             NavigationStack { DomainTrafficView(state: state) }
+        }
+        .sheet(isPresented: $showEmptySetupSheet) {
+            HomeEmptySetupSheet(state: state, isPresented: $showEmptySetupSheet)
         }
         // 注意：之前在这里 .task { await firstLoad() } 会和 app entry 的 .task 重复触发
         // refreshRemoteRules / refreshPublicIPInfo，启动时争抢主线程导致 UI 卡顿。
@@ -120,13 +136,205 @@ public struct HomeView: View {
         .sensoryFeedback(.error, trigger: state.tunnelError) { _, new in new != nil }
     }
 
-    // MARK: - 静海航行 Hero 控制条
+    // MARK: - 纯判断辅助（供单测直接调用）
 
     nonisolated static func shouldShowHeroStatusPill(isVPNRunning: Bool, isSwitchingTunnel: Bool) -> Bool {
         isVPNRunning || isSwitchingTunnel
     }
 
-    private var vpnSwitchCard: some View {
+    /// 新用户首启且无任何节点/订阅、非直连模式时展示「快速开始」引导卡。
+    nonisolated static func shouldShowQuickStart(
+        nodeCount: Int,
+        subscriptionCount: Int,
+        proxyMode: ProxyMode
+    ) -> Bool {
+        nodeCount == 0 && subscriptionCount == 0 && proxyMode != .direct
+    }
+
+    /// 秒数 → "1:23:45"（小时不补零，分秒补零）。
+    nonisolated static func durationText(_ interval: TimeInterval) -> String {
+        let s = Int(interval)
+        return String(format: "%d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
+    }
+}
+
+// MARK: - 首启快速开始引导卡与弹窗
+
+private struct HomeQuickStartCard: View {
+    @Bindable var state: AppState
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var palette: JinghaiPalette { JinghaiPalette(colorScheme: colorScheme) }
+
+    var body: some View {
+        Card(title: "快速开始", systemImage: "sparkles") {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("还没有配置代理节点。可任选以下方式快速完成首启，或切换直连模式观测本机网络流量：")
+                    .font(.caption)
+                    .foregroundStyle(palette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) {
+                        quickStartButtons
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        quickStartButtons
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var quickStartButtons: some View {
+        Button {
+            state.activeSection = .subscriptions
+        } label: {
+            Label("添加订阅", systemImage: "tray.and.arrow.down")
+                .font(.caption.weight(.semibold))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(palette.accentSoft, in: Capsule())
+                .foregroundStyle(palette.accent)
+                #if os(iOS)
+                .frame(minHeight: 44)
+                #endif
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+
+        Button {
+            state.activeSection = .nodes
+        } label: {
+            Label("粘贴链接 / 扫码", systemImage: "qrcode.viewfinder")
+                .font(.caption.weight(.semibold))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(palette.cardElevated, in: Capsule())
+                .foregroundStyle(palette.primaryText)
+                #if os(iOS)
+                .frame(minHeight: 44)
+                #endif
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+
+        Button {
+            state.setProxyMode(.direct)
+        } label: {
+            Label("纯直连观测", systemImage: "eye")
+                .font(.caption.weight(.semibold))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(palette.connectedSoft, in: Capsule())
+                .foregroundStyle(palette.connected)
+                #if os(iOS)
+                .frame(minHeight: 44)
+                #endif
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct HomeEmptySetupSheet: View {
+    @Bindable var state: AppState
+    @Binding var isPresented: Bool
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var palette: JinghaiPalette { JinghaiPalette(colorScheme: colorScheme) }
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 12) {
+                    JinghaiSailboatEmblem(size: 40)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("先添加节点或订阅")
+                            .font(.headline)
+                            .foregroundStyle(palette.primaryText)
+                        Text("当前代理模式需要至少一个可用节点才能开启 VPN。")
+                            .font(.caption)
+                            .foregroundStyle(palette.secondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+
+                VStack(spacing: 10) {
+                    Button {
+                        isPresented = false
+                        state.activeSection = .subscriptions
+                    } label: {
+                        Label("去添加订阅", systemImage: "tray.full")
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                    }
+                    .buttonStyle(.borderedProminent)
+
+                    Button {
+                        isPresented = false
+                        state.activeSection = .nodes
+                    } label: {
+                        Label("去粘贴节点链接 / 扫码导入", systemImage: "qrcode.viewfinder")
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                    }
+                    .buttonStyle(.bordered)
+
+                    Button {
+                        state.setProxyMode(.direct)
+                        isPresented = false
+                    } label: {
+                        Label("切换为纯直连观测模式（无需节点）", systemImage: "eye")
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                    }
+                    .buttonStyle(.bordered)
+                }
+
+                Spacer(minLength: 0)
+            }
+            .padding()
+            .navigationTitle("快速开始")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("稍后") { isPresented = false }
+                }
+            }
+        }
+        #if os(macOS)
+        .frame(minWidth: 380, minHeight: 280)
+        #endif
+    }
+}
+
+// MARK: - 静海航行 Hero 控制条（独立子视图）
+
+private struct HomeVPNSwitchCard: View {
+    @Bindable var state: AppState
+    @Binding var showEmptySetupSheet: Bool
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var palette: JinghaiPalette { JinghaiPalette(colorScheme: colorScheme) }
+
+    /// 空节点且非直连模式下点击开启：弹出快速开始引导 Sheet 而非直接触发报错 Alert。
+    private var guardedVPNBinding: Binding<Bool> {
+        Binding(
+            get: { state.isVPNRunning },
+            set: { wantOn in
+                if wantOn && state.nodes.isEmpty && state.settings.proxyMode != .direct {
+                    showEmptySetupSheet = true
+                    return
+                }
+                state.vpnRunningBinding.wrappedValue = wantOn
+            }
+        )
+    }
+
+    var body: some View {
         let heroShape = RoundedRectangle(cornerRadius: JinghaiPalette.heroCornerRadius, style: .continuous)
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
@@ -140,7 +348,7 @@ public struct HomeView: View {
                                 .font(.title3.bold())
                                 .foregroundStyle(palette.heroText)
                                 .lineLimit(1)
-                                .fixedSize(horizontal: true, vertical: false)
+                                .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: false)
 
                             heroInlineBadges
                         }
@@ -149,7 +357,7 @@ public struct HomeView: View {
                             Text(statusText)
                                 .font(.title3.bold())
                                 .foregroundStyle(palette.heroText)
-                                .lineLimit(1)
+                                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                                 .minimumScaleFactor(0.85)
 
                             if hasHeroInlineBadges {
@@ -197,7 +405,7 @@ public struct HomeView: View {
 
                 Spacer(minLength: 4)
 
-                Toggle("VPN 开关", isOn: state.vpnRunningBinding)
+                Toggle("VPN 开关", isOn: guardedVPNBinding)
                     .toggleStyle(TunnelToggleStyle(isSwitching: state.isSwitchingTunnel, onHero: true))
                     .labelsHidden()
                     // 热切换窗口内禁点：重启中途再启停会和 stop→start 时序打架
@@ -211,33 +419,7 @@ public struct HomeView: View {
                 .frame(height: 1)
                 .padding(.vertical, 2)
 
-            HStack {
-                Text("代理模式")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(palette.heroSubtext)
-                Spacer()
-                #if os(macOS)
-                // 自绘 + 显式配色，macOS 窗口失焦时仍保持亮白高对比选中态
-                ProxyModeSegmentedControl(
-                    selection: state.proxyModeBinding,
-                    title: label(for:),
-                    onHero: true
-                )
-                .frame(maxWidth: 280)
-                .disabled(state.isSplitExitModeLocked)
-                .opacity(state.isSplitExitModeLocked ? 0.58 : 1)
-                #else
-                Picker("代理模式", selection: state.proxyModeBinding) {
-                    ForEach(ProxyMode.allCases, id: \.self) { m in
-                        Text(label(for: m)).tag(m)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .colorScheme(.dark)
-                .frame(maxWidth: 280)
-                #endif
-            }
+            proxyModeRow
 
             #if os(macOS)
             if state.isSplitExitModeLocked {
@@ -264,8 +446,52 @@ public struct HomeView: View {
         .shadow(color: palette.shadowColor, radius: 18, y: 8)
     }
 
+    @ViewBuilder
+    private var proxyModeRow: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("代理模式")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(palette.heroSubtext)
+                proxyModeControl(fullWidth: true)
+            }
+        } else {
+            HStack {
+                Text("代理模式")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(palette.heroSubtext)
+                Spacer()
+                proxyModeControl(fullWidth: false)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func proxyModeControl(fullWidth: Bool) -> some View {
+        #if os(macOS)
+        ProxyModeSegmentedControl(
+            selection: state.proxyModeBinding,
+            title: Self.label(for:),
+            onHero: true
+        )
+        .frame(maxWidth: fullWidth ? .infinity : 280)
+        .disabled(state.isSplitExitModeLocked)
+        .opacity(state.isSplitExitModeLocked ? 0.58 : 1)
+        #else
+        Picker("代理模式", selection: state.proxyModeBinding) {
+            ForEach(ProxyMode.allCases, id: \.self) { m in
+                Text(Self.label(for: m)).tag(m)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .colorScheme(.dark)
+        .frame(maxWidth: fullWidth ? .infinity : 280)
+        #endif
+    }
+
     private var hasHeroInlineBadges: Bool {
-        Self.shouldShowHeroStatusPill(
+        HomeView.shouldShowHeroStatusPill(
             isVPNRunning: state.isVPNRunning,
             isSwitchingTunnel: state.isSwitchingTunnel
         ) || (state.autoStopDeadline != nil && state.isVPNRunning && !state.isSwitchingTunnel)
@@ -273,7 +499,7 @@ public struct HomeView: View {
 
     @ViewBuilder
     private var heroInlineBadges: some View {
-        if Self.shouldShowHeroStatusPill(isVPNRunning: state.isVPNRunning, isSwitchingTunnel: state.isSwitchingTunnel) {
+        if HomeView.shouldShowHeroStatusPill(isVPNRunning: state.isVPNRunning, isSwitchingTunnel: state.isSwitchingTunnel) {
             heroStatusPill
         }
 
@@ -287,11 +513,11 @@ public struct HomeView: View {
                 )
                 .font(.caption2.monospaced().weight(.medium))
                 .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
+                .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: false)
                 .foregroundStyle(palette.heroMoonGold)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
-                .background(Color.white.opacity(0.14), in: Capsule())
+                .background(Color.black.opacity(0.24), in: Capsule())
             }
         }
     }
@@ -315,17 +541,20 @@ public struct HomeView: View {
         HStack(spacing: 5) {
             Circle()
                 .fill(dotColor)
-                .frame(width: 6, height: 6)
+                .overlay(Circle().stroke(Color.black.opacity(0.35), lineWidth: 0.75))
+                .frame(width: 7, height: 7)
             Text(pillLabel)
                 .font(.caption2.monospaced().weight(.semibold))
-                .lineLimit(1)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
+                .minimumScaleFactor(0.85)
         }
-        .fixedSize(horizontal: true, vertical: false)
+        .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: false)
         .foregroundStyle(.white)
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
-        .background(Color.white.opacity(0.14), in: Capsule())
-        .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 1))
+        // 提高胶囊底色深色不透明度，确保切换态暖黄圆点在浅色模式下对比度 ≥ 3:1
+        .background(Color.black.opacity(0.28), in: Capsule())
+        .overlay(Capsule().stroke(Color.white.opacity(0.24), lineWidth: 1))
     }
 
     @ViewBuilder
@@ -342,6 +571,26 @@ public struct HomeView: View {
                 .font(.caption).foregroundStyle(foreground)
         } else {
             Text("未选择节点").font(.caption).foregroundStyle(foreground)
+        }
+    }
+
+    private func sessionStatusLine(since: Date, now: Date) -> String {
+        var line = L("已连接 \(HomeView.durationText(max(0, now.timeIntervalSince(since))))")
+        if let latest = state.trafficHistory.latest {
+            line += L(" · ↑ \(ByteFormatter.format(latest.uploadBytes)) ↓ \(ByteFormatter.format(latest.downloadBytes))")
+        }
+        return line
+    }
+
+    private var statusText: String {
+        state.isSwitchingTunnel ? L("切换中…") : (state.isVPNRunning ? L("VPN 已连接") : L("VPN 未连接"))
+    }
+
+    private static func label(for mode: ProxyMode) -> String {
+        switch mode {
+        case .global: return L("全局")
+        case .rule:   return L("规则")
+        case .direct: return L("直连")
         }
     }
 
@@ -389,8 +638,6 @@ public struct HomeView: View {
     }
 
     #if os(macOS)
-    /// 代理模式的自绘分段选择器（仅 macOS，iOS 继续用原生 segmented Picker）。
-    /// 失焦仍保持高亮对比度；在深海 Hero 横幅上使用霜白半透胶囊。
     private struct ProxyModeSegmentedControl: View {
         @Binding var selection: ProxyMode
         let title: (ProxyMode) -> String
@@ -440,30 +687,19 @@ public struct HomeView: View {
         }
     }
     #endif
+}
 
-    /// 「已连接 1:23:45 · ↑ 1.2 MB ↓ 34 MB」。流量读 appex 上报的会话累计值。
-    private func sessionStatusLine(since: Date, now: Date) -> String {
-        var line = L("已连接 \(Self.durationText(max(0, now.timeIntervalSince(since))))")
-        if let latest = state.trafficHistory.latest {
-            line += L(" · ↑ \(ByteFormatter.format(latest.uploadBytes)) ↓ \(ByteFormatter.format(latest.downloadBytes))")
-        }
-        return line
-    }
+// MARK: - 独立子卡片（隔离 @Observable 观察域，1Hz 流量采样仅重绘 HomeTrafficCard）
 
-    /// 秒数 → "1:23:45"（小时不补零，分秒补零）。
-    static func durationText(_ interval: TimeInterval) -> String {
-        let s = Int(interval)
-        return String(format: "%d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
-    }
+private struct HomeTrafficCard: View {
+    @Bindable var state: AppState
+    @Binding var showMonthlyTraffic: Bool
+    let onOpenConnections: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
 
-    // Hero 状态文案：切换中 > 已连接 > 未连接
-    private var statusText: String {
-        state.isSwitchingTunnel ? L("切换中…") : (state.isVPNRunning ? L("VPN 已连接") : L("VPN 未连接"))
-    }
+    private var palette: JinghaiPalette { JinghaiPalette(colorScheme: colorScheme) }
 
-    // MARK: - 卡片区
-
-    private var trafficCard: some View {
+    var body: some View {
         Card(title: "流量统计", systemImage: "chart.bar") {
             let latest = state.trafficHistory.latest
             VStack(alignment: .leading, spacing: 9) {
@@ -509,16 +745,22 @@ public struct HomeView: View {
                     Button { showMonthlyTraffic = true } label: {
                         Label("域名流量分析", systemImage: "chart.bar.xaxis")
                             .font(.caption.weight(.medium))
+                            #if os(iOS)
+                            .frame(minHeight: 44)
+                            #endif
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
                     .foregroundStyle(palette.accent)
                     #if os(iOS)
                     Spacer()
                     Button {
-                        showConnections = true
+                        onOpenConnections()
                     } label: {
                         Label("查看连接明细", systemImage: "list.bullet.rectangle")
                             .font(.caption.weight(.medium))
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
                     .foregroundStyle(palette.accent)
@@ -545,7 +787,30 @@ public struct HomeView: View {
         .accessibilityHidden(true)
     }
 
-    private var currentNodeCard: some View {
+    private func statRow(_ title: LocalizedStringKey, value: String) -> some View {
+        HStack {
+            Text(title).font(.caption).foregroundStyle(palette.secondaryText)
+            Spacer()
+            Text(value).font(.caption.monospaced()).foregroundStyle(palette.primaryText)
+        }
+    }
+
+    private func statRowInline(_ title: LocalizedStringKey, value: String) -> some View {
+        HStack(spacing: 6) {
+            Text(title).font(.caption2).foregroundStyle(palette.secondaryText)
+            Text(value).font(.caption.monospaced().weight(.medium)).foregroundStyle(palette.primaryText)
+        }
+    }
+}
+
+private struct HomeCurrentNodeCard: View {
+    @Bindable var state: AppState
+    @Environment(\.locale) private var locale
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var palette: JinghaiPalette { JinghaiPalette(colorScheme: colorScheme) }
+
+    var body: some View {
         Card(title: "当前节点", systemImage: "server.rack") {
             VStack(alignment: .leading, spacing: 8) {
                 #if os(macOS)
@@ -587,16 +852,22 @@ public struct HomeView: View {
                                     .foregroundStyle(palette.secondaryText)
                             }
                             Spacer()
-                            Button("切换节点") {
+                            Button {
                                 state.activeSection = .nodes
+                            } label: {
+                                Text("切换节点")
+                                    .font(.caption.weight(.medium))
+                                    #if os(iOS)
+                                    .frame(minWidth: 44, minHeight: 44)
+                                    #endif
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.borderless)
-                            .font(.caption.weight(.medium))
                             .foregroundStyle(palette.accent)
                         }
                     }
                 } else {
-                    emptyCard(icon: "questionmark.circle", text: "未选择节点", cta: "去节点页选择") {
+                    HomeEmptyCard(icon: "questionmark.circle", text: "未选择节点", cta: "去节点页选择") {
                         state.activeSection = .nodes
                     }
                 }
@@ -604,10 +875,40 @@ public struct HomeView: View {
         }
     }
 
-    private var subscriptionCard: some View {
+    private func latencyChip(_ ms: Int?) -> some View {
+        Group {
+            if let ms {
+                let c = palette.latencyColor(for: ms)
+                Text("\(ms) ms")
+                    .font(.caption.monospaced().weight(.medium))
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(c.opacity(0.16))
+                    .foregroundStyle(c)
+                    .clipShape(Capsule())
+                    .accessibilityLabel(L("当前节点延迟 \(ms) 毫秒"))
+            } else {
+                Text("未测速")
+                    .font(.caption.monospaced())
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(palette.offlineSoft)
+                    .foregroundStyle(palette.secondaryText)
+                    .clipShape(Capsule())
+            }
+        }
+    }
+}
+
+private struct HomeSubscriptionCard: View {
+    @Bindable var state: AppState
+    @Environment(\.locale) private var locale
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var palette: JinghaiPalette { JinghaiPalette(colorScheme: colorScheme) }
+
+    var body: some View {
         Card(title: "订阅", systemImage: "tray.full") {
             if state.subscriptions.isEmpty {
-                emptyCard(icon: "tray", text: "暂无订阅", cta: "去订阅页添加") {
+                HomeEmptyCard(icon: "tray", text: "暂无订阅", cta: "去订阅页添加") {
                     state.activeSection = .subscriptions
                 }
             } else {
@@ -645,13 +946,22 @@ public struct HomeView: View {
             }
         }
     }
+}
 
-    private var speedTestCard: some View {
+private struct HomeSpeedTestCard: View {
+    @Bindable var state: AppState
+    @State private var isTestingSpeed = false
+    @State private var singleTesting: Set<SpeedTestTarget> = []
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var palette: JinghaiPalette { JinghaiPalette(colorScheme: colorScheme) }
+
+    var body: some View {
         Card(title: "网站测试", systemImage: "speedometer") {
             let byURL: [URL: LatencyResult] = Dictionary(
                 uniqueKeysWithValues: (state.lastSpeedTestReport?.results ?? []).map { ($0.url, $0) }
             )
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 4) {
                 ForEach(SpeedTestTarget.allCases, id: \.self) { target in
                     HStack {
                         Text(L10n.lookup(target.displayName))
@@ -673,10 +983,17 @@ public struct HomeView: View {
                             Task { await runSingle(target) }
                         } label: {
                             Image(systemName: "play.circle")
+                                #if os(iOS)
+                                .frame(minWidth: 44, minHeight: 44)
+                                #else
+                                .frame(minWidth: 28, minHeight: 28)
+                                #endif
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.borderless)
                         .foregroundStyle(palette.accent)
                         .disabled(singleTesting.contains(target) || isTestingSpeed)
+                        .accessibilityLabel(L("测试 \(L10n.lookup(target.displayName))"))
                         .help("测试 \(L10n.lookup(target.displayName))")
                     }
                 }
@@ -686,12 +1003,18 @@ public struct HomeView: View {
                 Button {
                     Task { await runAll() }
                 } label: {
-                    if isTestingSpeed {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Label("一键全部测试", systemImage: "play.fill")
-                            .font(.caption.weight(.medium))
+                    Group {
+                        if isTestingSpeed {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Label("一键全部测试", systemImage: "play.fill")
+                                .font(.caption.weight(.medium))
+                        }
                     }
+                    #if os(iOS)
+                    .frame(minHeight: 44)
+                    #endif
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
                 .foregroundStyle(palette.accent)
@@ -706,7 +1029,6 @@ public struct HomeView: View {
         isTestingSpeed = false
     }
 
-    /// 测单个 target，结果合并到 `state.lastSpeedTestReport` 里。
     private func runSingle(_ target: SpeedTestTarget) async {
         singleTesting.insert(target)
         defer { singleTesting.remove(target) }
@@ -721,9 +1043,15 @@ public struct HomeView: View {
             results: existing
         )
     }
+}
 
-    /// Tier 3：低频系统运行状态条（去平均化，不抢占首屏网格位）。
-    private var systemMetadataStrip: some View {
+private struct HomeSystemMetadataStrip: View {
+    @Bindable var state: AppState
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var palette: JinghaiPalette { JinghaiPalette(colorScheme: colorScheme) }
+
+    var body: some View {
         let ruleCount = "\(state.customRules.count + state.remoteRules.count)"
         #if os(macOS)
         let platformName = "macOS"
@@ -768,47 +1096,18 @@ public struct HomeView: View {
         let b = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
         return "\(v) (\(b))"
     }
+}
 
-    // MARK: - helpers
+private struct HomeEmptyCard: View {
+    let icon: String
+    let text: LocalizedStringKey
+    let cta: LocalizedStringKey
+    let action: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
 
-    private func latencyChip(_ ms: Int?) -> some View {
-        Group {
-            if let ms {
-                let c = palette.latencyColor(for: ms)
-                Text("\(ms) ms")
-                    .font(.caption.monospaced().weight(.medium))
-                    .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(c.opacity(0.16))
-                    .foregroundStyle(c)
-                    .clipShape(Capsule())
-            } else {
-                Text("未测速")
-                    .font(.caption.monospaced())
-                    .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(palette.offlineSoft)
-                    .foregroundStyle(palette.secondaryText)
-                    .clipShape(Capsule())
-            }
-        }
-    }
+    private var palette: JinghaiPalette { JinghaiPalette(colorScheme: colorScheme) }
 
-    private func statRow(_ title: LocalizedStringKey, value: String) -> some View {
-        HStack {
-            Text(title).font(.caption).foregroundStyle(palette.secondaryText)
-            Spacer()
-            Text(value).font(.caption.monospaced()).foregroundStyle(palette.primaryText)
-        }
-    }
-
-    private func statRowInline(_ title: LocalizedStringKey, value: String) -> some View {
-        HStack(spacing: 6) {
-            Text(title).font(.caption2).foregroundStyle(palette.secondaryText)
-            Text(value).font(.caption.monospaced().weight(.medium)).foregroundStyle(palette.primaryText)
-        }
-    }
-
-    /// 空态卡：说明文字 + 可点的 CTA 按钮（跳到对应页面）。
-    private func emptyCard(icon: String, text: LocalizedStringKey, cta: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+    var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Image(systemName: icon).foregroundStyle(palette.secondaryText)
@@ -817,23 +1116,20 @@ public struct HomeView: View {
             Button(action: action) {
                 Label(cta, systemImage: "arrow.right.circle.fill")
                     .font(.caption.weight(.medium))
+                    #if os(iOS)
+                    .frame(minHeight: 44)
+                    #endif
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
             .foregroundStyle(palette.accent)
         }
     }
-
-    private func label(for mode: ProxyMode) -> String {
-        switch mode {
-        case .global: return L("全局")
-        case .rule:   return L("规则")
-        case .direct: return L("直连")
-        }
-    }
 }
 
 /// 实时流量波形：Catmull-Rom 平滑曲线 + 渐变面积填充 + 60fps 连续滚动，并绘制浮于上下行上包络之上的「轻舟」。
-/// 纵轴按窗口峰值顺滑过渡归一化。数据来自 `AppState.trafficHistory`（真隧道上报或采样驱动）。
+/// 1Hz 预计算平滑归一化纵坐标缓存，60fps Canvas 仅做 X 轴位移与小船阻尼插值；
+/// 最近 3 个采样全为 0 或应用/窗口不可见时自动暂停 60fps 渲染以节省电量。
 struct TrafficWaveform: View {
     @MainActor
     private final class BoatMotionBox {
@@ -861,7 +1157,9 @@ struct TrafficWaveform: View {
     let history: TrafficHistory
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
+    @State private var isWindowVisible: Bool = true
     @State private var lastSampleDate: Date?
     @State private var sampleArrivedAt: Date = .distantPast
     @State private var observedInterval: TimeInterval = 1.0
@@ -869,9 +1167,31 @@ struct TrafficWaveform: View {
     @State private var peakTo: Double = 1
     @State private var peakAnimStart: Date = .distantPast
     @State private var boatMotion = BoatMotionBox()
+    /// 1Hz 预平滑后的原始速率数组（与 Canvas 尺寸解耦，避免 60fps 每帧跑 3 遍二项式平滑）。
+    @State private var smoothedDownBps: [CGFloat] = []
+    @State private var smoothedUpBps: [CGFloat] = []
+    @State private var smoothedEnvelopeBps: [CGFloat] = []
+
+    /// 最近 3 个采样全为 0 时停掉 60fps 空转动画（但仍保留静态波形呈现）。
+    private var hasRecentNonZeroTraffic: Bool {
+        history.samples.suffix(3).contains { $0.downloadSpeedBps > 0 || $0.uploadSpeedBps > 0 }
+    }
 
     private var hasActiveTraffic: Bool {
         history.samples.count > 1 && history.peakSpeed > 0
+    }
+
+    private var shouldAnimate60fps: Bool {
+        hasActiveTraffic
+            && hasRecentNonZeroTraffic
+            && !reduceMotion
+            && scenePhase == .active
+            && isWindowVisible
+    }
+
+    private var accessibilitySummary: String {
+        guard let latest = history.latest else { return L("实时流量波形：等待流量") }
+        return L("实时流量波形：下行 \(ByteFormatter.format(latest.downloadSpeedBps))/s，上行 \(ByteFormatter.format(latest.uploadSpeedBps))/s，峰值 \(ByteFormatter.format(history.peakSpeed))/s")
     }
 
     var body: some View {
@@ -879,7 +1199,7 @@ struct TrafficWaveform: View {
         let shape = RoundedRectangle(cornerRadius: JinghaiPalette.innerCornerRadius, style: .continuous)
 
         Group {
-            if hasActiveTraffic && !reduceMotion {
+            if shouldAnimate60fps {
                 TimelineView(.animation(minimumInterval: 1.0 / 60.0)) { context in
                     waveformCanvas(palette: palette, now: context.date, animated: true)
                 }
@@ -915,14 +1235,26 @@ struct TrafficWaveform: View {
         }
         .background(palette.cardElevated, in: shape)
         .overlay(shape.stroke(palette.cardBorderBottom, lineWidth: 1))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilitySummary)
+        #if os(macOS)
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { notification in
+            guard let window = notification.object as? NSWindow, window.canBecomeMain else { return }
+            isWindowVisible = NSApp.windows.contains { w in
+                w.canBecomeMain && w.isVisible && w.occlusionState.contains(.visible)
+            }
+        }
+        #endif
         .onAppear {
             lastSampleDate = history.samples.last?.sampledAt
             let initialPeak = Double(max(history.peakSpeed, 1))
             peakFrom = initialPeak
             peakTo = initialPeak
+            recomputeSmoothedSeries()
         }
         .onChange(of: history.samples.last?.sampledAt) { _, newDate in
             let now = Date()
+            recomputeSmoothedSeries()
             guard let newDate else {
                 lastSampleDate = nil
                 sampleArrivedAt = .distantPast
@@ -951,6 +1283,36 @@ struct TrafficWaveform: View {
             peakTo = Double(max(newPeak, 1))
             peakAnimStart = now
         }
+    }
+
+    /// 1Hz 预平滑：对速率数组执行二项式平滑并计算上包络，避免 60fps 每帧重复构造数组。
+    private func recomputeSmoothedSeries() {
+        let samples = history.samples
+        guard samples.count > 1 else {
+            smoothedDownBps = []
+            smoothedUpBps = []
+            smoothedEnvelopeBps = []
+            return
+        }
+        let down = Self.binomialSmooth(samples.map { CGFloat(max(0, $0.downloadSpeedBps)) }, passes: 2)
+        let up = Self.binomialSmooth(samples.map { CGFloat(max(0, $0.uploadSpeedBps)) }, passes: 2)
+        let rawEnv = zip(down, up).map(max)
+        smoothedDownBps = down
+        smoothedUpBps = up
+        smoothedEnvelopeBps = Self.binomialSmooth(rawEnv, passes: 1)
+    }
+
+    private static func binomialSmooth(_ values: [CGFloat], passes: Int) -> [CGFloat] {
+        guard values.count > 2, passes > 0 else { return values }
+        var cur = values
+        for _ in 0..<passes {
+            var next = cur
+            for i in 1..<(cur.count - 1) {
+                next[i] = 0.25 * cur[i - 1] + 0.5 * cur[i] + 0.25 * cur[i + 1]
+            }
+            cur = next
+        }
+        return cur
     }
 
     private func easedPeak(at now: Date) -> Double {
@@ -1009,10 +1371,14 @@ struct TrafficWaveform: View {
                     effectiveProgress = 0
                 }
 
-                func mappedPoints(_ keyPath: (TrafficStats) -> Int64) -> [CGPoint] {
-                    samples.enumerated().map { idx, sample in
+                let downValues = smoothedDownBps.count == n ? smoothedDownBps : samples.map { CGFloat($0.downloadSpeedBps) }
+                let upValues = smoothedUpBps.count == n ? smoothedUpBps : samples.map { CGFloat($0.uploadSpeedBps) }
+                let envValues = smoothedEnvelopeBps.count == n ? smoothedEnvelopeBps : zip(downValues, upValues).map(max)
+
+                func project(_ series: [CGFloat]) -> [CGPoint] {
+                    series.enumerated().map { idx, bps in
                         let x = size.width - (CGFloat(rightAnchorIndex - idx) + effectiveProgress) * stepX
-                        let norm = min(1.0, max(0.0, CGFloat(keyPath(sample)) / smoothPeak))
+                        let norm = min(1.0, max(0.0, bps / smoothPeak))
                         let y = maxCurveY - norm * usableH
                         return CGPoint(x: x, y: y)
                     }
@@ -1042,29 +1408,11 @@ struct TrafficWaveform: View {
                     )
                 }
 
-                let downPts = TrafficWaveMath.softenWavePoints(
-                    mappedPoints(\.downloadSpeedBps),
-                    minY: topPad,
-                    maxY: maxCurveY,
-                    passes: 2
-                )
-                let upPts = TrafficWaveMath.softenWavePoints(
-                    mappedPoints(\.uploadSpeedBps),
-                    minY: topPad,
-                    maxY: maxCurveY,
-                    passes: 2
-                )
+                let downPts = project(downValues)
+                let upPts = project(upValues)
                 drawSeries(downPts, color: palette.waveDown, lineWidth: 2.0, fillTopOpacity: 0.28)
                 drawSeries(upPts, color: palette.waveUp, lineWidth: 1.5, fillTopOpacity: 0.14)
-
-                // 上包络：取下行、上行实时更高者并轻柔衔接交叉折角，让轻舟顺滑踏浪
-                let rawEnvelope = TrafficWaveBoatPose.upperEnvelopePoints(down: downPts, up: upPts)
-                boatTrackPts = TrafficWaveMath.softenWavePoints(
-                    rawEnvelope,
-                    minY: topPad,
-                    maxY: maxCurveY,
-                    passes: 1
-                )
+                boatTrackPts = project(envValues)
             } else {
                 // 待机海面微澜：让轻舟在无流量时平稳泊于柔和海波上
                 let baseY = size.height - bottomPad - 10

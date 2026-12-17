@@ -34,8 +34,6 @@
 	<string>Copyright © 2026</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>轻舟用于局域网内接收已配对手机的加密控制指令</string>
-	<key>NSSystemExtensionUsageDescription</key>
-	<string>轻舟需要安装网络扩展，用于标注每条连接由哪个 App 发起（仅本机分析，不上传）。</string>
 	<key>NSUbiquitousContainers</key>
 	<dict>
 		<key>iCloud.com.sbraveyoung.qingzhou</key>

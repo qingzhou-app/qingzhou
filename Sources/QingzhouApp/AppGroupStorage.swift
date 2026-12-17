@@ -38,6 +38,34 @@ public enum AppGroupStorage {
         containerURL?.appendingPathComponent("xray-data", isDirectory: true)
     }
 
+    /// 标记指定文件或目录排除出 iCloud / iTunes 整机备份。
+    public static func excludeFromBackup(_ url: URL) {
+        var mutableURL = url
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? mutableURL.setResourceValues(values)
+    }
+
+    /// 日志目录（与扩展共享滚动日志：`logs/app.log`、`logs/tunnel.log`）。
+    public static var logsDirectoryURL: URL? {
+        guard let base = containerURL else { return nil }
+        excludeFromBackup(base)
+        let dir = base.appendingPathComponent("logs", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        excludeFromBackup(dir)
+        return dir
+    }
+
+    /// 诊断目录（MetricKit 脱敏崩溃/异常摘要：`diagnostics/`）。
+    public static var diagnosticsDirectoryURL: URL? {
+        guard let base = containerURL else { return nil }
+        excludeFromBackup(base)
+        let dir = base.appendingPathComponent("diagnostics", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        excludeFromBackup(dir)
+        return dir
+    }
+
     /// 把可编码值写到共享容器；entitlement 未配置时静默失败返回 false。
     @discardableResult
     public static func write<T: Encodable>(_ value: T, to name: String) -> Bool {
@@ -46,7 +74,13 @@ public enum AppGroupStorage {
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .iso8601
             let data = try encoder.encode(value)
+            #if os(iOS)
+            try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            #else
             try data.write(to: url, options: [.atomic])
+            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+            #endif
+            excludeFromBackup(url)
             return true
         } catch {
             return false

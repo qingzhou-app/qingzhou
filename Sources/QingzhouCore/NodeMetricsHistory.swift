@@ -156,6 +156,22 @@ public struct NodeMetricsHistory: Codable, Sendable, Equatable {
         }
     }
 
+    /// 合并另一份增量测量历史（按时间顺序合并并保留最新 `capacity` 条）。
+    public mutating func merge(from other: NodeMetricsHistory) {
+        for (key, raw) in other.inMemoryRawKeys where inMemoryRawKeys[key] == nil {
+            inMemoryRawKeys[key] = raw
+        }
+        for (key, incoming) in other.samples {
+            guard !incoming.isEmpty else { continue }
+            var combined = (samples[key] ?? []) + incoming
+            combined.sort { $0.at < $1.at }
+            if combined.count > Self.capacity {
+                combined.removeFirst(combined.count - Self.capacity)
+            }
+            samples[key] = combined
+        }
+    }
+
     private mutating func append(_ sample: NodeMetricSample, for key: String) {
         var ring = samples[key] ?? []
         ring.append(sample)

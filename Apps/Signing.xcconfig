@@ -1,0 +1,5 @@
+// Default empty team for unsigned verification builds (CODE_SIGNING_ALLOWED=NO).
+// For local real-device signing, copy Apps/Signing.local.xcconfig.example
+// to Apps/Signing.local.xcconfig (gitignored) and set your Apple Developer Team ID.
+DEVELOPMENT_TEAM =
+#include? "Signing.local.xcconfig"

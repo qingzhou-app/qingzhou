@@ -486,7 +486,7 @@ public enum XrayConfigComposer {
             }
             servers.append(contentsOf: [
                 // 海外 / 漏网（fakedns 接不住的 AAAA 等）查询优先走 DoH 直连：
-                // `https+local://` = 加密（GFW 看不到查询内容、无法投毒）+ `+local` 绕过路由
+                // `https+local://` = DoH 加密查询防链路篡改 + `+local` 绕过路由
                 // 直接 Freedom 直连（不绕代理）。明文 8.8.8.8/1.1.1.1 作兜底（DoH 被干扰不通时），
                 // 由 routing 的「公共 DNS → direct」规则保证它们也走直连、绝不绕代理（否则退回
                 // 东方甄选那类「DNS 绕英国、慢/超时/拿错 IP」的 bug）。见 docs/DNS.md。

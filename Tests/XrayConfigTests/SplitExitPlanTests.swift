@@ -680,7 +680,7 @@ final class SplitExitPlanTests: XCTestCase {
         let policyNoMetrics = try XCTUnwrap(withoutMetrics["policy"] as? [String: Any])
         XCTAssertNil(policyNoMetrics["system"])
         let level0 = try XCTUnwrap((policyNoMetrics["levels"] as? [String: Any])?["0"] as? [String: Any])
-        XCTAssertEqual(level0["connIdle"] as? Int, 600)
+        XCTAssertEqual(level0["connIdle"] as? Int, 300)
         XCTAssertEqual(level0["handshake"] as? Int, 10)
         XCTAssertEqual(level0["uplinkOnly"] as? Int, 5)
         XCTAssertEqual(level0["downlinkOnly"] as? Int, 10)
@@ -691,7 +691,21 @@ final class SplitExitPlanTests: XCTestCase {
         XCTAssertEqual(system["statsOutboundUplink"] as? Bool, true)
         XCTAssertEqual(system["statsOutboundDownlink"] as? Bool, true)
         let level0Metrics = try XCTUnwrap((policyWithMetrics["levels"] as? [String: Any])?["0"] as? [String: Any])
-        XCTAssertEqual(level0Metrics["connIdle"] as? Int, 600)
+        XCTAssertEqual(level0Metrics["connIdle"] as? Int, 300)
+    }
+
+    func testSplitExitGRPCHopGetsLayer7Keepalive() throws {
+        let exit = node("住宅", .socks5, host: "203.0.113.9", port: 1080, password: "p", params: ["username": "u"])
+        let grpcHop = Node(
+            name: "SG-gRPC", protocolType: .vless, host: "sg.example.com", port: 38007,
+            uuid: "11111111-2222-3333-4444-555555555555",
+            parameters: ["net": "grpc", "security": "tls", "serviceName": "tucl0ud"]
+        )
+        let plan = SplitExitPlan(exitNode: exit, hopNode: grpcHop)
+        let hopOut = try XCTUnwrap(try plan.outbounds().first { $0["tag"] as? String == SplitExitPlan.Tag.hop })
+        let grpcSettings = try XCTUnwrap((hopOut["streamSettings"] as? [String: Any])?["grpcSettings"] as? [String: Any])
+        XCTAssertEqual(grpcSettings["idle_timeout"] as? Int, 300)
+        XCTAssertEqual(grpcSettings["health_check_timeout"] as? Int, 20)
     }
 
     func testHysteria2HopWithRelayKeepsDialerProxyAndStripsUDPHop() throws {

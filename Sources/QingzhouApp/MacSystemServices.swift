@@ -50,6 +50,7 @@ extension AppState {
     /// flag 为 `true`(功能在线)时是 no-op,不打扰正常启用了功能的用户。
     @MainActor
     public func deactivateRetiredContentFilterIfNeeded() async {
+        #if QINGZHOU_ENABLE_CONTENT_FILTER
         guard !FeatureFlags.sourceAppLabeling else { return }
         guard await ContentFilterManager.loadIsEnabled() else { return }
         do {
@@ -59,6 +60,7 @@ extension AppState {
             let ns = error as NSError
             logger.error("关闭遗留内容过滤失败: \(ns.domain) #\(ns.code)", category: "filter")
         }
+        #endif
     }
 }
 #endif

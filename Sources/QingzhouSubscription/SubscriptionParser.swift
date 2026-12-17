@@ -64,7 +64,7 @@ public enum SubscriptionParser {
     }
 
     /// 启发式：去掉空白后，如果整段看起来像 base64 且能解码，就解码，否则按原样返回。
-    static func decodeIfBase64(_ body: String) -> String {
+    public static func decodeIfBase64(_ body: String) -> String {
         let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
         // 含 "://" 几乎可以肯定是明文链接
         if trimmed.contains("://") { return body }

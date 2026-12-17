@@ -1,6 +1,6 @@
 # Roadmap
 
-> 这是 commercial App Store VPN 产品的 6 个月 part-time 路线图。MVP 目标是 W9-10 上架。
+> 这是轻舟（原生 iOS / macOS 网络代理客户端）的工程迭代路线图。
 
 ## 当前工程状态（2026-12-02，`master/teamwork`：build 38 + `feat/split-exit` 集成、M1–M5 与全栈深度加固）
 
@@ -121,7 +121,7 @@
 ### S2：Tunnel 接通（代码完成，剩真机测一次）
 - [x] 设计 LibXrayPlatformInterface 接口（看 libXray 实际暴露什么）
 - [x] Apple NEPacketFlow ↔ Go TUN 文件描述符桥接
-- [x] 用一个**硬编码**的 trojan 节点 JSON 验证翻墙
+- [x] 用一个**硬编码**的 trojan 节点 JSON 验证代理连通性
 - [ ] 实测：iPhone 真机 → 访问 google.com 成功 ← **S2 唯一未完成项**，见 [S2-TESTING.md](S2-TESTING.md)
 - [x] 测试用例（虽然主要是 manual）
 
@@ -131,28 +131,24 @@
 - [x] 每个 converter 单测（成功 + 各种字段缺失）
 - [x] AppState.startTunnel() 改成：拿当前节点 → converter → 写到 AppGroup → 启动 tunnel
 
-### S4：App Store 准备（进行中，实况与操作详见 [APP_STORE_STEP_BY_STEP.md](APP_STORE_STEP_BY_STEP.md)）
-- [x] 组织版 Apple Developer 账号就位（原地转换完成，Team ID 保持 `UK7MME38H9`）
-- [x] App Store Connect 记录已建（`轻舟 Qingzhou`，Apple ID `6787037928`，状态「准备提交」）
-- [x] 早期 TestFlight build `1.0 (2)` 已上传至内部测试群组
-- [ ] 将合并后最新 build（`1.0 (38)`+）Archive 并上传至 ASC / TestFlight
-- [ ] Privacy Policy 网页上线（GitHub Pages `main /docs` + 仓库转 public，按审核要求）
-- [ ] ASC 元数据与合规补齐：App 隐私（全 No）、加密合规（`ITSAppUsesNonExemptEncryption=false`）、EU DSA 交易商状态或排除欧盟地区、排除中国大陆、年龄分级 17+、6.9"/6.5" 真机截图、审核备注（附稳定测试节点/订阅）
-- [ ] TestFlight 外部测试（Beta App Review，5+ 名外部测试员运行 ≥1 周，Crash-free ≥99%）
+### S4：签名与发行工程准备
+- [x] 付费 Apple Developer 账号与本地签名配置就位（Team ID 配置于 gitignored `Apps/Signing.local.xcconfig`）
+- [x] 独立构建归档与隐私清单配置完成
+- [ ] 归档并校验最新签名构建的 Entitlements 与隐私清单
+- [ ] 维护公开隐私说明 `docs/PRIVACY.md` 与编译文档 `docs/BUILD.md`
 
-### S5：上架（待 S4 完成，手工提审）
-- [ ] 版本页选中最新已验证 TestFlight build，确认元数据/截图/隐私/审核备注齐全后 **Submit for Review**
-- [ ] 跟进审核与 Resolution Center（VPN 类目需备好组织主体 5.4 与测试节点 2.1 说明）
-- [ ] 通过 → 上架并开放首批用户反馈渠道（GitHub Issues 等）
+### S5：开源交付与真机验证
+- [ ] 真机回归验收（iOS + macOS）与自动化测试全量通过
+- [ ] 整理版本说明、打标归档并持续响应 GitHub Issues 反馈
 
 ## 风险 & 缓解
 
 | 风险 | 概率 | 影响 | 缓解 |
 |---|---|---|---|
 | libXray 在 iOS 上有 bug / 不维护 | 中 | 高 | 备选：自己 gomobile bind xray-core；再备选：自研 trojan client |
-| App Store 拒审（VPN 类目敏感） | 高 | 中 | 准备好材料；引导用户自带订阅；不涉及任何中国敏感词 |
+| 扩展受限权限签名校验 | 中 | 中 | 保持纯客户端工具定位，严格对齐 NetworkExtension 与 App Group 描述文件 |
 | Apple NE entitlement 等待 | 低 | 高 | 已经在路径 1 走通了（自助启用） |
-| Personal Team 限制（无法 App Store 发布） | 低 | 高 | 你已经是付费 Apple Developer，不是问题 |
+| Personal Team 限制（无法签发 NetworkExtension 权限） | 低 | 高 | 使用本地付费 Apple Developer Team 配置即可 |
 | Privacy Policy 起草 | 低 | 低 | 用模板（VPN apps 标准 Privacy Policy 框架） |
 | 真机 Bug 调试慢（没 macOS 同步 build） | 中 | 中 | S2 之后保持每周至少 1 次真机回归 |
 
@@ -175,7 +171,7 @@ burst 丢包率 + 经代理并入总分）。五代沿革见 `docs/NODE-SELECTIO
 
 ## 历史状态 (2026-07-03，以下未勾项不代表当前进度)
 
-**Sprint 进度**：S1 ✅ · S2 代码完成（真机翻墙日常在用，正式勾掉走 [ACCEPTANCE.md](ACCEPTANCE.md) §3）· S3 ✅ · S6 大部分已就位 · S7 ✅ · S8 ✅（提前）· S9 实现中（Widget 全家桶 + Shortcuts 全套并行开发）· S10 部分（ClashConfigParser 已存在）· **S11 英文 i18n 提前立项**（上国际区 App Store 需要，先做英文，简繁日照原计划）。剩下主线：S4/S5（App Store 上架，**组织账号已就位**）、S9 收尾、S11、S12 v1.0。
+**Sprint 进度**：S1 ✅ · S2 代码完成（真机隧道日常在用，正式勾掉走 [ACCEPTANCE.md](ACCEPTANCE.md) §3）· S3 ✅ · S6 大部分已就位 · S7 ✅ · S8 ✅（提前）· S9 实现中（Widget 全家桶 + Shortcuts 全套并行开发）· S10 部分（ClashConfigParser 已存在）· **S11 英文 i18n 提前立项**（四语适配，先做英文，简繁日照原计划）。剩下主线：S4/S5、S9 收尾、S11、S12 v1.0。
 
 **⚠️ 待验收（统一清单见 [ACCEPTANCE.md](ACCEPTANCE.md)）**：2026-07-03 决策——组织账号已注册完成，
 原「#11B 等 App Store 正式版再验收」策略**取消**，所有待验收项**现在就验收**（TestFlight / 开发版真机）。

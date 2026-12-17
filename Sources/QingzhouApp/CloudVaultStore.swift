@@ -100,8 +100,10 @@ public actor CloudVaultStore: CloudVaultAccess {
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let data = try document.encoded()
 
+        let backupsDir = backupsDirectoryURL()
         var coordinationError: NSError?
         var writeError: Error?
+        var archivedConflicts = false
         NSFileCoordinator().coordinate(
             writingItemAt: url, options: .forReplacing, error: &coordinationError
         ) { actualURL in
@@ -113,6 +115,10 @@ public actor CloudVaultStore: CloudVaultAccess {
                     if !fm.fileExists(atPath: actualURL.path), fm.fileExists(atPath: placeholder.path) {
                         throw StoreError.notYetDownloaded
                     }
+                    if Self.resolveUnresolvedConflicts(at: actualURL, backupsDirectory: backupsDir) {
+                        archivedConflicts = true
+                        throw StoreError.conflict
+                    }
                     let currentHeader: VaultHeader? = fm.fileExists(atPath: actualURL.path)
                         ? try VaultDocument.decodeHeader(from: Data(contentsOf: actualURL)) : nil
                     guard currentHeader == expectedHeader else { throw StoreError.conflict }
@@ -122,6 +128,9 @@ public actor CloudVaultStore: CloudVaultAccess {
             } catch {
                 writeError = error
             }
+        }
+        if archivedConflicts {
+            pruneBackups()
         }
         if let error = coordinationError { throw error }
         if let error = writeError { throw error }
@@ -148,6 +157,46 @@ public actor CloudVaultStore: CloudVaultAccess {
         })
         let trimmed = cleaned.trimmingCharacters(in: CharacterSet(charactersIn: "-"))
         return trimmed.isEmpty ? "device" : trimmed
+    }
+
+    /// 将 iCloud Drive 产生的未解决冲突版本（`NSFileVersion`）归档进 `Documents/backups/`，
+    /// 随后标记已解决并清理冲突副本，避免败方设备改动静默丢失。
+    /// - Returns: 若发现并归档了至少一个未解决冲突版本则返回 `true`。
+    @discardableResult
+    static func resolveUnresolvedConflicts(at fileURL: URL, backupsDirectory: URL?) -> Bool {
+        guard let conflicts = NSFileVersion.unresolvedConflictVersionsOfItem(at: fileURL),
+              !conflicts.isEmpty else {
+            return false
+        }
+        for version in conflicts {
+            if let data = try? Data(contentsOf: version.url) {
+                _ = archiveConflictCopy(data: data, backupsDirectory: backupsDirectory)
+            }
+            version.isResolved = true
+        }
+        try? NSFileVersion.removeOtherVersionsOfItem(at: fileURL)
+        return true
+    }
+
+    /// 把冲突副本写入 `Documents/backups/qingzhou-vault-r<rev>-<device>-conflict-<id>.json`，
+    /// 纳入 `listBackups()` 可选历史列表供用户手动恢复或比对。
+    @discardableResult
+    static func archiveConflictCopy(data: Data, backupsDirectory: URL?) -> URL? {
+        guard let dir = backupsDirectory else { return nil }
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let header = try? VaultDocument.decodeHeader(from: data)
+        let rev = header?.revision ?? 0
+        let device = sanitizedDeviceName(header?.deviceName ?? "conflict")
+        let suffix = UUID().uuidString.prefix(8)
+        let name = "\(backupPrefix)\(rev)-\(device)-conflict-\(suffix).json"
+        let dest = dir.appendingPathComponent(name)
+        var coordinationError: NSError?
+        NSFileCoordinator().coordinate(
+            writingItemAt: dest, options: .forReplacing, error: &coordinationError
+        ) { actualURL in
+            try? data.write(to: actualURL, options: .atomic)
+        }
+        return FileManager.default.fileExists(atPath: dest.path) ? dest : nil
     }
 
     private func writeBackupCopy(data: Data, document: VaultDocument) {
@@ -288,7 +337,7 @@ public actor CloudVaultStore: CloudVaultAccess {
         NSFileCoordinator().coordinate(
             readingItemAt: url, options: [], error: &coordinationError
         ) { actualURL in
-            guard fm.fileExists(atPath: actualURL.path) else { return }
+            guard FileManager.default.fileExists(atPath: actualURL.path) else { return }
             do {
                 data = try Data(contentsOf: actualURL)
             } catch {

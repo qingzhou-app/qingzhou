@@ -28,27 +28,51 @@ public enum ClashConfigParser {
         case yamlParse(String)
     }
 
-    /// 启发式判断：内容是否像 Clash YAML（含 `proxies:` 顶层 key）。
+    /// 去掉可选 UTF-8 BOM。
+    private static func stripBOM(_ text: String) -> String {
+        text.hasPrefix("\u{FEFF}") ? String(text.dropFirst()) : text
+    }
+
+    /// 启发式判断：内容是否像 Clash / Mihomo 配置（YAML 或 JSON 格式，含 `proxies` / `proxy-providers` 顶层 key）。
     public static func isClashConfig(_ text: String) -> Bool {
-        // 简单字符串匹配，避免每次都解 YAML。
-        // 用换行 + key 出现在行首做信号。
-        let lines = text.split(whereSeparator: { $0.isNewline })
-        for line in lines.prefix(200) {   // 看前 200 行足够
+        let clean = stripBOM(text)
+        let trimmedDoc = clean.trimmingCharacters(in: .whitespacesAndNewlines)
+        // 部分机场对 Clash Verge / clash.meta / ClashforWindows 下发 JSON 格式 Clash 配置
+        //（YAML 1.2 为 JSON 超集，`"proxies": [...]` 常位于 100–300 行之后）。
+        if trimmedDoc.hasPrefix("{") {
+            return trimmedDoc.contains("\"proxies\"") || trimmedDoc.contains("\"proxy-providers\"")
+        }
+        // YAML 路径：扫描前 1000 行，兼容长 dns / hosts / sniffer 头部与带引号 key。
+        let lines = clean.split(whereSeparator: { $0.isNewline })
+        for line in lines.prefix(1000) {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed.hasPrefix("proxies:") { return true }
-            // proxies-providers 也算（订阅形式）
-            if trimmed.hasPrefix("proxy-providers:") { return true }
+            if trimmed.hasPrefix("proxies:")
+                || trimmed.hasPrefix("\"proxies\":")
+                || trimmed.hasPrefix("'proxies':")
+                || trimmed.hasPrefix("proxy-providers:")
+                || trimmed.hasPrefix("\"proxy-providers\":")
+                || trimmed.hasPrefix("'proxy-providers':") {
+                return true
+            }
         }
         return false
     }
 
-    /// 解析 Clash 配置。失败 / 不识别的节点会被收集到 `errors`，不致命。
+    /// 解析 Clash 配置（支持 YAML 与 JSON 格式）。失败 / 不识别的节点会被收集到 `errors`，不致命。
     public static func parse(_ text: String) throws -> (nodes: [Node], errors: [(name: String, reason: String)]) {
+        let clean = stripBOM(text)
+        let trimmedDoc = clean.trimmingCharacters(in: .whitespacesAndNewlines)
         let root: Any
-        do {
-            root = try load(yaml: text) ?? [:]
-        } catch {
-            throw Error.yamlParse("\(error)")
+        if trimmedDoc.hasPrefix("{"),
+           let data = trimmedDoc.data(using: .utf8),
+           let jsonRoot = try? JSONSerialization.jsonObject(with: data) {
+            root = jsonRoot
+        } else {
+            do {
+                root = try load(yaml: clean) ?? [:]
+            } catch {
+                throw Error.yamlParse("\(error)")
+            }
         }
         guard let dict = root as? [String: Any] else {
             throw Error.notClashConfig
@@ -164,6 +188,7 @@ public enum ClashConfigParser {
 
         case .vless:
             node.uuid = raw["uuid"] as? String
+            if let enc = firstNonEmptyString(raw["encryption"]) { node.parameters["encryption"] = enc }
             if (raw["tls"] as? Bool) == true { node.parameters["security"] = "tls" }
             if let sni = firstNonEmptyString(raw["servername"], raw["sni"]) { node.parameters["sni"] = sni }
             if let flow = raw["flow"] as? String, !flow.isEmpty { node.parameters["flow"] = flow }
@@ -265,9 +290,30 @@ public enum ClashConfigParser {
                 ?? (headers.first(where: { $0.key.caseInsensitiveCompare("host") == .orderedSame })?.value as? String) {
                 params["host"] = host
             }
+            if (ws["v2ray-http-upgrade"] as? Bool) == true {
+                params["net"] = "httpupgrade"
+            }
+        }
+        if let hu = raw["httpupgrade-opts"] as? [String: Any] {
+            if let path = hu["path"] as? String { params["path"] = path }
+            if let host = hu["host"] as? String, !host.isEmpty {
+                params["host"] = host
+            } else if let headers = hu["headers"] as? [String: Any],
+                      let host = (headers["Host"] as? String)
+                        ?? (headers.first(where: { $0.key.caseInsensitiveCompare("host") == .orderedSame })?.value as? String) {
+                params["host"] = host
+            }
         }
         if let grpc = raw["grpc-opts"] as? [String: Any] {
             if let svc = grpc["grpc-service-name"] as? String { params["serviceName"] = svc }
+            if let auth = firstNonEmptyString(grpc["grpc-authority"], grpc["authority"]) {
+                params["authority"] = auth
+            }
+        }
+        if let xhttp = (raw["xhttp-opts"] ?? raw["splithttp-opts"]) as? [String: Any] {
+            if let path = xhttp["path"] as? String { params["path"] = path }
+            if let host = xhttp["host"] as? String, !host.isEmpty { params["host"] = host }
+            if let mode = xhttp["mode"] as? String, !mode.isEmpty { params["mode"] = mode }
         }
         if let h2 = raw["h2-opts"] as? [String: Any] {
             if let path = h2["path"] as? String { params["path"] = path }
@@ -288,7 +334,7 @@ public enum ClashConfigParser {
     }
 
     private static func intValue(_ any: Any?) -> Int? {
-        if let n = any as? NSNumber { return n.intValue }
+        if let n = any as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID() { return n.intValue }
         if let i = any as? Int { return i }
         if let s = any as? String { return Int(s) }
         return nil
@@ -298,7 +344,7 @@ public enum ClashConfigParser {
     /// 整数不带小数点（`100`，不是 `100.0`），避免 converter 归一化时误判。
     private static func stringValue(_ any: Any?) -> String? {
         if let s = any as? String { return s }
-        if let n = any as? NSNumber {
+        if let n = any as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID() {
             // 判断是不是整型：整数就不带小数点
             if CFNumberIsFloatType(n) {
                 return "\(n.doubleValue)"

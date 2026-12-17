@@ -13,6 +13,7 @@ import QingzhouCore
 enum WireGuardConverter {
     static let defaultMTU = 1280
     static let defaultAddress = ["10.0.0.1/32"]
+    static let defaultKeepAlive = XrayLongConnectionOptions.wireGuardDefaultKeepAlive
 
     private static let allowedDomainStrategies: Set<String> = [
         "AsIs", "ForceIP", "ForceIPv4", "ForceIPv6", "ForceIPv4v6", "ForceIPv6v4"
@@ -51,8 +52,13 @@ enum WireGuardConverter {
         }
         if let rawKeepAlive = (p["keepalive"] ?? p["keepAlive"] ?? p["persistent-keepalive"])?
             .trimmingCharacters(in: .whitespaces),
-           let ka = Int(rawKeepAlive), (1...65535).contains(ka) {
-            peer["keepAlive"] = ka
+           !rawKeepAlive.isEmpty {
+            if let ka = Int(rawKeepAlive), (1...65535).contains(ka) {
+                peer["keepAlive"] = ka
+            }
+            // 显式传 "0" 表示关闭保活，不写 peer.keepAlive
+        } else {
+            peer["keepAlive"] = defaultKeepAlive
         }
         if let rawAllowed = p["allowedips"] ?? p["allowedIPs"] ?? p["allowed-ips"] {
             let ips = rawAllowed.split(separator: ",")

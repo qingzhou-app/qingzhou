@@ -1,7 +1,7 @@
 # 轻舟 隐私政策 / Qingzhou Privacy Policy
 
 > 生效日期 / Effective Date：2026-07-03
-> 最后更新 / Last Updated：2026-12-08
+> 最后更新 / Last Updated：2026-12-11
 
 ---
 
@@ -9,7 +9,7 @@
 
 ### 一、我们是谁
 
-「轻舟」(以下简称"本应用")是一款帮助用户管理代理节点订阅、本地路由规则与发起系统 VPN 连接的工具型应用。开发者为 `Beijing Xiangshui Zhouxing Technology Co., Ltd.`（轻舟 / Qingzhou 团队，以下简称"我们"）。
+「轻舟」(以下简称"本应用")是一款帮助用户管理代理节点订阅、本地路由规则与发起系统 VPN 连接的开源客户端工具，由轻舟开源项目维护者（Qingzhou Contributors，以下简称"我们"）开发与维护。
 
 我们**不运营任何代理节点服务**,本应用仅是一个客户端工具,所有代理节点由你自己提供。
 
@@ -55,7 +55,7 @@
 2. **你选中的代理节点服务器**：开启 VPN 后,你的网络流量会通过这台服务器转发。这台服务器由你自己选择和信任,**我们不运营、不监控、不记录**任何经过它的流量。
 3. **公共 DNS 解析服务**：默认配置使用 Google `8.8.8.8` 与 Cloudflare `1.1.1.1` 解析域名,规则模式下国内域名会经过阿里 `223.5.5.5` 解析。其中测速前的仅 IPv6 域名探测（`probeIPv6OnlyDomains`）默认关闭，仅在你主动开启后才会向阿里公共 DoH（`223.5.5.5`）查询节点主机名是否有 AAAA/A 记录。这些是公共 DNS 服务,我们不与他们共享任何个人信息,他们的隐私政策见各自官网。
 
-4. **辅助请求**：公网 IP 信息查询、测速目标、App Store 版本查询（按本地商店地区码查询且不附带设备标识符）、规则与 geo 数据下载会请求相应公开服务；请求目的在对应功能中显示。这些服务可看到网络请求的来源 IP 及所请求的资源，应用不会附带设备标识符或上传本地访问历史。订阅 URL 和节点凭据只用于你配置的订阅/节点服务及上文所述个人 iCloud 配置镜像。
+4. **辅助请求**：公网 IP 信息查询、测速目标、GitHub Releases 版本检查（默认开启、可在设置中关闭，仅查询公开仓库最新版本且不附带设备标识符）、规则与 geo 数据下载会请求相应公开服务；请求目的在对应功能中显示。这些服务可看到网络请求的来源 IP 及所请求的资源，应用不会附带设备标识符或上传本地访问历史。订阅 URL 和节点凭据只用于你配置的订阅/节点服务及上文所述个人 iCloud 配置镜像。
 5. **可选的手机远程控制 Mac（默认关闭）**：仅在你手动开启并完成配对后，iOS 与 macOS 两端通过局域网 Bonjour（`_qingzhou-ctrl._tcp`）或你自有的 Tailscale 虚拟地址（`100.64.0.0/10` / `fd7a:115c:a1e0::/48`）进行点对点直连通信，全程使用临时 `X25519` 密钥协商 + 预共享密钥 `HKDF-SHA256` 派生 + `ChaCha20-Poly1305` 端到端加密，不经过任何开发者或云端中转服务器。
 
 ### 五、第三方服务
@@ -94,7 +94,7 @@ GitHub Issues: https://github.com/qingzhou-app/qingzhou/issues
 
 ### 1. Who we are
 
-Qingzhou (the "App") is a utility tool that helps users manage proxy subscription URLs, local routing rules, and establish system VPN connections. It is developed and published by `Beijing Xiangshui Zhouxing Technology Co., Ltd.` (the Qingzhou team).
+Qingzhou (the "App") is an open-source utility client that helps users manage proxy subscription URLs, local routing rules, and establish system VPN connections. It is developed and maintained by the Qingzhou open-source contributors ("we").
 
 **We operate no proxy servers.** The App is purely a client tool; the nodes are entirely supplied by you.
 
@@ -138,7 +138,7 @@ To perform proxy duties, the App makes network requests to:
 2. **Your chosen proxy server** — Your traffic flows through this server, chosen and trusted by you. **We do not operate, monitor, or log** any traffic through it.
 3. **Public DNS resolvers** — Google `8.8.8.8` and Cloudflare `1.1.1.1` by default; AliDNS `223.5.5.5` for Chinese domains in rule mode. Opt-in IPv6-only DoH probing (`probeIPv6OnlyDomains`, disabled by default) only queries AliDNS (`223.5.5.5`) for configured node hostnames when explicitly enabled. We do not share any personal information with these services.
 
-4. **Supporting requests** — Public IP lookups, test targets, App Store version checks (using storefront region only, without device identifiers), and rule / geo-data downloads contact the relevant public services. Those services may observe the source IP and requested resource. The App does not attach device identifiers or upload local browsing history. Subscription URLs and node credentials are used for your configured services and the personal iCloud configuration mirror described above.
+4. **Supporting requests** — Public IP lookups, test targets, GitHub Releases version checks (enabled by default, toggleable in Settings, querying only the public repository's latest release without device identifiers), and rule / geo-data downloads contact the relevant public services. Those services may observe the source IP and requested resource. The App does not attach device identifiers or upload local browsing history. Subscription URLs and node credentials are used for your configured services and the personal iCloud configuration mirror described above.
 5. **Optional Remote Control Mac (disabled by default)** — Only when explicitly enabled and paired, your iOS and macOS devices communicate directly peer-to-peer over LAN Bonjour (`_qingzhou-ctrl._tcp`) or your own Tailscale virtual addresses (`100.64.0.0/10` / `fd7a:115c:a1e0::/48`) using ephemeral `X25519` key agreement + 256-bit pre-shared key `HKDF-SHA256` + `ChaCha20-Poly1305` end-to-end encryption, with zero developer or cloud relay servers.
 
 ### 5. Third-party services

@@ -419,6 +419,70 @@ final class CloudVaultStoreTests: XCTestCase {
         let listed = await store.listBackups()
         XCTAssertEqual(listed.map(\.header.revision), [6])
     }
+
+    func testSameRevisionDivergentHashTriggersConflictInsteadOfInSync() {
+        let header = VaultHeader(
+            schemaVersion: VaultDocument.currentSchemaVersion,
+            revision: 6,
+            modifiedAt: Date(),
+            deviceName: "Mac",
+            subscriptionCount: 1,
+            nodeCount: 2,
+            contentHash: "hash-mac"
+        )
+        let action = VaultSyncLogic.startupAction(
+            cloudHeader: header,
+            lastSyncedRevision: 6,
+            lastDeclinedRevision: nil,
+            cloudContentHash: "hash-mac",
+            localContentHash: "hash-ios",
+            lastMirroredContentHash: "hash-ios"
+        )
+        XCTAssertEqual(action, .offerRestore(header), "同 revision 但内容哈希分叉必须触发恢复提示，不可误判 alreadyInSync")
+
+        let matching = VaultSyncLogic.startupAction(
+            cloudHeader: header,
+            lastSyncedRevision: 6,
+            lastDeclinedRevision: nil,
+            cloudContentHash: "hash-mac",
+            localContentHash: "hash-mac",
+            lastMirroredContentHash: "hash-mac"
+        )
+        XCTAssertEqual(matching, .alreadyInSync)
+    }
+
+    func testConflictCopyArchivedToBackupsAndListed() async throws {
+        let dir = tmpDir!
+        let backupsDir = dir
+            .appendingPathComponent("Documents", isDirectory: true)
+            .appendingPathComponent(CloudVaultStore.backupsDirectoryName, isDirectory: true)
+        let doc = VaultDocument(
+            revision: 6,
+            modifiedAt: Date(),
+            deviceName: "iPhone",
+            snapshot: Persistence.Snapshot(
+                customRules: [Rule(type: .domain, value: "ios-conflict.example", target: .proxy)]
+            ),
+            contentHash: "hash-ios"
+        )
+        let archivedURL = CloudVaultStore.archiveConflictCopy(data: try doc.encoded(), backupsDirectory: backupsDir)
+        XCTAssertNotNil(archivedURL)
+        let store = CloudVaultStore(containerProvider: { dir })
+        let listed = await store.listBackups()
+        XCTAssertEqual(listed.count, 1)
+        XCTAssertEqual(listed.first?.header.revision, 6)
+        XCTAssertEqual(listed.first?.header.deviceName, "iPhone")
+    }
+
+    func testNormalizerStripsDeviceBoundMacSettings() {
+        var settings = Settings()
+        settings.launchAtLogin = true
+        settings.guardRelayEnabled = true
+        let snap = Persistence.Snapshot(settings: settings)
+        let normalized = VaultSnapshotNormalizer.normalized(snap)
+        XCTAssertFalse(normalized.settings.launchAtLogin, "开机自启为设备专属开关，不应同步到其他 Mac")
+        XCTAssertFalse(normalized.settings.guardRelayEnabled, "经 root 中继出网为设备专属开关，不应同步到未装 guard 的 Mac")
+    }
 }
 
 // MARK: - AppState 集成（注入假容器）

@@ -51,13 +51,9 @@ extension AppState {
         accessLogPollingTask = Task { @MainActor [weak self] in
             await self?.accessLogPollingLoop()
         }
-        // App 内更新提醒：延后到首屏稳定后再静默查一次 App Store（未上架 / 失败都不打扰）。
+        // App 内更新提醒：开启「自动检查更新」时延后到首屏稳定后静默查一次 GitHub Releases。
         // 延迟是为了别和冷启动的其它网络请求（远程规则 / 公网 IP）抢带宽。
-        updateCheckTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(3))
-            guard !Task.isCancelled else { return }
-            await self?.checkForAppUpdate()
-        }
+        scheduleAutoUpdateCheck(delaySeconds: 3)
     }
 
     public func stopSchedulers() {
@@ -78,10 +74,30 @@ extension AppState {
         accessLogPollingTask = nil
     }
 
+    /// 判断某条订阅在 App 冷启动时是否应自动补刷：
+    /// - 仅在开启「订阅自动刷新」（interval > 0）时生效；
+    /// - 覆盖超期未刷、无刷新时间戳，或此前因旧版本浏览器兜底 UA 降级为「单节点且无流量头」的状态。
+    func shouldRefreshSubscriptionOnLaunch(_ sub: Subscription, now: Date = Date()) -> Bool {
+        let interval = settings.subscriptionRefreshIntervalSeconds
+        guard interval > 0 else { return false }
+        guard let updatedAt = sub.lastUpdatedAt else { return true }
+        if now.timeIntervalSince(updatedAt) >= interval { return true }
+        if sub.nodeCount <= 1 && sub.totalBytes == nil { return true }
+        return false
+    }
+
     private func schedulerLoop() async {
         // 不要在启动瞬间跑 auto-select —— 它会对几十上百个节点并发 TCP 探测，
         // 抢主线程 + 网络 + UI 渲染。等 5 秒让 app 完成首屏。
         try? await Task.sleep(for: .seconds(5))
+        if Task.isCancelled { return }
+
+        // 冷启动补刷超期或曾退化为单占位节点的订阅，避免重启重置计时器导致旧降级列表长期驻留。
+        let launchNow = Date()
+        for sub in subscriptions where shouldRefreshSubscriptionOnLaunch(sub, now: launchNow) {
+            if Task.isCancelled { return }
+            await refreshSubscription(sub)
+        }
         if Task.isCancelled { return }
 
         #if os(macOS)
@@ -151,8 +167,12 @@ extension AppState {
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(2))
             if Task.isCancelled { break }
-            // 先刷新 appex 写的「假 IP → 域名」映射，ingestAccessLog 才能把 198.18.x.x 翻回域名
-            if let map = AppGroupStorage.read([String: String].self, from: "fakedns-map") {
+            // 在后台 utility 线程读取并解码 fakedns-map（最多 4,096 条），避免主线程掉帧。
+            let map = await Task.detached(priority: .utility) {
+                AppGroupStorage.read([String: String].self, from: "fakedns-map")
+            }.value
+            if Task.isCancelled { break }
+            if let map {
                 fakeDNSMap = map
             }
             // 核心摄入永远先跑 —— 来源 App 标注只是可选增强，它的 XPC 绝不能阻塞连接列表。
@@ -207,13 +227,32 @@ extension AppState {
                 WidgetRefresher.reload()
                 logger.debug("NEVPNStatus → \(status.description)，已触发小组件刷新", category: "widget")
             }
-            // "traffic-stats" 与 "tunnel-session" 必须与 XrayCore.TunnelAppGroup 一致（两模块互不依赖）
+            // 将全部 App Group 轮询文件读取合并为单次后台任务（tunnel-session 同拍仅读一次），
+            // 仅把解码后的纯值快照切回 @MainActor 更新 UI，避免每秒 6 次主线程同步读盘。
+            struct TrafficPollBatch: Sendable {
+                let trafficStats: TrafficStats?
+                let sessionInfo: TunnelSessionInfo?
+                let memoryStats: TunnelMemoryStats?
+                let nodeHealth: NodeHealthSignal?
+                let xrayStats: XrayOutboundStats?
+            }
+            let batch = await Task.detached(priority: .utility) { () -> TrafficPollBatch in
+                TrafficPollBatch(
+                    trafficStats: AppGroupStorage.read(TrafficStats.self, from: "traffic-stats"),
+                    sessionInfo: AppGroupStorage.read(TunnelSessionInfo.self, from: "tunnel-session"),
+                    memoryStats: AppGroupStorage.read(TunnelMemoryStats.self, from: "memory-stats"),
+                    nodeHealth: AppGroupStorage.read(NodeHealthSignal.self, from: "node-health"),
+                    xrayStats: AppGroupStorage.read(XrayOutboundStats.self, from: "xray-stats")
+                )
+            }.value
+            if Task.isCancelled { break }
+
             let freshStats: TrafficStats? = {
-                guard let stats = AppGroupStorage.read(TrafficStats.self, from: "traffic-stats"),
+                guard let stats = batch.trafficStats,
                       abs(stats.sampledAt.timeIntervalSinceNow) <= 3 else { return nil }
                 return stats
             }()
-            let sessionInfo = AppGroupStorage.read(TunnelSessionInfo.self, from: "tunnel-session")
+            let sessionInfo = batch.sessionInfo
             let hasActiveSession = sessionInfo != nil && sessionInfo?.stoppedAt == nil
             if reconcilePollingVPNStatus(
                 systemStatus: status,
@@ -229,8 +268,8 @@ extension AppState {
                 await refreshDomainTrafficHistory()
             }
             expireBandwidthObservations()
-            syncAutoStopState()   // 定时关闭：刷新倒计时 + 识别「扩展已按定时自停」
-            syncTunnelMemory()    // 扩展内存观测：读快照 + 新增告警转写进主 App 日志
+            syncAutoStopState(preloadedSession: sessionInfo)   // 定时关闭：复用本拍已解码会话
+            syncTunnelMemory(preloadedStats: batch.memoryStats) // 扩展内存观测：复用本拍已解码快照
             if let stats = freshStats {
                 ingestTrafficStats(stats)
                 staleSeconds = 0
@@ -243,11 +282,10 @@ extension AppState {
                 }
             }
             syncLiveActivity()    // 先让新心跳校验配置身份，再展示实际节点。
-            syncNodeHealth()
+            syncNodeHealth(preloadedSignal: batch.nodeHealth)
             // xray per-outbound 拆分（代理/直连占比）。扩展每 2 秒写一次，5 秒新鲜窗口；
             // 过期（VPN 停了 / 本会话没开 metrics）就收起，不显示残留数据。
-            // "xray-stats" 与 XrayCore.TunnelAppGroup.xrayStatsName 一致（两模块互不依赖）。
-            if let xs = AppGroupStorage.read(XrayOutboundStats.self, from: "xray-stats"),
+            if let xs = batch.xrayStats,
                abs(xs.sampledAt.timeIntervalSinceNow) <= 5 {
                 ingestXrayOutboundStats(xs)
             } else if outboundStats != nil {

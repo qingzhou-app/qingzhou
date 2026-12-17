@@ -15,7 +15,7 @@ extension AppState {
 
     /// 每秒读扩展写的健康信号，驱动「疑似故障」横幅。任一不满足即收起：特性关 / 用户没
     /// opt-in / VPN 没跑 / 信号非 suspect / 信号过期（>8s，扩展 2s 一写）。
-    func syncNodeHealth() {
+    func syncNodeHealth(preloadedSignal: NodeHealthSignal?? = nil) {
         #if os(macOS)
         if settings.splitExitEnabled {
             if nodeHealthSuspect != nil { nodeHealthSuspect = nil }
@@ -27,7 +27,13 @@ extension AppState {
             return
         }
         // "node-health" 与 XrayCore.TunnelAppGroup.nodeHealthName 一致（两模块互不依赖）。
-        if let sig = AppGroupStorage.read(NodeHealthSignal.self, from: "node-health"),
+        let signal: NodeHealthSignal?
+        if let preloadedSignal {
+            signal = preloadedSignal
+        } else {
+            signal = AppGroupStorage.read(NodeHealthSignal.self, from: "node-health")
+        }
+        if let sig = signal,
            sig.state == .suspect,
            abs(sig.at.timeIntervalSinceNow) <= 8 {
             if nodeHealthSuspect != sig { nodeHealthSuspect = sig }

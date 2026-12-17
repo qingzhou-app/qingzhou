@@ -93,6 +93,8 @@ public struct SystemRemoteControlKeychain: RemoteControlKeychainStore {
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
             kSecAttrSynchronizable as String: kCFBooleanFalse as CFBoolean,
+            // 显式启用 Data Protection Keychain，使 macOS 真正生效 kSecAttrAccessible 并避免签名变动弹窗阻塞。
+            kSecUseDataProtectionKeychain as String: kCFBooleanTrue as CFBoolean,
         ]
     }
 

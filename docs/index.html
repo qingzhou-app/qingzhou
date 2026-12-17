@@ -1108,7 +1108,7 @@
         <a href="#showcase" data-zh="实机演示" data-en="Live Demo">实机演示</a>
         <a href="#features" data-zh="核心亮点" data-en="Features">核心亮点</a>
         <a href="#remote-control" data-zh="远程控 Mac" data-en="Remote Mac">远程控 Mac</a>
-        <a href="#download" data-zh="下载安装" data-en="Download">下载安装</a>
+        <a href="#download" data-zh="构建安装" data-en="Install">构建安装</a>
         <a href="#build" data-zh="源码构建" data-en="Build">源码构建</a>
         <a href="PRIVACY.html" data-zh="隐私政策" data-en="Privacy">隐私政策</a>
       </nav>
@@ -1148,8 +1148,8 @@
 
           <div class="hero-cta-row">
             <a class="btn btn-primary" href="#download">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-              <span data-zh="下载正式版" data-en="Download Release">下载正式版</span>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+              <span data-zh="源码构建与安装" data-en="Build &amp; Install">源码构建与安装</span>
             </a>
             <a class="btn btn-secondary" href="#showcase">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
@@ -1170,7 +1170,7 @@
               <span class="metric-lbl" data-zh="含 REALITY / Hysteria2 / WG" data-en="REALITY / Hysteria2 / WG">含 REALITY / Hysteria2 / WG</span>
             </div>
             <div class="metric-cell">
-              <span class="metric-val mono">1,463+</span>
+              <span class="metric-val mono">1,487+</span>
               <span class="metric-lbl" data-zh="自动化测试" data-en="Automated Tests">自动化测试</span>
             </div>
           </div>
@@ -1207,7 +1207,7 @@
           </div>
 
           <div class="ip-bar mono">
-            <span><span data-zh="国内直连" data-en="Direct">国内直连</span>: <strong>223.5.5.5 · CN</strong></span>
+            <span><span data-zh="本地直连" data-en="Direct">本地直连</span>: <strong>223.5.5.5 · Direct</strong></span>
             <span><span data-zh="代理出口" data-en="Proxy">代理出口</span>: <strong>SG · AS13335</strong></span>
             <span><span data-zh="扩展内存" data-en="NE Mem">扩展内存</span>: <strong>24.6 / 50 MB</strong></span>
           </div>
@@ -1478,16 +1478,16 @@
       </div>
     </section>
 
-    <!-- Official Signed Releases Download Section -->
+    <!-- Dual-Platform Source Build & Local Signing Section -->
     <section class="section" id="download">
       <div class="container">
         <div class="section-head">
           <div>
-            <span class="section-kicker" data-zh="OFFICIAL SIGNED RELEASES" data-en="OFFICIAL SIGNED RELEASES">OFFICIAL SIGNED RELEASES</span>
-            <h2 class="section-title" data-zh="下载官方签名发行版" data-en="Download Officially Signed Releases">下载官方签名发行版</h2>
-            <p class="section-desc" data-zh="macOS 安装包已由 Apple Developer ID 签名并通过公证装订，下载后拖入应用程序文件夹即可使用。" data-en="Signed with Apple Developer ID and notarized by Apple — download, drag to Applications, and launch.">macOS 安装包已由 Apple Developer ID 签名并通过公证装订，下载后拖入应用程序文件夹即可使用。</p>
+            <span class="section-kicker" data-zh="OPEN SOURCE · LOCAL SIGNING" data-en="OPEN SOURCE · LOCAL SIGNING">OPEN SOURCE · LOCAL SIGNING</span>
+            <h2 class="section-title" data-zh="双端源码构建与本地签名安装" data-en="Dual-Platform Source Build &amp; Local Signing">双端源码构建与本地签名安装</h2>
+            <p class="section-desc" data-zh="纯开源代码分发：配置你自己的 Apple Developer 团队标识后，即可在本地为 macOS 与 iOS 真机编译签名并启用系统网络隧道扩展。" data-en="Distributed as MIT open-source code: add your own Apple Developer Team ID in the gitignored local xcconfig to build and sign for macOS and iOS devices.">纯开源代码分发：配置你自己的 Apple Developer 团队标识后，即可在本地为 macOS 与 iOS 真机编译签名并启用系统网络隧道扩展。</p>
           </div>
-          <span class="tag-pill new mono" id="latestReleaseTag">GitHub Releases · Latest</span>
+          <span class="tag-pill new mono">MIT · Swift 6.0</span>
         </div>
 
         <div class="split-2">
@@ -1498,40 +1498,37 @@
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
                 </span>
                 <div>
-                  <h3 class="card-title" data-zh="macOS 14+ 公证发行版" data-en="macOS 14+ Notarized Release">macOS 14+ 公证发行版</h3>
-                  <p class="card-desc" data-zh="支持 Apple Silicon 与 macOS 14+（含 NetworkExtension 隧道与通知中心小组件）" data-en="For macOS 14+ Sonoma/Sequoia/Tahoe with signed NetworkExtension tunnel &amp; Widget">支持 Apple Silicon 与 macOS 14+（含 NetworkExtension 隧道与通知中心小组件）</p>
+                  <h3 class="card-title" data-zh="macOS 14+ 本地编译安装" data-en="macOS 14+ Local Build &amp; Install">macOS 14+ 本地编译安装</h3>
+                  <p class="card-desc" data-zh="支持 Apple Silicon 与 macOS 14+（含 NetworkExtension 隧道与通知中心小组件）" data-en="For macOS 14+ with signed NetworkExtension tunnel &amp; Notification Center Widget">支持 Apple Silicon 与 macOS 14+（含 NetworkExtension 隧道与通知中心小组件）</p>
                 </div>
               </div>
             </div>
 
             <div class="dl-meta">
-              <span class="dl-pill" data-zh="Developer ID 签名" data-en="Developer ID Signed">Developer ID 签名</span>
-              <span class="dl-pill" data-zh="Apple 公证装订" data-en="Apple Notarized">Apple 公证装订</span>
-              <span class="dl-pill" data-zh="SHA-256 校验" data-en="SHA-256 Verified">SHA-256 校验</span>
+              <span class="dl-pill" data-zh="Swift 6 原生" data-en="Native Swift 6">Swift 6 原生</span>
+              <span class="dl-pill" data-zh="本地签名隔离" data-en="Local xcconfig Signing">本地签名隔离</span>
+              <span class="dl-pill" data-zh="一键替换与自动回滚" data-en="Atomic Install &amp; Rollback">一键替换与自动回滚</span>
             </div>
 
             <div class="dl-actions">
-              <a class="btn btn-primary" href="https://github.com/qingzhou-app/qingzhou/releases/latest/download/Qingzhou-macOS.dmg" target="_blank" rel="noopener noreferrer">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                <span data-zh="下载 macOS 安装包 (.dmg)" data-en="Download macOS Installer (.dmg)">下载 macOS 安装包 (.dmg)</span>
+              <a class="btn btn-primary" href="#build">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+                <span data-zh="查看三步构建命令" data-en="View 3-Step Build Guide">查看三步构建命令</span>
               </a>
-              <a class="btn btn-secondary" href="https://github.com/qingzhou-app/qingzhou/releases/latest/download/Qingzhou-macOS.zip" target="_blank" rel="noopener noreferrer">
-                <span data-zh="便携归档 (.zip)" data-en="Portable Archive (.zip)">便携归档 (.zip)</span>
-              </a>
-              <a class="btn btn-secondary" href="https://github.com/qingzhou-app/qingzhou/releases/latest/download/SHA256SUMS.txt" target="_blank" rel="noopener noreferrer">
-                <span class="mono">SHA256SUMS.txt</span>
+              <a class="btn btn-secondary" href="https://github.com/qingzhou-app/qingzhou/blob/main/docs/BUILD.md" target="_blank" rel="noopener noreferrer">
+                <span data-zh="详细编译与签名文档" data-en="Full Build &amp; Signing Docs">详细编译与签名文档</span>
               </a>
             </div>
 
             <div class="terminal-wrap">
               <div class="terminal-bar">
-                <span class="mono" data-zh="下载后完整性与公证校验命令" data-en="Verify checksum &amp; Apple notarization">下载后完整性与公证校验命令</span>
+                <span class="mono" data-zh="配置本地团队并一键安装至 /Applications" data-en="Configure local team &amp; install to /Applications">配置本地团队并一键安装至 /Applications</span>
                 <button id="copyVerifyBtn" class="copy-btn" type="button">
                   <span id="copyVerifyLabel" data-zh="复制" data-en="Copy">复制</span>
                 </button>
               </div>
-              <pre class="terminal-code"><code>shasum -a 256 -c SHA256SUMS.txt
-spctl -a -vvv -t install /Applications/Qingzhou.app</code></pre>
+              <pre class="terminal-code"><code>cp Apps/Signing.local.xcconfig.example Apps/Signing.local.xcconfig
+sh Tools/install-app.sh</code></pre>
             </div>
           </article>
 
@@ -1542,7 +1539,7 @@ spctl -a -vvv -t install /Applications/Qingzhou.app</code></pre>
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
                 </span>
                 <div>
-                  <h3 class="card-title" data-zh="iOS 17+ / iPadOS 17+ 获取方式" data-en="iOS 17+ / iPadOS 17+ Distribution">iOS 17+ / iPadOS 17+ 获取方式</h3>
+                  <h3 class="card-title" data-zh="iOS 17+ / iPadOS 17+ 真机编译" data-en="iOS 17+ / iPadOS 17+ Device Build">iOS 17+ / iPadOS 17+ 真机编译</h3>
                   <p class="card-desc" data-zh="支持灵动岛实时活动、主屏/锁屏/控制中心小组件与端到端加密遥控 Mac" data-en="Includes Dynamic Island Live Activity, Control Center Widget, and E2EE Mac Remote">支持灵动岛实时活动、主屏/锁屏/控制中心小组件与端到端加密遥控 Mac</p>
                 </div>
               </div>
@@ -1550,17 +1547,18 @@ spctl -a -vvv -t install /Applications/Qingzhou.app</code></pre>
 
             <div class="dl-meta">
               <span class="dl-pill" data-zh="iOS 17+ 原生 SwiftUI" data-en="Native iOS 17+">iOS 17+ 原生 SwiftUI</span>
-              <span class="dl-pill" data-zh="App Store 审核中" data-en="App Store In Review">App Store 审核中</span>
+              <span class="dl-pill" data-zh="iPhone &amp; iPad 通用" data-en="Universal iPhone &amp; iPad">iPhone &amp; iPad 通用</span>
+              <span class="dl-pill" data-zh="私网无线 OTA 脚本" data-en="Private OTA Script">私网无线 OTA 脚本</span>
             </div>
 
-            <p class="card-desc" data-zh="iOS / iPadOS 版已提交 App Store 审核，也可在 GitHub Releases 查看版本构建或通过 Xcode 本地编译安装。" data-en="Submitted to the App Store for iOS &amp; iPadOS, with release builds on GitHub Releases and full local Xcode build support.">iOS / iPadOS 版已提交 App Store 审核，也可在 GitHub Releases 查看版本构建或通过 Xcode 本地编译安装。</p>
+            <p class="card-desc" data-zh="使用你自己的付费 Apple Developer 账号即可通过 Xcode 真机运行，或使用内置脚本打包至私有 Tailscale HTTPS 网关免数据线无线安装。" data-en="Build directly to your iPhone or iPad in Xcode with your own Apple Developer account, or package for private Tailscale HTTPS OTA installation via Tools/install-ios-ota.sh.">使用你自己的付费 Apple Developer 账号即可通过 Xcode 真机运行，或使用内置脚本打包至私有 Tailscale HTTPS 网关免数据线无线安装。</p>
 
             <div class="dl-actions" style="margin-top: auto;">
-              <a class="btn btn-primary" href="https://github.com/qingzhou-app/qingzhou/releases" target="_blank" rel="noopener noreferrer">
-                <span data-zh="打开全部 GitHub Releases" data-en="Browse All GitHub Releases">打开全部 GitHub Releases</span>
-              </a>
-              <a class="btn btn-secondary" href="#build">
+              <a class="btn btn-primary" href="#build">
                 <span data-zh="Xcode 本地真机编译指南" data-en="Xcode Local Build Guide">Xcode 本地真机编译指南</span>
+              </a>
+              <a class="btn btn-secondary" href="https://github.com/qingzhou-app/qingzhou/blob/main/docs/BUILD.md" target="_blank" rel="noopener noreferrer">
+                <span data-zh="签名与扩展权限说明" data-en="Signing &amp; Entitlements Guide">签名与扩展权限说明</span>
               </a>
             </div>
           </article>
@@ -1604,7 +1602,7 @@ spctl -a -vvv -t install /Applications/Qingzhou.app</code></pre>
           <div>
             <span class="section-kicker" data-zh="OPEN SOURCE · REPRODUCIBLE" data-en="OPEN SOURCE · REPRODUCIBLE">OPEN SOURCE · REPRODUCIBLE</span>
             <h2 class="section-title" data-zh="三步自行编译与全量验证" data-en="Build & Verify from Source in 3 Steps">三步自行编译与全量验证</h2>
-            <p class="section-desc" data-zh="仓库内置一键验证脚本，自动串联 XcodeGen 工程生成、1,463+ SwiftPM 单测/端到端套件与双平台 Xcode 目标构建。" data-en="One script runs XcodeGen project generation, the full 1,463+ SwiftPM unit/E2E suite, and both iOS &amp; macOS Xcode target builds.">仓库内置一键验证脚本，自动串联 XcodeGen 工程生成、1,463+ SwiftPM 单测/端到端套件与双平台 Xcode 目标构建。</p>
+            <p class="section-desc" data-zh="仓库内置一键验证脚本，自动串联 XcodeGen 工程生成、1,487+ SwiftPM 单测/端到端套件与双平台 Xcode 目标构建。" data-en="One script runs XcodeGen project generation, the full 1,487+ SwiftPM unit/E2E suite, and both iOS &amp; macOS Xcode target builds.">仓库内置一键验证脚本，自动串联 XcodeGen 工程生成、1,487+ SwiftPM 单测/端到端套件与双平台 Xcode 目标构建。</p>
           </div>
 
           <div class="terminal-wrap">
@@ -1619,7 +1617,7 @@ spctl -a -vvv -t install /Applications/Qingzhou.app</code></pre>
 git clone https://github.com/qingzhou-app/qingzhou.git &amp;&amp; cd qingzhou
 ./scripts/build-libxray.sh
 
-<span class="cm"># 2. 生成工程并一键跑通 1,463+ 测试与 iOS/macOS 构建</span>
+<span class="cm"># 2. 生成工程并一键跑通 1,487+ 测试与 iOS/macOS 构建</span>
 brew install xcodegen
 ./scripts/verify.sh
 
@@ -1628,7 +1626,7 @@ open Apps/Qingzhou.xcodeproj</code></pre>
           </div>
 
           <div class="chip-list">
-            <span class="chip" data-zh="App Store 审核中" data-en="App Store In Review">App Store 审核中</span>
+            <span class="chip" data-zh="零遥测零收集" data-en="Zero Telemetry">零遥测零收集</span>
             <span class="chip">MIT License</span>
             <span class="chip">xray-core MPL-2.0</span>
           </div>
@@ -1682,11 +1680,9 @@ open Apps/Qingzhou.xcodeproj</code></pre>
           <a href="https://github.com/qingzhou-app/qingzhou/blob/main/docs/BUILD.md" target="_blank" rel="noopener noreferrer" data-zh="编译指南" data-en="Build Guide">编译指南</a>
           <a href="PRIVACY.html" data-zh="隐私政策" data-en="Privacy">隐私政策</a>
           <a href="https://github.com/qingzhou-app/qingzhou/issues" target="_blank" rel="noopener noreferrer" data-zh="问题反馈" data-en="Issues">问题反馈</a>
-          <a href="https://afdian.com/a/qingzhou-app" target="_blank" rel="noopener noreferrer" data-zh="爱发电赞助" data-en="Afdian">爱发电赞助</a>
-          <a href="https://ko-fi.com/qingzhou" target="_blank" rel="noopener noreferrer">Ko-fi</a>
         </div>
       </div>
-      <p class="footer-note" data-zh="基于 MIT 协议开源 · 内核驱动：xray-core (MPL-2.0)、libXray、Yams" data-en="Open source under the MIT License · Powered by xray-core (MPL-2.0), libXray &amp; Yams">基于 MIT 协议开源 · 内核驱动：xray-core (MPL-2.0)、libXray、Yams</p>
+      <p class="footer-note" data-zh="基于 MIT 协议开源 · 内核驱动：xray-core (MPL-2.0)、libXray、Yams · 纯客户端开源代码，不提供任何节点服务，请遵守所在地法律法规。" data-en="Open source under the MIT License · Powered by xray-core (MPL-2.0), libXray &amp; Yams · Client-only open-source software; no proxy servers provided.">基于 MIT 协议开源 · 内核驱动：xray-core (MPL-2.0)、libXray、Yams · 纯客户端开源代码，不提供任何节点服务，请遵守所在地法律法规。</p>
     </div>
   </footer>
 
@@ -1774,7 +1770,7 @@ open Apps/Qingzhou.xcodeproj</code></pre>
               <text x="433" y="43" text-anchor="middle" fill="#7DD3FC" font-size="10" font-family="ui-monospace,monospace">62% · 38 ms</text>
 
               <rect x="356" y="57" width="154" height="40" rx="10" fill="rgba(34,197,94,0.18)" stroke="#22C55E"/>
-              <text x="433" y="75" text-anchor="middle" fill="#FFFFFF" font-size="11.5" font-weight="700">${en ? 'Direct Egress' : '国内直连出口'}</text>
+              <text x="433" y="75" text-anchor="middle" fill="#FFFFFF" font-size="11.5" font-weight="700">${en ? 'Direct Egress' : '本地直连出口'}</text>
               <text x="433" y="89" text-anchor="middle" fill="#86EFAC" font-size="10" font-family="ui-monospace,monospace">35% · 9 ms</text>
 
               <rect x="356" y="103" width="154" height="40" rx="10" fill="rgba(248,113,113,0.18)" stroke="#F87171"/>
@@ -1783,8 +1779,8 @@ open Apps/Qingzhou.xcodeproj</code></pre>
           }
         },
         split: {
-          zh: 'macOS 双出口多跳：国内流量走物理直连，海外经高速跳板（Hop）链式转发至固定独享落地（Exit），可选配 pf 内核断网防泄漏保护。',
-          en: 'macOS Dual-Exit Multi-Hop: domestic goes direct while overseas chains through Fast Hop → Dedicated Fixed Exit, optionally guarded by fail-closed pf kill-switch rules.',
+          zh: 'macOS 双出口多跳：本地流量走物理直连，指定规则经高速跳板（Hop）链式转发至固定独享落地（Exit），可选配 pf 内核断网防泄漏保护。',
+          en: 'macOS Dual-Exit Multi-Hop: local traffic goes direct while matched traffic chains through Fast Hop → Dedicated Fixed Exit, optionally guarded by fail-closed pf kill-switch rules.',
           svg: function (en) {
             return `
               <path d="M108 77 C140 77 144 40 176 40" stroke="#F4E7C2" stroke-width="2.8" fill="none"/>
@@ -1803,7 +1799,7 @@ open Apps/Qingzhou.xcodeproj</code></pre>
               <text x="433" y="52" text-anchor="middle" fill="#7DD3FC" font-size="10" font-family="ui-monospace,monospace">SOCKS5 · TZ Sync</text>
 
               <rect x="356" y="90" width="154" height="48" rx="10" fill="rgba(34,197,94,0.18)" stroke="#22C55E"/>
-              <text x="433" y="111" text-anchor="middle" fill="#FFFFFF" font-size="11.5" font-weight="700">${en ? 'CN Direct LAN' : '国内直连出口'}</text>
+              <text x="433" y="111" text-anchor="middle" fill="#FFFFFF" font-size="11.5" font-weight="700">${en ? 'Direct LAN' : '本地直连出口'}</text>
               <text x="433" y="126" text-anchor="middle" fill="#86EFAC" font-size="10" font-family="ui-monospace,monospace">Root Relay / Direct</text>`;
           }
         },
@@ -2049,10 +2045,10 @@ open Apps/Qingzhou.xcodeproj</code></pre>
         }
       }
 
-      /* Copy Release Verification Snippet */
+      /* Copy Local Install Snippet */
       const copyVerifyBtn = document.getElementById('copyVerifyBtn');
       const copyVerifyLabel = document.getElementById('copyVerifyLabel');
-      const verifyCmds = 'shasum -a 256 -c SHA256SUMS.txt\nspctl -a -vvv -t install /Applications/Qingzhou.app';
+      const verifyCmds = 'cp Apps/Signing.local.xcconfig.example Apps/Signing.local.xcconfig\nsh Tools/install-app.sh';
       if (copyVerifyBtn) {
         copyVerifyBtn.addEventListener('click', function () {
           if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -2063,17 +2059,6 @@ open Apps/Qingzhou.xcodeproj</code></pre>
             copyVerifyLabel.textContent = currentLang === 'en' ? 'Copy' : '复制';
           }, 1800);
         });
-      }
-
-      /* Progressive Latest Release Tag Badge (active only on github.io) */
-      const tagBadge = document.getElementById('latestReleaseTag');
-      if (tagBadge && window.location.hostname.endsWith('github.io') && window.fetch) {
-        window.fetch('https://api.github.com/repos/qingzhou-app/qingzhou/releases/latest')
-          .then(function (r) { return r.ok ? r.json() : null; })
-          .then(function (data) {
-            if (data && data.tag_name) tagBadge.textContent = 'Latest · ' + data.tag_name;
-          })
-          .catch(function () {});
       }
     })();
   </script>

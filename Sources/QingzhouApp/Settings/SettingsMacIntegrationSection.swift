@@ -18,6 +18,7 @@ struct SettingsMacIntegrationSection: View {
                 state.showToast(L("已应用系统设置"))
             }
             autoConnectRows
+            #if QINGZHOU_ENABLE_CONTENT_FILTER
             if FeatureFlags.sourceAppLabeling {
                 Button(filterEnabled ? LocalizedStringKey("关闭来源 App 标注") : LocalizedStringKey("启用来源 App 标注")) {
                     ContentFilterManager.shared.onNeedsApproval = {
@@ -43,6 +44,7 @@ struct SettingsMacIntegrationSection: View {
                 Text("开启后「连接」页会标注每条流量来自哪个 App，需在系统设置批准网络扩展。")
                     .font(.caption2).foregroundStyle(palette.secondaryText)
             }
+            #endif
         } header: {
             JinghaiSectionHeader(title: "Mac 系统集成", systemImage: "macbook", color: palette.accent)
         }

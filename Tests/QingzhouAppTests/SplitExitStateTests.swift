@@ -172,6 +172,7 @@ final class SplitExitStateTests: XCTestCase {
 
         await state.performReapply(scope: .full)
 
+        #if QINGZHOU_DIRECT_RELEASE
         XCTAssertEqual(loaderCalls, 1)
         XCTAssertEqual(testNodeCalls, 0)
         XCTAssertEqual(configureCalls, 0)
@@ -182,6 +183,10 @@ final class SplitExitStateTests: XCTestCase {
             state.tunnelError,
             L("已开启「经 root 中继出网」，但读不到中继凭据。先安装 guard：sudo sh Tools/qingzhou-guard/install.sh")
         )
+        #else
+        XCTAssertEqual(loaderCalls, 0, "MAS 构建不得读取 root guard 凭据")
+        XCTAssertFalse((state.tunnelError ?? "").contains("sudo"), "MAS 构建不得暴露 sudo 报错文案")
+        #endif
     }
 
     func testStartTunnelAbortsFailClosedWhenGuardRelayCredentialsMissing() async {
@@ -206,6 +211,7 @@ final class SplitExitStateTests: XCTestCase {
 
         await state.startTunnel()
 
+        #if QINGZHOU_DIRECT_RELEASE
         XCTAssertEqual(loaderCalls, 1)
         XCTAssertEqual(configureCalls, 0)
         XCTAssertEqual(startCalls, 0)
@@ -214,6 +220,10 @@ final class SplitExitStateTests: XCTestCase {
             state.tunnelError,
             L("已开启「经 root 中继出网」，但读不到中继凭据。先安装 guard：sudo sh Tools/qingzhou-guard/install.sh")
         )
+        #else
+        XCTAssertEqual(loaderCalls, 0, "MAS 构建不得读取 root guard 凭据")
+        XCTAssertFalse((state.tunnelError ?? "").contains("sudo"), "MAS 构建不得暴露 sudo 报错文案")
+        #endif
     }
 
     func testSetGuardRelayEnabledWhileSplitExitVPNRunningFailsClosedWithoutCredentials() async {
@@ -240,6 +250,7 @@ final class SplitExitStateTests: XCTestCase {
         state.tunnelManager.onStartAttempt = { startCalls += 1 }
 
         state.setGuardRelayEnabled(true)
+        #if QINGZHOU_DIRECT_RELEASE
         for _ in 0..<50 where loaderCalls == 0 || state.tunnelError == nil {
             try? await Task.sleep(for: .milliseconds(10))
         }
@@ -254,6 +265,11 @@ final class SplitExitStateTests: XCTestCase {
             state.tunnelError,
             L("已开启「经 root 中继出网」，但读不到中继凭据。先安装 guard：sudo sh Tools/qingzhou-guard/install.sh")
         )
+        #else
+        try? await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(loaderCalls, 0, "MAS 构建不得读取 root guard 凭据")
+        XCTAssertFalse((state.tunnelError ?? "").contains("sudo"), "MAS 构建不得暴露 sudo 报错文案")
+        #endif
     }
 
     func testPerformReapplyAbortsWhenSplitExitMissingOrEqualWithoutDisconnecting() async {

@@ -72,6 +72,31 @@ public struct DomainDailyHistory: Codable, Sendable, Equatable {
         }
     }
 
+    /// 合并另一份增量历史（如冷启动后台解码完成时，将启动窗口内新记录的样本无损并入已加载历史）。
+    public mutating func merge(from other: DomainDailyHistory) {
+        for (dayKey, records) in other.days {
+            var dayBucket = days[dayKey] ?? [:]
+            for (domain, incoming) in records {
+                if var existing = dayBucket[domain] {
+                    existing.connectionCount += incoming.connectionCount
+                    existing.proxyCount += incoming.proxyCount
+                    existing.directCount += incoming.directCount
+                    existing.rejectCount += incoming.rejectCount
+                    existing.lastMatchedRule = DomainAnalyzer.mergedRule(
+                        existing: existing.lastMatchedRule,
+                        new: incoming.lastMatchedRule
+                    )
+                    existing.firstSeen = min(existing.firstSeen, incoming.firstSeen)
+                    existing.lastSeen = max(existing.lastSeen, incoming.lastSeen)
+                    dayBucket[domain] = existing
+                } else {
+                    dayBucket[domain] = incoming
+                }
+            }
+            days[dayKey] = dayBucket
+        }
+    }
+
     // MARK: - 滚动清理
 
     /// 只保留最近 `keepDays` 天（含今天）；解析不了的天键一并清掉。
