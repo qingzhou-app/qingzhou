@@ -17,7 +17,8 @@ public typealias PlatformImage = NSImage
 /// 生成二维码图片。失败时返回 nil（极少发生，仅当输入超过 QR 容量或尺寸非正）。
 public enum QRCode {
     #if canImport(CoreImage)
-    private static let sharedContext = CIContext()
+    /// Apple 文档明确 `CIContext` 为线程安全不可变对象；Xcode 16.4 / macOS 15.5 SDK 尚未标注 Sendable。
+    private nonisolated(unsafe) static let sharedContext = CIContext()
     #endif
 
     public static func generate(from text: String, size: CGFloat = 240) -> PlatformImage? {
