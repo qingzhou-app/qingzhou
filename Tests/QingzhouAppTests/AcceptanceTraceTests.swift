@@ -6,7 +6,6 @@ import XCTest
 final class AcceptanceTraceTests: XCTestCase {
     override func tearDown() async throws {
         AcceptanceTrace.end()
-        try await super.tearDown()
     }
 
     func testInactiveTraceDoesNotCollectAndNewRecordingClearsPreviousRun() {

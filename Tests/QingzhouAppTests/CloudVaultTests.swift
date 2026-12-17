@@ -280,14 +280,12 @@ final class CloudVaultStoreTests: XCTestCase {
     var tmpDir: URL!
 
     override func setUp() async throws {
-        try await super.setUp()
         tmpDir = URL(fileURLWithPath: NSTemporaryDirectory())
             .appendingPathComponent("vault-store-test-\(UUID().uuidString)", isDirectory: true)
     }
 
     override func tearDown() async throws {
         try? FileManager.default.removeItem(at: tmpDir)
-        try await super.tearDown()
     }
 
     func testUnavailableWhenNoContainer() async throws {
@@ -493,7 +491,6 @@ final class AppStateCloudVaultTests: XCTestCase {
     var cloudDir: URL!
 
     override func setUp() async throws {
-        try await super.setUp()
         tmpDir = URL(fileURLWithPath: NSTemporaryDirectory())
             .appendingPathComponent("vault-appstate-test-\(UUID().uuidString)", isDirectory: true)
         cloudDir = tmpDir.appendingPathComponent("cloud", isDirectory: true)
@@ -501,7 +498,6 @@ final class AppStateCloudVaultTests: XCTestCase {
 
     override func tearDown() async throws {
         try? FileManager.default.removeItem(at: tmpDir)
-        try await super.tearDown()
     }
 
     private func makeStore() -> CloudVaultStore {

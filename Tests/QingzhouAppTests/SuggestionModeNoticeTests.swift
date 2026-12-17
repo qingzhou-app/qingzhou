@@ -4,6 +4,7 @@ import QingzhouCore
 
 /// 域名分析「建议」tab 的模式提示：非规则模式下分流建议只是参考，不加说明会误导
 /// （真实验收反馈：全局模式下「国内域名走了代理」本来就是预期行为）。
+@MainActor
 final class SuggestionModeNoticeTests: XCTestCase {
 
     func testRuleModeHasNoNotice() {

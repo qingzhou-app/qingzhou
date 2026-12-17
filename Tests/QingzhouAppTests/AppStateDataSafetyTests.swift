@@ -50,7 +50,6 @@ final class AppStateDataSafetyTests: XCTestCase {
     override func tearDown() async throws {
         for directory in directories { try? FileManager.default.removeItem(at: directory) }
         directories = []
-        try await super.tearDown()
     }
 
     func testInvalidSubscriptionResponsePreservesNodesAndMetadata() async throws {

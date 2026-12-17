@@ -2,6 +2,7 @@ import XCTest
 @testable import QingzhouApp
 
 /// 连接页空态文案：按「为什么空」区分，别让开着 VPN 的用户以为开关没开。
+@MainActor
 final class ConnectionsEmptyStateTests: XCTestCase {
 
     func testFilteredOutBySearchSaysSo() {

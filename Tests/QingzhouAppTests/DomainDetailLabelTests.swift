@@ -2,6 +2,7 @@ import XCTest
 @testable import QingzhouApp
 
 /// DomainDetailView 的柱下日期标签：今天标「今天」，其余 M/d。
+@MainActor
 final class DomainDetailLabelTests: XCTestCase {
 
     private let cal: Calendar = {

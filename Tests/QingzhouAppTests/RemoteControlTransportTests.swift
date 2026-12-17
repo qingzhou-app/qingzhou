@@ -16,7 +16,6 @@ final class RemoteControlTransportTests: XCTestCase {
             try? FileManager.default.removeItem(at: dir)
         }
         tempDirs = []
-        try await super.tearDown()
     }
 
     private func makeTempPersistence() -> Persistence {

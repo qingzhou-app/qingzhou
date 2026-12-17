@@ -11,14 +11,12 @@ final class NodeScoringSelectionTests: XCTestCase {
     var tmpDir: URL!
 
     override func setUp() async throws {
-        try await super.setUp()
         tmpDir = URL(fileURLWithPath: NSTemporaryDirectory())
             .appendingPathComponent("node-scoring-test-\(UUID().uuidString)", isDirectory: true)
     }
 
     override func tearDown() async throws {
         try? FileManager.default.removeItem(at: tmpDir)
-        try await super.tearDown()
     }
 
     /// 按 host 返回固定延迟的假探针 —— 全流程测试不能真发 TCP 探测

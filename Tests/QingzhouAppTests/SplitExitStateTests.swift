@@ -26,7 +26,6 @@ final class SplitExitStateTests: XCTestCase {
     override func tearDown() async throws {
         for d in directories { try? FileManager.default.removeItem(at: d) }
         directories = []
-        try await super.tearDown()
     }
 
     private func exitNode() -> Node {

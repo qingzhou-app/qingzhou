@@ -10,14 +10,12 @@ final class DomainBackfillTests: XCTestCase {
     var tmpDir: URL!
 
     override func setUp() async throws {
-        try await super.setUp()
         tmpDir = URL(fileURLWithPath: NSTemporaryDirectory())
             .appendingPathComponent("backfill-test-\(UUID().uuidString)", isDirectory: true)
     }
 
     override func tearDown() async throws {
         try? FileManager.default.removeItem(at: tmpDir)
-        try await super.tearDown()
     }
 
     private func makeState() -> AppState {

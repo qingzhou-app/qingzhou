@@ -3,6 +3,7 @@ import XCTest
 
 /// 诊断区「上次采样」时间差的文案 —— 这行读数承担故障自诊断
 /// （秒数持续增大 = 扩展没在写；「刚刚」但数字不动 = 不可能），格式钉住。
+@MainActor
 final class SettingsDiagnosticsTests: XCTestCase {
 
     func testAgeText() {
