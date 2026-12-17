@@ -11,6 +11,11 @@ enum LoopbackSocketError: Error, Equatable {
     case invalidProtocolData
 }
 
+private func pollReadable(_ fd: Int32, timeoutMs: Int32 = 50) -> Int32 {
+    var pfd = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+    return Darwin.poll(&pfd, 1, timeoutMs)
+}
+
 final class LoopbackTCPEchoServer: @unchecked Sendable {
     private let listenFD: Int32
     let port: UInt16
@@ -55,6 +60,13 @@ final class LoopbackTCPEchoServer: @unchecked Sendable {
                 let isStopped = self.stopped
                 self.lock.unlock()
                 if isStopped { break }
+
+                let ready = pollReadable(fd, timeoutMs: 50)
+                if ready == 0 { continue }
+                if ready < 0 {
+                    if errno == EINTR { continue }
+                    break
+                }
 
                 let client = Darwin.accept(fd, nil, nil)
                 if client < 0 {
@@ -129,6 +141,7 @@ final class LoopbackTCPEchoServer: @unchecked Sendable {
         activeFDs.removeAll()
         lock.unlock()
         if !already {
+            Darwin.shutdown(listenFD, SHUT_RDWR)
             Darwin.close(listenFD)
         }
         for fd in fds {
@@ -184,6 +197,12 @@ final class LoopbackTCPFaultServer: @unchecked Sendable {
                 let done = self.stopped
                 self.lock.unlock()
                 if done { break }
+                let ready = pollReadable(sockFD, timeoutMs: 50)
+                if ready == 0 { continue }
+                if ready < 0 {
+                    if errno == EINTR { continue }
+                    break
+                }
                 let client = Darwin.accept(sockFD, nil, nil)
                 if client < 0 {
                     if errno == EINTR {
@@ -217,6 +236,7 @@ final class LoopbackTCPFaultServer: @unchecked Sendable {
         stopped = true
         lock.unlock()
         if !already {
+            Darwin.shutdown(listenFD, SHUT_RDWR)
             Darwin.close(listenFD)
         }
     }
@@ -299,6 +319,13 @@ final class LoopbackUDPStubDNS: @unchecked Sendable {
                 self.lock.unlock()
                 if done { break }
 
+                let ready = pollReadable(sockFD, timeoutMs: 50)
+                if ready == 0 { continue }
+                if ready < 0 {
+                    if errno == EINTR { continue }
+                    break
+                }
+
                 var peer = sockaddr_storage()
                 var peerLen = socklen_t(MemoryLayout<sockaddr_storage>.size)
                 let n = withUnsafeMutablePointer(to: &peer) { p in
@@ -338,6 +365,7 @@ final class LoopbackUDPStubDNS: @unchecked Sendable {
         stopped = true
         lock.unlock()
         if !already {
+            Darwin.shutdown(fd, SHUT_RDWR)
             Darwin.close(fd)
         }
     }

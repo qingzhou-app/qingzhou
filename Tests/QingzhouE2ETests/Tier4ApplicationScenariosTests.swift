@@ -326,38 +326,68 @@ final class Tier4ApplicationScenariosTests: XCTestCase {
         let controlPort = try XCTUnwrap(ports.controlPort)
 
         // 1. Concurrent SOCKS5 connections with DNS cache churn + forged TXID defense
-        await withTaskGroup(of: String?.self) { group in
+        // Run blocking BSD socket clients on a dedicated concurrent DispatchQueue rather than
+        // Swift's cooperative thread pool to avoid starving small-core CI VMs.
+        let clientQueue = DispatchQueue(label: "com.sbraveyoung.qingzhou.t4-04.clients", attributes: .concurrent)
+        let echoPort = echoServer.port
+        let forwardPort = ports.forwardPort
+        final class ErrorCollector: @unchecked Sendable {
+            private let lock = NSLock()
+            private var items: [String] = []
+            func append(_ message: String) {
+                lock.lock()
+                items.append(message)
+                lock.unlock()
+            }
+            func snapshot() -> [String] {
+                lock.lock()
+                defer { lock.unlock() }
+                return items
+            }
+        }
+        let collector = ErrorCollector()
+        let stressErrors: [String] = await withCheckedContinuation { continuation in
+            let group = DispatchGroup()
             for i in 0..<10 {
-                group.addTask {
+                group.enter()
+                clientQueue.async {
+                    defer { group.leave() }
+                    var errMsg: String?
                     do {
-                        let fd = try LoopbackIO.connectLoopback(port: ports.forwardPort, timeoutSeconds: 5)
+                        let fd = try LoopbackIO.connectLoopback(port: forwardPort, timeoutSeconds: 5)
                         defer { Darwin.close(fd) }
                         let (auth, rep) = try LoopbackIO.socks5Handshake(
                             fd: fd,
                             user: "fwd_stress",
                             pass: "fp_stress",
                             targetHost: "host-\(i).stress.example.com",
-                            targetPort: echoServer.port
+                            targetPort: echoPort
                         )
-                        guard auth == 0x00, rep == 0x00 else {
-                            return "task \(i) bad SOCKS5 status auth=\(auth) rep=\(rep)"
+                        if auth != 0x00 || rep != 0x00 {
+                            errMsg = "task \(i) bad SOCKS5 status auth=\(auth) rep=\(rep)"
+                        } else {
+                            let msg = Array("stress-msg-\(i)".utf8)
+                            try LoopbackIO.writeAll(fd, bytes: msg)
+                            Darwin.shutdown(fd, SHUT_WR)
+                            let echoed = try LoopbackIO.readAllUntilEOF(fd)
+                            if echoed != msg {
+                                errMsg = "task \(i) echo mismatch got \(echoed.count) bytes"
+                            }
                         }
-                        let msg = Array("stress-msg-\(i)".utf8)
-                        try LoopbackIO.writeAll(fd, bytes: msg)
-                        Darwin.shutdown(fd, SHUT_WR)
-                        let echoed = try LoopbackIO.readAllUntilEOF(fd)
-                        if echoed != msg {
-                            return "task \(i) echo mismatch got \(echoed.count) bytes"
-                        }
-                        return nil
                     } catch {
-                        return "task \(i) threw \(error)"
+                        errMsg = "task \(i) threw \(error)"
+                    }
+                    if let errMsg {
+                        collector.append(errMsg)
                     }
                 }
             }
-            for await errMsg in group {
-                XCTAssertNil(errMsg, errMsg ?? "")
+            group.notify(queue: clientQueue) {
+                continuation.resume(returning: collector.snapshot())
             }
+        }
+        for errMsg in stressErrors {
+            XCTFail(errMsg)
         }
         XCTAssertLessThanOrEqual(dns.cacheCount, 8)
 
