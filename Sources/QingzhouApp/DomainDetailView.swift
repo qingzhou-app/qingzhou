@@ -70,7 +70,7 @@ struct DomainDetailView: View {
         return VStack(alignment: .leading, spacing: 6) {
             if maxCount == 0 {
                 // 全 0：直说没有历史，别画一排空柱让人猜
-                Text("窗口内暂无按天历史（历史按天聚合、保留 30 天，重启后累计）")
+                Text("窗口内暂无历史记录（保留 30 天，重启后累计）")
                     .font(.caption2).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 60, alignment: .center)
             } else {

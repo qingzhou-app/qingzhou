@@ -43,7 +43,7 @@ public struct AutomationGuideView: View {
             Button {
                 openShortcutsApp()
             } label: {
-                Label("打开「快捷指令」看看", systemImage: "arrow.up.forward.app")
+                Label("打开「快捷指令」", systemImage: "arrow.up.forward.app")
             }
         } header: {
             Text("现成的动作（零配置）")
@@ -60,8 +60,6 @@ public struct AutomationGuideView: View {
             Label("“切换轻舟”", systemImage: "mic.badge.plus")
         } header: {
             Text("对 Siri 说")
-        } footer: {
-            Text("免解锁、免找图标，说一句就连。")
         }
     }
 
@@ -85,7 +83,7 @@ public struct AutomationGuideView: View {
         } header: {
             Text("配方 · 打开某 App 自动连接")
         } footer: {
-            Text("Apple 不允许任何 App 替你预装自动化（安全设计），所以这五步必须亲手点一次 —— 只需一次，之后永久生效。")
+            Text("受 iOS 系统限制，自动化需在「快捷指令」App 内手动创建一次。")
         }
     }
 

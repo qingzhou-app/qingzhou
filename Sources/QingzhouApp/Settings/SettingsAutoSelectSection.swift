@@ -151,7 +151,7 @@ struct SettingsAutoSelectSection: View {
                 } label: {
                     Label("自动化玩法指南", systemImage: "bolt.badge.automatic")
                 }
-                Text("快捷指令、Siri、小组件与按 App 自动连接教程一页看懂。")
+                Text("快捷指令、Siri、小组件与按 App 自动连接。")
                     .font(.caption2).foregroundStyle(palette.secondaryText)
             }
 

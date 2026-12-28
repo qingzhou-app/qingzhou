@@ -1,32 +1,62 @@
 # 轻舟 / Qingzhou
 
-**轻舟已过万重山。** 把你自己的节点用到极致的原生 iOS / macOS VPN 客户端，基于 [xray-core](https://github.com/XTLS/Xray-core) 与 Swift 6.0。
+**轻舟已过万重山。** 把你自己的节点用到极致的纯原生 macOS / iOS 网络分流与流量可观测客户端，基于 [xray-core](https://github.com/XTLS/Xray-core) 与 Swift 6.0。
 
-> Native iOS 17+ / macOS 14+ VPN client built with SwiftUI & xray-core — zero data collection, open-source, bring your own nodes.
+> Native macOS 14+ & iOS 17+ network routing and traffic observability client built with SwiftUI & xray-core — no Electron bloat, explainable 4D node selection, serverless E2EE remote Mac rescue, MIT open source.
 
-[![Website](https://img.shields.io/badge/website-GitHub%20Pages-0C3A63)](https://qingzhou-app.github.io/qingzhou/)
-[![Platform](https://img.shields.io/badge/platform-iOS%2017%2B%20%7C%20macOS%2014%2B-1C6CA8)]()
-[![Swift](https://img.shields.io/badge/Swift-6.0-F05138)]()
-[![Tests](https://img.shields.io/badge/tests-1%2C487%2B%20SwiftPM-15803D)]()
-[![License](https://img.shields.io/badge/license-MIT-0F5C99)](LICENSE)
+[![Website](https://img.shields.io/badge/Website-Live%20Demo-0C3A63)](https://qingzhou-app.github.io/qingzhou/)
+[![Releases](https://img.shields.io/github/v/release/qingzhou-app/qingzhou?include_prereleases&label=Release&color=0EA5E9)](https://github.com/qingzhou-app/qingzhou/releases)
+[![Platform](https://img.shields.io/badge/Platform-macOS%2014%2B%20%7C%20iOS%2017%2B-1C6CA8)](#获取与安装--installation)
+[![Swift](https://img.shields.io/badge/Swift-6.0%20Strict%20Concurrency-F05138)](Package.swift)
+[![Tests](https://img.shields.io/badge/Tests-1%2C487%2B%20SwiftPM-15803D)](Tests/)
+[![License](https://img.shields.io/badge/License-MIT-0F5C99)](LICENSE)
 
-🌐 **官方网站 / Project Site**：https://qingzhou-app.github.io/qingzhou/ · 🎬 **双端原生交互演示视频**：https://qingzhou-app.github.io/qingzhou/#showcase · 📄 **隐私政策 / Privacy**：https://qingzhou-app.github.io/qingzhou/PRIVACY
+🌐 **官方网站与交互预览**：https://qingzhou-app.github.io/qingzhou/ · 🎬 **24s 双端实机演示视频**：https://qingzhou-app.github.io/qingzhou/#showcase · 📄 **隐私政策**：https://qingzhou-app.github.io/qingzhou/PRIVACY
+
+<p align="center">
+  <a href="https://qingzhou-app.github.io/qingzhou/#showcase">
+    <img src="docs/assets/qingzhou-dual-showcase-poster.jpg" alt="轻舟 Qingzhou macOS & iOS 原生静海玻璃界面与实时流量拓扑预览" width="100%">
+  </a>
+</p>
 
 ---
 
-## 获取与源码构建 / Build from Source
+## 为什么选择轻舟 / Why Qingzhou
 
-轻舟以纯开源代码形式分发（MIT 协议）。因 Apple 系统限制 `NEPacketTunnelProvider` 网络扩展必须由付费 Apple Developer 账号签名方可在真机启用，请按以下步骤使用自己的开发团队在本地编译安装：
+大多数免费桌面代理客户端套着数百 MB 的 Electron / WebView 外壳，测速停留在容易被「假活节点」欺骗的裸 TCP/ICMP 延迟；而体验出色的 Apple 原生工具往往闭源且价格高昂。轻舟用纯 Swift 6 + SwiftUI 给出开源原生解法：
 
-1. 克隆仓库并构建本地 `LibXray.xcframework`（仅首次需要）：`./scripts/build-libxray.sh`
-2. 复制本地签名模板并填入你自己的 Apple Developer Team ID（该文件已加入 `.gitignore`，不会入库）：
-   ```bash
-   cp Apps/Signing.local.xcconfig.example Apps/Signing.local.xcconfig
-   ```
-3. 生成工程并运行校验：`brew install xcodegen && ./scripts/verify.sh`
-4. 真机安装：
-   - **macOS 14+**：执行 `sh Tools/install-app.sh` 或在 Xcode 中选择 `Qingzhou-macOS` 运行；
-   - **iOS 17+ / iPadOS 17+**：在 Xcode 中选择 `Qingzhou-iOS` 真机运行，或使用私网无线安装脚本 `sh Tools/install-ios-ota.sh`（详见 [docs/BUILD.md](docs/BUILD.md)）。
+| 维度 | Electron / WebView 跨平台壳 | 闭源商业原生工具 | **轻舟 Qingzhou** |
+|---|---|---|---|
+| **UI 与运行时开销** | 常驻多进程 WebView（数百 MB 内存） | 原生 UI，轻量 | **100% 原生 SwiftUI**；主 App 剥离 85MB Go 内核，冷启动 `< 1s` |
+| **测速与择优透明度** | 多为裸 TCP / HTTP 204 单点延迟 | 策略黑盒，难溯源 | **隧道内经代理延迟终裁** + 四维打分 + **「为什么选它」**透明拆解 |
+| **流量可观测性** | 基础连接列表与总速率 | 详细连接与抓包面板 | **60fps 踏浪波形 + 实时 DAG 路径拓扑 + 月度域名流量账本**（无节点亦可用） |
+| **跨设备断网自救** | Mac 切到死节点失联后远程无法恢复 | 无内置无中转跨网自救 | **X25519 端到端加密**（零云端中转），经 Tailscale 双逃逸远程一键救活 Mac |
+| **开源与数据主权** | 开源 | 闭源付费（$49.99+） | **MIT 全开源免费**、无账号无统计 SDK、个人 iCloud Drive 5 版本配置时光机 |
+
+---
+
+## 获取与安装 / Installation
+
+轻舟仅分发客户端程序与 MIT 开源代码，**不提供、不内置任何代理节点**（Bring Your Own Nodes）。
+
+### 方式一：macOS 14+ 安装
+
+- **预编译发行版（GitHub Releases）**：前往 [Releases 页面](https://github.com/qingzhou-app/qingzhou/releases) 查看当前可用构建（内置可选的 GitHub Releases 新版本提醒）。
+- **本地源码一键构建安装**（使用你自己的 Apple Developer 签名，自动编译、备份并安装至 `/Applications/Qingzhou.app`）：
+  ```bash
+  ./scripts/build-libxray.sh                                        # 仅首次拉取并构建 LibXray 内核（约 10 分钟）
+  cp Apps/Signing.local.xcconfig.example Apps/Signing.local.xcconfig # 填入你的 Apple Developer Team ID（已忽略不入库）
+  sh Tools/install-app.sh
+  ```
+
+### 方式二：iOS 17+ / iPadOS 17+ 源码构建
+
+因 Apple 系统限制 `NEPacketTunnelProvider` 网络扩展必须由付费 Apple Developer 账号签名方可在真机启用，iOS 端请使用自有开发者团队在本地编译安装：
+
+1. 构建 `LibXray.xcframework`（若已执行可跳过）：`./scripts/build-libxray.sh`
+2. 复制签名模板 `cp Apps/Signing.local.xcconfig.example Apps/Signing.local.xcconfig`（若已创建可跳过），填入你的 `DEVELOPMENT_TEAM`
+3. 生成 Xcode 工程并校验：`brew install xcodegen && ./scripts/verify.sh`
+4. 打开 `Apps/Qingzhou.xcodeproj` 选择 `Qingzhou-iOS` 真机运行，或使用私网无线安装脚本 `sh Tools/install-ios-ota.sh`（详见 [docs/BUILD.md](docs/BUILD.md)）。
 
 ---
 
@@ -140,9 +170,10 @@ open Apps/Qingzhou.xcodeproj
 
 ## 使用须知 / Compliance Notice
 
-- 本项目为纯开源网络协议与路由可观测客户端代码，不提供、不内置、不推荐任何代理服务器或节点服务。
+- 本项目为纯开源网络协议与路由可观测客户端代码，不提供、不内置、不推荐任何代理服务器或节点服务；**严禁在 Issues / Discussions 中讨论、推荐或求购任何节点/机场服务**。
 - 使用者须严格遵守所在地适用法律法规，仅可用于合法的网络调试、远程办公与技术研究用途。
 
-## 反馈
+## 反馈与支持 / Feedback & Support
 
-[GitHub Issues](https://github.com/qingzhou-app/qingzhou/issues)
+- 问题反馈与功能建议：[GitHub Issues](https://github.com/qingzhou-app/qingzhou/issues)（提交前请确认已对配置与日志脱敏）
+- 如果轻舟帮你告别了高内存开销或救活过远端 Mac，欢迎点亮右上角 **⭐ Star** 支持开源维护。

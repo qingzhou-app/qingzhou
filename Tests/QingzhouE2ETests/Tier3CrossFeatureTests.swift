@@ -248,11 +248,11 @@ final class Tier3CrossFeatureTests: XCTestCase {
         let catalog = try JSONDecoder().decode(Catalog.self, from: Data(contentsOf: catalogURL))
 
         let uiDiagnosticKeys = [
-            "PROCESS-NAME 仅用于本机规则模拟与命中归因，xray TUN 隧道不匹配进程名。",
-            "USER-AGENT 仅用于本机规则模拟，xray TUN 隧道无法匹配 HTTP User-Agent。",
-            "xray 隧道无单条 no-resolve 开关，规则模式全局使用 IPIfNonMatch。",
-            "「%@」需下载完整版 geo 数据后才会生效（内置精简版仅含 cn / private）",
-            "「%@」不在内置 geosite 分类白名单里，这条规则会被跳过。",
+            "隧道不按进程名分流，已跳过",
+            "隧道不按 User-Agent 分流，已跳过",
+            "需下载完整版 Geo 数据后生效",
+            "内置域名库不含此分类，已跳过",
+            "内置域名库不含分类「%@」，该规则不会生效。",
         ]
         for key in uiDiagnosticKeys {
             let entry = try XCTUnwrap(catalog.strings[key], "Missing key: \(key)")

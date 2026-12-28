@@ -69,6 +69,7 @@
   - 所有数字读数（速率、字节、延迟、倒计时、端口、版本号）必须带 `.monospaced()` 或 `.monospacedDigit()`，防止实时刷新跳动。
   - 适配四语（简体中文 / 繁体中文 / English / 日本語），禁止使用 `Text("a" + "b")` 字符串拼接（会绕过 `LocalizedStringKey` 查表）。
   - 列表行主名称须限制 `.lineLimit(1)` 并为右侧关键状态胶囊附加 `.layoutPriority(1)`。
+  - **文案零废话纪律**：所有界面与官网文案须遵守 `AGENTS.md` §7「产品界面零废话铁律」（禁布局/交互自白、禁默认机制与合规自夸、禁内部研发黑话、禁负面约束与墓碑文案、执行删字检验），改动后须通过 `python3 scripts/check-ui-copy.py` 校验。
 
 ---
 

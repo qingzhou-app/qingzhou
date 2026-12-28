@@ -148,7 +148,7 @@ public struct DomainAnalysisView: View {
                         Section {
                             ForEach(newToday.prefix(8)) { domainRow($0) }
                             if newToday.count > 8 {
-                                Text("… 还有 \(newToday.count - 8) 个（按连接次数排序，仅显示前 8）")
+                                Text("还有 \(newToday.count - 8) 个域名")
                                     .font(.caption2).foregroundStyle(.tertiary)
                             }
                         } header: {
@@ -161,7 +161,7 @@ public struct DomainAnalysisView: View {
                             .textCase(nil)
                         }
                     }
-                    Section("按连接次数排序 · \(stats.count) 个域名") {
+                    Section("\(stats.count) 个域名") {
                         ForEach(stats) { domainRow($0) }
                     }
                 }
@@ -179,7 +179,7 @@ public struct DomainAnalysisView: View {
                             ForEach(d.domains.prefix(8)) { domainRow($0) }
                             // 只展示 top 8，剩余的说明白 —— 否则行数和 header 的域名数对不上
                             if d.domains.count > 8 {
-                                Text("… 还有 \(d.domains.count - 8) 个域名（按连接次数排序，仅显示前 8）")
+                                Text("还有 \(d.domains.count - 8) 个域名")
                                     .font(.caption2).foregroundStyle(.tertiary)
                             }
                         } header: { dailyHeader(d, searching: searching) }
@@ -357,7 +357,7 @@ public struct DomainAnalysisView: View {
             ForEach(a.domains) { domainRow($0) }
             // 只展示 top N，剩余的说明白 —— 否则行数和 header 的次数对不上
             if a.totalDomainCount > a.domains.count {
-                Text("… 还有 \(a.totalDomainCount - a.domains.count) 个域名（按连接次数排序，仅显示前 \(a.domains.count)）")
+                Text("还有 \(a.totalDomainCount - a.domains.count) 个域名")
                     .font(.caption2).foregroundStyle(.tertiary)
             }
         } header: {

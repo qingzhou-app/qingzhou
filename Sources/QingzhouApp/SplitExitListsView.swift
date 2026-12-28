@@ -61,7 +61,7 @@ struct SplitExitListsView: View {
                         LabeledContent("域名",
                                        value: L("\(lists.domains.count) / 源 \(effectiveSource)"))
                         if lists.deduplicatedDomainCount > 0 {
-                            LabeledContent("geosite:cn 已去重",
+                            LabeledContent("内置国内域名去重",
                                            value: String(lists.deduplicatedDomainCount))
                         }
                         LabeledContent("网段",
@@ -70,7 +70,7 @@ struct SplitExitListsView: View {
                 } header: {
                     Text("来源")
                 } footer: {
-                    Text("「实收 / 源」不相等说明按内存预算抽样过；未注入的部分仍由内置 geosite:cn / geoip:cn 兜底。")
+                    Text("条目超出隧道内存上限时会精简载入，其余国内域名与 IP 仍由内置规则匹配。")
                 }
 
                 Section {

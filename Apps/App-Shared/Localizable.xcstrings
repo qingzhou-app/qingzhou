@@ -231,6 +231,29 @@
         }
       }
     },
+    "%lld 个域名": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld domains"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 件のドメイン"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 個網域"
+          }
+        }
+      }
+    },
     "%lld 个域名 · 代理 %lld / 直连 %lld / 拒绝 %lld 次": {
       "extractionState": "manual",
       "localizations": {
@@ -806,29 +829,6 @@
         }
       }
     },
-    "Apple 不允许任何 App 替你预装自动化（安全设计），所以这五步必须亲手点一次 —— 只需一次，之后永久生效。": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple doesn't allow any app to pre-install automations for you (a security design), so these five steps must be tapped once by hand — once only, then it works forever."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple はどの App にも自動化を事前インストールさせません（セキュリティ上の設計）。そのため、この 5 ステップは一度だけ手動で行う必要があります —— 一度きりで、以降はずっと有効です。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple 不允許任何 App 替你預先安裝自動化（安全設計），所以這五步必須親手點一次 —— 只需一次，之後永久生效。"
-          }
-        }
-      }
-    },
     "FINAL（兜底）": {
       "extractionState": "manual",
       "localizations": {
@@ -1197,6 +1197,29 @@
         }
       }
     },
+    "Mac 已开启分流方案，代理模式已固定为规则": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Split-Exit is enabled on Mac; proxy mode is locked to Rule."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac でスプリット出口が有効なため、プロキシモードはルールに固定されています。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac 已開啟分流方案，代理模式已固定為規則。"
+          }
+        }
+      }
+    },
     "Mac 已开启分流方案，已禁用自动择优": {
       "extractionState": "manual",
       "localizations": {
@@ -1216,29 +1239,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mac 已開啟分流方案，已停用自動擇優。"
-          }
-        }
-      }
-    },
-    "Mac 已开启分流方案，当前仅支持规则代理模式": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Split-Exit is enabled on Mac; only Rule proxy mode is supported."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mac でスプリット出口が有効なため、現在はルールモードのみ対応しています。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mac 已開啟分流方案，目前僅支援規則代理模式。"
           }
         }
       }
@@ -1377,29 +1377,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mac 隧道異常"
-          }
-        }
-      }
-    },
-    "PROCESS-NAME 仅用于本机规则模拟与命中归因，xray TUN 隧道不匹配进程名。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "PROCESS-NAME is used only for local rule simulation and hit attribution; the xray TUN tunnel does not match process names."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "PROCESS-NAME はローカルのルールシミュレーションとヒット帰属にのみ使用され、xray TUN トンネルではプロセス名を照合しません。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "PROCESS-NAME 僅用於本機規則模擬與命中歸因，xray TUN 通道不匹配程序名稱。"
           }
         }
       }
@@ -1797,29 +1774,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "URL 無效（需以 http:// 或 https:// 開頭）"
-          }
-        }
-      }
-    },
-    "USER-AGENT 仅用于本机规则模拟，xray TUN 隧道无法匹配 HTTP User-Agent。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "USER-AGENT is used only for local rule simulation; the xray TUN tunnel cannot match HTTP User-Agent headers."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "USER-AGENT はローカルのルールシミュレーションにのみ使用され、xray TUN トンネルでは HTTP User-Agent を照合できません。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "USER-AGENT 僅用於本機規則模擬，xray TUN 通道無法匹配 HTTP User-Agent。"
           }
         }
       }
@@ -2330,29 +2284,6 @@
         }
       }
     },
-    "geosite:cn 已去重": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deduplicated by geosite:cn"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "geosite:cn で重複除外"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "geosite:cn 已去重"
-          }
-        }
-      }
-    },
     "geosite:cn（内置国内域名直连）": {
       "extractionState": "manual",
       "localizations": {
@@ -2606,29 +2537,6 @@
         }
       }
     },
-    "no-resolve（不触发本地 DNS 解析）": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "no-resolve (do not trigger local DNS resolution)"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "no-resolve（ローカル DNS 解決を行わない）"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "no-resolve（不觸發本機 DNS 解析）"
-          }
-        }
-      }
-    },
     "permission denied —— macOS 拒绝写入 VPN 配置。最常见原因：\n1. app 是 ad-hoc 签名（用 install.sh 装的）。改用 Xcode ⌘R 启动；\n2. 「系统设置 → 隐私与安全性」最下面有「VPN 配置已被阻止」红字，点「允许」；\n3. 你没在弹出的「允许 VPN 配置」密码框里输入 Mac 登录密码。": {
       "extractionState": "manual",
       "localizations": {
@@ -2694,29 +2602,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "v2fly 官方"
-          }
-        }
-      }
-    },
-    "xray 隧道无单条 no-resolve 开关，规则模式全局使用 IPIfNonMatch。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "xray-core has no per-rule no-resolve flag; Rule mode uses global domainStrategy IPIfNonMatch."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "xray-core にはルール単位の no-resolve フラグがなく、ルールモードでは全体で domainStrategy IPIfNonMatch を使用します。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "xray 通道無單條 no-resolve 開關，規則模式全域使用 IPIfNonMatch。"
           }
         }
       }
@@ -2859,75 +2744,6 @@
         }
       }
     },
-    "… 还有 %lld 个域名（按连接次数排序，仅显示前 %lld）": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "… %lld more domains (sorted by connections, showing top %lld)"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "… 他 %lld 個のドメイン（接続回数順、上位 %lld 件のみ表示）"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "… 還有 %lld 個網域（按連線次數排序，僅顯示前 %lld）"
-          }
-        }
-      }
-    },
-    "… 还有 %lld 个域名（按连接次数排序，仅显示前 8）": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "… %lld more domains (sorted by connections, showing top 8)"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "… 他 %lld 個のドメイン（接続回数順、上位 8 件のみ表示）"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "… 還有 %lld 個網域（按連線次數排序，僅顯示前 8）"
-          }
-        }
-      }
-    },
-    "… 还有 %lld 个（按连接次数排序，仅显示前 8）": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "… %lld more (sorted by connections, showing top 8)"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "… 他 %lld 件（接続回数順、上位 8 件のみ表示）"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "… 還有 %lld 個（按連線次數排序，僅顯示前 8）"
-          }
-        }
-      }
-    },
     "✓ 已选中": {
       "extractionState": "manual",
       "localizations": {
@@ -2974,29 +2790,6 @@
         }
       }
     },
-    "「%@」不在内置 geosite 分类白名单里，这条规则会被跳过。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "\"%@\" is not in the built-in geosite category whitelist; this rule will be skipped."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「%@」は組み込み geosite カテゴリ許可リストにないため、このルールはスキップされます。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「%@」不在內建 geosite 分類白名單裡，這條規則會被跳過。"
-          }
-        }
-      }
-    },
     "「%@」不是域名，无法生成域名规则": {
       "extractionState": "manual",
       "localizations": {
@@ -3020,25 +2813,24 @@
         }
       }
     },
-    "「%@」需下载完整版 geo 数据后才会生效（内置精简版仅含 cn / private）": {
-      "extractionState": "manual",
+    "「%@」需下载完整版 Geo 数据后生效（内置精简版涵盖 cn / private）": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "\"%@\" takes effect only after you download the full geo data (the built-in lite version includes only cn / private)"
+            "value": "'%@' requires the full Geo data download (built-in lite data covers cn / private)"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "「%@」は完全版の geo データをダウンロードして初めて有効になります（内蔵の簡易版は cn / private のみ）"
+            "value": "「%@」には完全版 Geo データのダウンロードが必要です（内蔵の簡易版は cn / private を収録）"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "「%@」需下載完整版 geo 資料後才會生效（內建精簡版僅含 cn / private）"
+            "value": "「%@」需下載完整版 Geo 資料後生效（內建精簡版涵蓋 cn / private）"
           }
         }
       }
@@ -3062,29 +2854,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "「如果」裡放「開啟輕舟」→ 完成"
-          }
-        }
-      }
-    },
-    "「实收 / 源」不相等说明按内存预算抽样过；未注入的部分仍由内置 geosite:cn / geoip:cn 兜底。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "When loaded/source counts differ, entries were sampled to stay within the memory budget; remaining entries are still covered by built-in geosite:cn and geoip:cn."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「取得数 / 元数」が異なる場合はメモリ上限に合わせてサンプリングされています。未注入分も組み込み geosite:cn / geoip:cn で補完されます。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「實收 / 來源」不相等說明已依記憶體預算抽樣；未注入的部分仍由內建 geosite:cn / geoip:cn 兜底。"
           }
         }
       }
@@ -3687,29 +3456,6 @@
         }
       }
     },
-    "不在内置 geosite 分类白名单里，xray 隧道将跳过此规则": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not in built-in geosite whitelist; skipped in xray tunnel"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "組み込み geosite 許可リストにないため xray トンネルではスキップされます"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "不在內建 geosite 分類白名單裡，xray 通道將跳過此規則"
-          }
-        }
-      }
-    },
     "不支持的配对协议版本，请更新轻舟后重试。": {
       "extractionState": "manual",
       "localizations": {
@@ -4193,98 +3939,6 @@
         }
       }
     },
-    "仅显示「%@」类连接": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Showing only %@ connections"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ の接続のみ表示"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "僅顯示「%@」類連線"
-          }
-        }
-      }
-    },
-    "仅本机规则模拟生效，xray TUN 隧道不匹配 User-Agent": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Local rule simulation only; xray TUN tunnel does not match User-Agent"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ローカルルール模擬のみ有効（xray TUN トンネルは User-Agent 非対応）"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "僅本機規則模擬生效，xray TUN 通道不匹配 User-Agent"
-          }
-        }
-      }
-    },
-    "仅本机规则模拟生效，xray TUN 隧道不匹配进程名": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Local rule simulation only; xray TUN tunnel does not match process names"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ローカルルール模擬のみ有効（xray TUN トンネルはプロセス名非対応）"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "僅本機規則模擬生效，xray TUN 通道不匹配程序名稱"
-          }
-        }
-      }
-    },
-    "仅统计这台设备经过轻舟的流量；搜索不改变上方总量。": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only traffic through Qingzhou on this device is counted. Search does not change the totals above."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "このデバイスでQingzhouを経由した通信量のみを集計します。検索しても上の合計は変わりません。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "僅統計這台裝置經過輕舟的流量；搜尋不改變上方總量。"
-          }
-        }
-      }
-    },
     "仅走跳板": {
       "extractionState": "manual",
       "localizations": {
@@ -4373,29 +4027,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "從剪貼簿貼上"
-          }
-        }
-      }
-    },
-    "从此版本开始记录日度流量，无法从月度总量补回历史每日用量。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Daily traffic is recorded from this version onward. Historical daily usage cannot be reconstructed from monthly totals."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "日次通信量はこのバージョンから記録されます。月次合計から過去の日別使用量を復元することはできません。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "從此版本開始記錄每日流量，無法從月度總量補回歷史每日用量。"
           }
         }
       }
@@ -4603,29 +4234,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "代理鏈路測試失敗"
-          }
-        }
-      }
-    },
-    "以下命令需要 root（sudo）。App 无法代替你敲密码，请点「复制」后到终端粘贴执行。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The commands below require root (sudo). The app cannot enter your password; click Copy and run in Terminal."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "以下のコマンドには root 権限（sudo）が必要です。アプリはパスワードを入力できないため、「コピー」してターミナルで実行してください。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "以下命令需要 root（sudo）。App 無法代替你輸入密碼，請點「複製」後到終端機貼上執行。"
           }
         }
       }
@@ -5044,29 +4652,6 @@
         }
       }
     },
-    "允许已配对的 iPhone 在局域网或 Tailscale 下远程控制本机 VPN": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Allow paired iPhones to control this Mac's VPN over LAN or Tailscale."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ペアリング済みの iPhone から LAN または Tailscale 経由で Mac の VPN を操作できます。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "允許已配對的 iPhone 在區域網路或 Tailscale 下遠端控制本機 VPN。"
-          }
-        }
-      }
-    },
     "允许已配对的 iPhone 远程控制本机 VPN": {
       "extractionState": "manual",
       "localizations": {
@@ -5161,29 +4746,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "請先新增節點或訂閱"
-          }
-        }
-      }
-    },
-    "免解锁、免找图标，说一句就连。": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No unlocking, no icon hunting — one sentence and you're connected."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ロック解除もアイコン探しも不要 —— ひと言で接続。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "免解鎖、免找圖示，說一句就連。"
           }
         }
       }
@@ -5901,25 +5463,92 @@
         }
       }
     },
-    "内置 geo 数据为精简版，GEOIP 仅支持 cn 与 private；其他国家码需下载完整版。": {
-      "extractionState": "manual",
+    "内置国内域名去重": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The built-in geo data is the lite version; GEOIP supports only cn and private. Other country codes require the full version."
+            "value": "Built-in China domain deduplicated"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "内蔵の geo データは簡易版です。GEOIP は cn と private のみ対応します。その他の国コードには完全版が必要です。"
+            "value": "内蔵の国内ドメインで重複除外"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "內建 geo 資料為精簡版，GEOIP 僅支援 cn 與 private；其他國家碼需下載完整版。"
+            "value": "內建國內網域去重"
+          }
+        }
+      }
+    },
+    "内置域名库不含分类「%@」，该规则不会生效。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Category \"%@\" is missing from the built-in domain database; this rule will not take effect."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内蔵ドメインデータベースにカテゴリ「%@」がないため、このルールは有効になりません。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "內建網域庫不含分類「%@」，該規則不會生效。"
+          }
+        }
+      }
+    },
+    "内置域名库不含此分类，已跳过": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Category missing from built-in domain database; skipped"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内蔵ドメインデータベースにないカテゴリのためスキップしました"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "內建網域庫不含此分類，已跳過"
+          }
+        }
+      }
+    },
+    "内置精简版 Geo 数据涵盖 cn 与 private；其他国家/地区码需下载完整版。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Built-in lite Geo data covers cn and private; download the full edition for other country or region codes."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内蔵の簡易版 Geo データは cn と private を収録しています。その他の国/地域コードは完全版をダウンロードしてください。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "內建精簡版 Geo 資料涵蓋 cn 與 private；其他國家/地區碼需下載完整版。"
           }
         }
       }
@@ -6311,29 +5940,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "分流方案已固定為規則模式"
-          }
-        }
-      }
-    },
-    "分流方案开启时仅支持规则代理模式": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only Rule mode is supported while Split-Exit is enabled"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "振り分け機能オン時はルールモードのみ対応しています"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "分流方案開啟時僅支援規則代理模式"
           }
         }
       }
@@ -7477,6 +7083,28 @@
         }
       }
     },
+    "原生加密代理客户端": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Native encrypted proxy client"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ネイティブ暗号化プロキシクライアント"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原生加密代理用戶端"
+          }
+        }
+      }
+    },
     "去快捷指令创建": {
       "extractionState": "stale",
       "localizations": {
@@ -7857,6 +7485,29 @@
         }
       }
     },
+    "受 iOS 系统限制，自动化需在「快捷指令」App 内手动创建一次。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Due to iOS restrictions, automations must be created once manually in the Shortcuts app."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS の制限により、オートメーションは「ショートカット」App 内で一度手動作成する必要があります。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "受 iOS 系統限制，自動化需在「捷徑」App 內手動建立一次。"
+          }
+        }
+      }
+    },
     "只刷新延迟数据，不会自动切换当前节点。": {
       "extractionState": "manual",
       "localizations": {
@@ -7991,6 +7642,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "右上 + → 「App」"
+          }
+        }
+      }
+    },
+    "各维度权重由「设置 → 择优偏好」决定；最近一次实际择优记录见节点页。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimension weights follow Settings → Selection preference; the latest selection record is on the Nodes page."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "各項目の重みは「設定 → 選択の優先」に従います。直近の選択記録はノードページで確認できます。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "各維度權重由「設定 → 擇優偏好」決定；最近一次實際擇優記錄見節點頁。"
           }
         }
       }
@@ -8175,29 +7849,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "名稱（選填）"
-          }
-        }
-      }
-    },
-    "含 no-resolve（xray 隧道无单条开关，规则模式按 IPIfNonMatch 处理）": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Includes no-resolve (xray has no per-rule flag; Rule mode uses global IPIfNonMatch)"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "no-resolve 指定あり（xray はルール個別指定非対応・IPIfNonMatch で処理）"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "含 no-resolve（xray 通道無單條開關，規則模式依 IPIfNonMatch 處理）"
           }
         }
       }
@@ -8547,25 +8198,24 @@
         }
       }
     },
-    "国内名单尚未下载，当前只用内置 geosite/geoip": {
-      "extractionState": "manual",
+    "国内名单尚未下载，当前使用内置国内规则": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Domestic lists not downloaded yet; using built-in geosite/geoip only"
+            "value": "Domestic lists not downloaded yet; using built-in China routing rules"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "国内リスト未取得のため組み込み geosite/geoip のみ使用中"
+            "value": "国内リスト未取得のため内蔵の国内ルールを使用中"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "國內名單尚未下載，目前只用內建 geosite/geoip"
+            "value": "國內名單尚未下載，目前使用內建國內規則"
           }
         }
       }
@@ -9076,29 +8726,6 @@
         }
       }
     },
-    "基于 Xray-core 的原生加密代理客户端": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Native encrypted proxy client powered by Xray-core"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Xray-core 搭載のネイティブプロキシクライアント"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "基於 Xray-core 的原生加密代理用戶端"
-          }
-        }
-      }
-    },
     "基本": {
       "extractionState": "manual",
       "localizations": {
@@ -9444,25 +9071,25 @@
         }
       }
     },
-    "大量连接仅显示 IP": {
+    "大量连接为纯 IP": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Many Connections Show Only IPs"
+            "value": "Many connections use bare IPs"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "多くの接続が IP のみ表示"
+            "value": "多くの接続が IP のみです"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "大量連線僅顯示 IP"
+            "value": "大量連線為純 IP"
           }
         }
       }
@@ -9555,29 +9182,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "安裝 guard（只裝不攔）"
-          }
-        }
-      }
-    },
-    "安装此版本并重新开启 VPN 后开始记录，无法补回此前的域名流量。": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recording starts after installing this version and restarting the VPN. Earlier domain traffic cannot be recovered."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "このバージョンをインストールしてVPNを再起動すると記録が始まります。それ以前のドメイン通信量は復元できません。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "安裝此版本並重新開啟 VPN 後開始記錄，無法補回此前的網域流量。"
           }
         }
       }
@@ -10400,6 +10004,29 @@
         }
       }
     },
+    "尚未下载国内名单，请先更新名单。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Domestic lists have not been downloaded yet. Update lists first."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "国内リストが未ダウンロードです。先にリストを更新してください。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未下載國內名單，請先更新名單。"
+          }
+        }
+      }
+    },
     "尚未加载远程规则": {
       "extractionState": "manual",
       "localizations": {
@@ -11044,25 +10671,24 @@
         }
       }
     },
-    "已启用完整版 geo 数据，支持全部国家/地区码。": {
-      "extractionState": "manual",
+    "已启用完整版 Geo 数据，支持全部国家/地区码。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Full geo data is enabled; all country and region codes are supported."
+            "value": "Full Geo data is active; all country and region codes are available."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "完全版の geo データを有効にしました。すべての国/地域コードに対応します。"
+            "value": "完全版 Geo データが有効です。すべての国/地域コードを利用できます。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已啟用完整版 geo 資料，支援全部國家/地區碼。"
+            "value": "已啟用完整版 Geo 資料，支援全部國家/地區碼。"
           }
         }
       }
@@ -11247,29 +10873,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已匯出 %lld 個網域：%@"
-          }
-        }
-      }
-    },
-    "已展示前 200 条，共 %lld 条匹配。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Showing the first 200 of %lld matching rules."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "一致した %lld 件のうち、最初の 200 件を表示しています。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已顯示前 200 條，共 %lld 條符合。"
           }
         }
       }
@@ -12200,29 +11803,6 @@
         }
       }
     },
-    "建议保持「自动」：仅 Hysteria2 / WireGuard 等原生 UDP 节点尝试 HTTP/3，其余走稳定 TCP。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recommended \"Auto\": only native UDP nodes such as Hysteria2 and WireGuard try HTTP/3; others stay on stable TCP."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「自動」を推奨：Hysteria2 や WireGuard などのネイティブ UDP ノードのみ HTTP/3 を試し、その他は安定した TCP を使用します。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "建議保持「自動」：僅 Hysteria2 / WireGuard 等原生 UDP 節點嘗試 HTTP/3，其餘走穩定 TCP。"
-          }
-        }
-      }
-    },
     "建议保持「自动」：仅 Hysteria2 节点尝试 HTTP/3，其余走稳定 TCP。": {
       "extractionState": "manual",
       "localizations": {
@@ -12269,25 +11849,25 @@
         }
       }
     },
-    "开启 VPN 后开始记录本次流量；重新开启隧道会开始新一轮，重开主 App 不清零。": {
+    "开启 VPN 后开始记录本次会话的域名流量。": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start VPN to record this session. Restarting the tunnel begins a new session; reopening the app does not reset it."
+            "value": "Turn on VPN to start recording domain traffic for this session."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "VPNを開始するとこのセッションの記録が始まります。トンネルを再起動すると新しいセッションになり、アプリを再起動してもリセットされません。"
+            "value": "VPN をオンにすると、このセッションのドメイントラフィックを記録します。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "開啟 VPN 後開始記錄本次流量；重新開啟通道會開始新一輪，重開主 App 不歸零。"
+            "value": "開啟 VPN 後開始記錄本次工作階段的網域流量。"
           }
         }
       }
@@ -12311,6 +11891,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "開啟 VPN 後，這裡會顯示真實的存取記錄。"
+          }
+        }
+      }
+    },
+    "开启 VPN 并产生流量后，这里会按天汇总域名用量。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daily domain usage appears here after VPN traffic is recorded."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VPN トラフィックが記録されると、日別のドメイン使用量がここに表示されます。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟 VPN 並產生流量後，這裡會按天彙總網域用量。"
+          }
+        }
+      }
+    },
+    "开启 VPN 并产生流量后，这里会按月汇总域名用量。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monthly domain usage appears here after VPN traffic is recorded."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VPN トラフィックが記録されると、月別のドメイン使用量がここに表示されます。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟 VPN 並產生流量後，這裡會按月彙總網域用量。"
           }
         }
       }
@@ -12453,52 +12079,6 @@
         }
       }
     },
-    "开启后后台通过 DoH 查询访问域名的 A/AAAA 记录以标注仅 IPv6 站点，默认关闭。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "When enabled, probes A/AAAA records via DoH in the background to badge IPv6-only sites (off by default)."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "有効にすると、バックグラウンドで DoH により A/AAAA レコードを照会し IPv6 専用サイトにバッジを表示します（既定オフ）。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "開啟後會在背景透過 DoH 查詢造訪網域的 A/AAAA 記錄以標註僅 IPv6 站點，預設關閉。"
-          }
-        }
-      }
-    },
-    "开启后将在启动时自动检查 GitHub Releases 是否有新版本。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Automatically check GitHub Releases for new versions on launch."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "有効にすると起動時に GitHub Releases の新バージョンを自動確認します。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "開啟後將在啟動時自動檢查 GitHub Releases 是否有新版本。"
-          }
-        }
-      }
-    },
     "开启后按地区偏好与综合评分自动择优。正常切换需连续两轮领先；若希望保留手选节点，请关闭自动择优。": {
       "extractionState": "manual",
       "localizations": {
@@ -12541,29 +12121,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "開啟後這裡會按 App 分組顯示各自存取的網域與連線次數。\n入口：設定 → macOS 整合 → 啟用來源 App 標註（首次需在系統設定批准擴充功能）。"
-          }
-        }
-      }
-    },
-    "开启后通过 DoH 检查域名 A/AAAA 记录并标注「仅 IPv6」站点，默认关闭。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Checks A/AAAA records via DoH to badge IPv6-only domains; off by default."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "DoH で A/AAAA レコードを確認し「IPv6専用」サイトを標記します（既定オフ）。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "開啟後透過 DoH 檢查網域 A/AAAA 記錄並標註「僅 IPv6」站點，預設關閉。"
           }
         }
       }
@@ -13086,29 +12643,6 @@
         }
       }
     },
-    "当前节点疑似故障（代理上行还在发、下行却没有回流）时发通知提醒你，首页显示一键「切换到最优节点」。开启后会请求通知权限。只提醒不自动切换，不影响正常上网。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "When the current node appears to be down (the proxy is still sending but nothing comes back), you get a notification and a one-tap 'Switch to best node' banner on the home screen. Turning this on requests notification permission. It only alerts — it never switches automatically — and doesn't affect normal browsing."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "現在のノードに障害の疑い（プロキシは送信中なのに受信がない）があるとき、通知でお知らせし、ホーム画面にワンタップの「最適なノードに切り替え」バナーを表示します。オンにすると通知の許可を求めます。通知するだけで自動切り替えはせず、通常の通信には影響しません。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "目前節點疑似故障（代理上行還在發、下行卻沒有回流）時發通知提醒你，首頁顯示一鍵「切換到最優節點」。開啟後會請求通知權限。只提醒不自動切換，不影響正常上網。"
-          }
-        }
-      }
-    },
     "当前节点：%@": {
       "extractionState": "manual",
       "localizations": {
@@ -13454,48 +12988,25 @@
         }
       }
     },
-    "快捷指令 / Siri / 打开某 App 自动连 / 小组件 —— 全部配方一页看懂。": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shortcuts / Siri / auto-connect on app launch / widgets — every recipe on one page."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ショートカット / Siri / App 起動時の自動接続 / ウィジェット —— すべてのレシピを 1 ページで。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "捷徑 / Siri / 打開某 App 自動連 / 小工具 —— 全部配方一頁看懂。"
-          }
-        }
-      }
-    },
-    "快捷指令、Siri、小组件与按 App 自动连接教程一页看懂。": {
+    "快捷指令、Siri、小组件与按 App 自动连接。": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "One-page guide for Shortcuts, Siri, Widgets, and app-triggered connections."
+            "value": "Shortcuts, Siri, widgets, and app-triggered auto-connect."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ショートカット・Siri・ウィジェット・アプリ連動のガイドをまとめて確認できます。"
+            "value": "ショートカット、Siri、ウィジェット、App 連動の自動接続。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "捷徑、Siri、小工具與依 App 自動連線教學一頁看懂。"
+            "value": "捷徑、Siri、小工具與按 App 自動連線。"
           }
         }
       }
@@ -13805,25 +13316,25 @@
         }
       }
     },
-    "所选 App 启动时自动连接，全部退出后自动断开（不影响手动开启的 VPN）。": {
+    "所选 App 启动时自动连接，全部退出后仅断开自动建立的连接。": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connects when a selected app opens and disconnects when all quit (keeps manual sessions)."
+            "value": "Connects when any selected app launches and disconnects only auto-started sessions once all quit."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "選択アプリの起動で接続し、全終了で切断します（手動接続には影響しません）。"
+            "value": "選択した App の起動時に自動接続し、すべて終了すると自動開始した接続のみ切断します。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "所選 App 啟動時自動連線，全部結束後自動中斷（不影響手動開啟的 VPN）。"
+            "value": "所選 App 啟動時自動連線，全部退出後僅中斷自動建立的連線。"
           }
         }
       }
@@ -13874,6 +13385,29 @@
         }
       }
     },
+    "打开「快捷指令」": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Shortcuts"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「ショートカット」を開く"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟「捷徑」"
+          }
+        }
+      }
+    },
     "打开「快捷指令」App → 底部「自动化」标签": {
       "extractionState": "stale",
       "localizations": {
@@ -13893,29 +13427,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "打開「捷徑」App → 底部「自動化」標籤"
-          }
-        }
-      }
-    },
-    "打开「快捷指令」看看": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open Shortcuts to Take a Look"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「ショートカット」を開いてみる"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打開「捷徑」看看"
           }
         }
       }
@@ -14656,48 +14167,25 @@
         }
       }
     },
-    "按主域名合并，保留最近 6 个月，仅存本机，不参与云同步。无法识别域名或超出记录上限的流量仍计入总量。": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Traffic is grouped by parent domain and kept locally for 6 months, without cloud sync. Unidentified domains and traffic beyond the record limit still count toward the totals."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "通信量は親ドメインごとに集計し、端末内に6か月間保存します（iCloud同期対象外）。不明なドメインや上限超過分も合計に含まれます。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "依主網域合併，保留最近 6 個月，僅存本機，不參與雲端同步。無法識別網域或超出記錄上限的流量仍計入總量。"
-          }
-        }
-      }
-    },
-    "按主域名合并，日度保留最近 31 天，月度保留最近 6 个月，仅存本机，不参与云同步。无法识别域名或超出记录上限的流量仍计入总量。": {
+    "按主域名合并，日度保留最近 31 天，月度保留最近 6 个月。无法识别域名或超出记录上限的流量仍计入总量。": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Grouped by base domain. Keeps 31 days and 6 months locally, without cloud sync. Unknown and overflow domains remain included in totals."
+            "value": "Grouped by base domain. Keeps the last 31 days and 6 months. Unidentified and overflow traffic still counts toward totals."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "親ドメインごとに集計し、日次は31日分、月次は6か月分を端末内にのみ保存します（iCloud同期対象外）。不明なドメインや上限超過分も合計に含まれます。"
+            "value": "ベースドメイン単位で集計し、日別は直近31日、月別は直近6か月を保持します。識別不能・上限超過分も合計に含まれます。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "依主網域合併，每日保留最近 31 天，每月保留最近 6 個月，僅存本機，不參與雲端同步。無法識別網域或超出記錄上限的流量仍計入總量。"
+            "value": "按主網域合併，日度保留最近 31 天，月度保留最近 6 個月。無法識別網域或超出記錄上限的流量仍計入總量。"
           }
         }
       }
@@ -14859,29 +14347,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "依路由（全部/直連/代理/拒絕）篩選，並可隱藏純 IP / DNS 查詢；離開頁面自動復原"
-          }
-        }
-      }
-    },
-    "按连接次数排序 · %lld 个域名": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sorted by connections · %lld domains"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "接続回数順 · %lld 個のドメイン"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "按連線次數排序 · %lld 個網域"
           }
         }
       }
@@ -15231,29 +14696,6 @@
         }
       }
     },
-    "推荐「规则代理」：国内直连、海外走节点。整机经虚拟网卡自动转发，无需设置系统代理。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rule mode is recommended: domestic direct, others via proxy. System TUN handles all traffic automatically."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「ルール」推奨：国内直通・海外プロキシ。TUN が全通信を処理するためシステムプロキシ設定は不要です。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "推薦「規則代理」：國內直連、海外走節點。整機經虛擬網卡自動轉發，無需設定系統代理。"
-          }
-        }
-      }
-    },
     "搜索 Mac 节点…": {
       "extractionState": "manual",
       "localizations": {
@@ -15480,29 +14922,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "支援：trojan:// / ss:// / vmess:// / vless:// / hysteria2:// 連結（多行），或整段 Clash / Mihomo YAML 設定。"
-          }
-        }
-      }
-    },
-    "改善 YouTube 等站点兼容性（默认开启）": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Improves compatibility with sites like YouTube (on by default)"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "YouTube などのサイトとの互換性を改善します（デフォルトでオン）"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "改善 YouTube 等網站相容性（預設開啟）"
           }
         }
       }
@@ -16423,29 +15842,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "普通測速是裝置對節點伺服器發起 TCP 交握，只說明到伺服器的路徑能否建立連線，不能驗證代理憑證和出口。每輪做三次，取成功樣本中位數。\n\n經代理延遲是在 VPN 執行時攜帶完整協定，透過該節點存取探測站點的耗時，包含交握和出口路徑。預設目標是 Cloudflare，也可使用設定的目標或常用網域。UDP 節點使用代理實測，不做 TCP 交握。\n\n代理探測失敗可能來自節點、目標站點、目前網路或擴充功能資源限制。單次失敗不能判定節點永久失效，也不能證明所有網站都無法存取。"
-          }
-        }
-      }
-    },
-    "普通测速（无图标的数字）是设备直接对节点服务器握手一次，只说明「节点离你近不近、活着没」——密码错误的节点它也照样显示很快。\n\n经代理延迟（带 ⋱ 图标）是 VPN 运行时，让 xray 携带完整协议真实通过该节点访问一次 google.com，测出的是你实际用它上网的端到端耗时——协议握手、节点转发、出口线路质量全部包含。数值天然比直连大，但它才是真实体感：直连快、经代理慢 = 节点出口绕路；直连快、经代理失败 = 节点不可用（如凭据错误）。": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The plain latency test (the number without an icon) is a single handshake from your device to the node's server — it only tells you how close the node is and that the machine is alive. A node with a wrong password still shows a great number.\n\nProxied latency (with the ⋱ icon) runs while the VPN is on: xray carries the full protocol through that node to reach google.com once, measuring the true end-to-end time you'd actually experience — protocol handshake, node forwarding, and exit-route quality included. It's naturally higher than direct, but it's the real feel: fast direct + slow proxied = detoured exit; fast direct + failed proxied = unusable node (e.g. bad credentials)."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "通常の遅延テスト（アイコンのない数字）は、デバイスがノードのサーバーへ一度ハンドシェイクするだけで、「ノードが近いか、生きているか」しか分かりません —— パスワードが間違ったノードでも速い値が表示されます。\n\nプロキシ経由の遅延（⋱ アイコン付き）は VPN 実行中に、xray が完全なプロトコルでそのノードを通して実際に google.com へ一度アクセスし、実際にそれで通信する際のエンドツーエンドの時間を測定します —— プロトコルのハンドシェイク、ノードの転送、出口回線の品質がすべて含まれます。値は直接接続より当然大きくなりますが、これが実際の体感です：直接接続が速く、プロキシ経由が遅い = 出口が遠回り；直接接続が速く、プロキシ経由が失敗 = ノードが使えない（認証情報の誤りなど）。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "普通測速（無圖示的數字）是裝置直接對節點伺服器握手一次，只說明「節點離你近不近、活著沒」——密碼錯誤的節點它也照樣顯示很快。\n\n經代理延遲（帶 ⋱ 圖示）是 VPN 執行時，讓 xray 攜帶完整協定真實通過該節點存取一次 google.com，測出的是你實際用它上網的端到端耗時——協定握手、節點轉發、出口線路品質全部包含。數值天然比直連大，但它才是真實體感：直連快、經代理慢 = 節點出口繞路；直連快、經代理失敗 = 節點不可用（如憑證錯誤）。"
           }
         }
       }
@@ -18497,6 +17893,28 @@
         }
       }
     },
+    "条目超出隧道内存上限时会精简载入，其余国内域名与 IP 仍由内置规则匹配。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entries exceeding the tunnel memory cap are trimmed on load; remaining domestic domains and IPs still match built-in rules."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "トンネルのメモリ上限を超える項目は絞り込んで読み込まれ、残りの国内ドメインと IP も内蔵ルールで判定されます。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "條目超出隧道記憶體上限時會精簡載入，其餘國內網域與 IP 仍由內建規則比對。"
+          }
+        }
+      }
+    },
     "来源": {
       "extractionState": "manual",
       "localizations": {
@@ -19774,29 +19192,6 @@
         }
       }
     },
-    "涉及系统防火墙 pf，需在终端输入管理员密码执行；点「复制」后粘贴运行。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uses macOS pf firewall and requires an admin password in Terminal; copy and paste to run."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "pf ファイアウォール操作のため管理者パスワードが必要です。コピーしてターミナルで実行してください。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "涉及系統防火牆 pf，需在終端機輸入管理員密碼執行；點「複製」後貼上執行。"
-          }
-        }
-      }
-    },
     "深色": {
       "extractionState": "manual",
       "localizations": {
@@ -20161,75 +19556,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "澳洲"
-          }
-        }
-      }
-    },
-    "点击任意节点追踪路径明细": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap any node to trace path details"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ノードをタップして経路の詳細を表示"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "點擊任意節點追蹤路徑明細"
-          }
-        }
-      }
-    },
-    "点击立即重连以同步 %@ 的运行状态。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap Retry Now to sync the live status of %@."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「今すぐ再試行」をタップして %@ の稼働状況を同期します。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "點擊立即重試以同步 %@ 的執行狀態。"
-          }
-        }
-      }
-    },
-    "点击立即重连以同步状态。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap Retry Now to sync status."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「今すぐ再試行」をタップして状態を同期します。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "點擊立即重試以同步狀態。"
           }
         }
       }
@@ -21005,29 +20331,6 @@
         }
       }
     },
-    "磁盘上还没有名单文件。先点上面的「更新名单」，成功后再看。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No cached list file on disk yet. Tap Update Lists above first."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ディスクにリストファイルがありません。先に上の「リストを更新」を実行してください。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "磁碟上還沒有名單檔案。先點上面的「更新名單」，成功後再看。"
-          }
-        }
-      }
-    },
     "私钥 (PrivateKey)": {
       "extractionState": "manual",
       "localizations": {
@@ -21189,25 +20492,24 @@
         }
       }
     },
-    "窗口内暂无按天历史（历史按天聚合、保留 30 天，重启后累计）": {
-      "extractionState": "manual",
+    "窗口内暂无历史记录（保留 30 天，重启后累计）": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No daily history in this window (history is aggregated daily, kept for 30 days, and accumulates after restarts)"
+            "value": "No history in this window yet (kept for 30 days, accumulated across restarts)"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このウインドウには日次履歴がありません（履歴は日ごとに集計され、30 日間保持、再起動後も累積されます）"
+            "value": "この期間に履歴はありません（30 日間保持、再起動後も累積）"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "視窗內暫無按天歷史（歷史按天彙總、保留 30 天，重新啟動後累計）"
+            "value": "視窗內暫無歷史記錄（保留 30 天，重啟後累計）"
           }
         }
       }
@@ -21461,6 +20763,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "篩選"
+          }
+        }
+      }
+    },
+    "筛选：%@连接": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter: %@ connections"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "絞り込み：%@ 接続"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "篩選：%@連線"
           }
         }
       }
@@ -22104,29 +21429,6 @@
         }
       }
     },
-    "经代理测速和「已连接但无法上网」检测用哪个站点探测。有些节点出口对 Google 会 reset —— 默认用 Cloudflare 更稳。改这里也影响连通性提示的判定。": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Which site to probe for proxied latency and the “connected but offline” check. Some nodes' exits reset Google — Cloudflare is more reliable by default. This also affects the connectivity warning."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "プロキシ経由の遅延と「接続済みだがオフライン」の判定に、どのサイトでプローブするか。一部ノードの出口は Google をリセットします —— デフォルトの Cloudflare の方が安定します。これは接続性の警告の判定にも影響します。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "經代理測速和「已連線但無法上網」偵測用哪個站點探測。有些節點出口對 Google 會 reset —— 預設用 Cloudflare 更穩。改這裡也影響連通性提示的判定。"
-          }
-        }
-      }
-    },
     "经代理测速和连通性检测访问的站点；默认 Cloudflare 最稳。": {
       "extractionState": "manual",
       "localizations": {
@@ -22376,6 +21678,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "給所有未排除的節點測一次延遲"
+          }
+        }
+      }
+    },
+    "统计刷新延迟，最近数秒流量尚未计入。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stats refresh is delayed; the last few seconds of traffic are not included yet."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "統計の更新が遅延しています。直近数秒のトラフィックはまだ反映されていません。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "統計重新整理延遲，最近數秒流量尚未計入。"
           }
         }
       }
@@ -22886,29 +22211,6 @@
         }
       }
     },
-    "自动择优按此综合评分选节点：延迟 / 稳定性 / 带宽 / 成本四维各归一到 0–100 分再加权求和。每维右侧是它的得分与权重，权重由「设置 → 择优偏好」的档位决定。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auto-select picks nodes by this overall score: latency, stability, bandwidth, and cost are each normalized to 0–100 and weighted. Each row shows the dimension's score and weight; weights come from the profile in Settings → Selection preference."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自動選択はこの総合スコアでノードを選びます：遅延 / 安定性 / 帯域幅 / コストの 4 観点をそれぞれ 0〜100 に正規化し、重み付けして合計します。各行の右側はその観点のスコアと重みで、重みは「設定 → 選択の優先設定」のプリセットで決まります。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自動擇優按此綜合評分選節點：延遲 / 穩定性 / 頻寬 / 成本四維各正規化到 0–100 分再加權求和。每維右側是它的得分與權重，權重由「設定 → 擇優偏好」的檔位決定。"
-          }
-        }
-      }
-    },
     "自动择优时机": {
       "extractionState": "manual",
       "localizations": {
@@ -22978,29 +22280,6 @@
         }
       }
     },
-    "自动择优给每个节点按「延迟 / 稳定性 / 带宽 / 成本」四维综合打分，这里选看重什么：速度优先＝只挑最快、几乎不看倍率；均衡＝默认，四维兼顾；省流量＝优先低倍率节点省流量。改选下轮择优即生效。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auto-select scores every node across four dimensions — latency, stability, bandwidth, and cost. Choose what matters most: Speed first picks the fastest and nearly ignores rate; Balanced (default) weighs all four; Data saver favors low-rate nodes to save data. Takes effect on the next selection round."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自動選択は各ノードを「遅延 / 安定性 / 帯域幅 / コスト」の 4 つの観点で総合評価します。ここで何を重視するかを選びます：速度優先＝最速だけを選び、倍率はほぼ考慮しない；バランス＝デフォルト、4 つをバランスよく；データ節約＝低倍率のノードを優先してデータを節約。変更は次回の選択から有効になります。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自動擇優給每個節點按「延遲 / 穩定性 / 頻寬 / 成本」四維綜合評分，這裡選看重什麼：速度優先＝只挑最快、幾乎不看倍率；均衡＝預設，四維兼顧；省流量＝優先低倍率節點省流量。改選下輪擇優即生效。"
-          }
-        }
-      }
-    },
     "自动检查更新": {
       "extractionState": "manual",
       "localizations": {
@@ -23020,6 +22299,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "自動檢查更新"
+          }
+        }
+      }
+    },
+    "自动模式下仅 Hysteria2 / WireGuard 节点尝试 HTTP/3，其余节点走 TCP。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Auto mode, only Hysteria2 / WireGuard nodes try HTTP/3; other nodes use TCP."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動モードでは Hysteria2 / WireGuard ノードのみ HTTP/3 を試し、その他は TCP を使用します。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動模式下僅 Hysteria2 / WireGuard 節點嘗試 HTTP/3，其餘節點走 TCP。"
           }
         }
       }
@@ -23737,6 +23039,29 @@
         }
       }
     },
+    "规则代理下国内直连、海外走节点；整机流量自动转发，无需设置系统代理。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rule mode routes domestic traffic direct and overseas via nodes automatically without setting a system proxy."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ルールモードでは国内は直接接続、海外はノード経由へ自動転送します。システムプロキシ設定は不要です。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "規則代理下國內直連、海外走節點；整機流量自動轉發，無需設定系統代理。"
+          }
+        }
+      }
+    },
     "规则已变化，建议已过期": {
       "extractionState": "manual",
       "localizations": {
@@ -24128,25 +23453,25 @@
         }
       }
     },
-    "订阅中的节点均无法解析或暂不支持，已保留原有节点": {
+    "订阅中没有可识别的节点，已保留原有节点": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No supported nodes could be parsed. Existing nodes were preserved."
+            "value": "No recognizable nodes in this subscription. Existing nodes were preserved."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "対応ノードを解析できませんでした。既存のノードは保持されます。"
+            "value": "このサブスクリプションに認識可能なノードがありません。既存のノードを保持しました。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "訂閱中的節點均無法解析或暫不支援，已保留原有節點"
+            "value": "訂閱中沒有可識別的節點，已保留原有節點"
           }
         }
       }
@@ -24216,29 +23541,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "訂閱自動重新整理"
-          }
-        }
-      }
-    },
-    "记录暂未更新，当前数字可能不包含最近的流量。": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recording has not updated recently. These totals may exclude recent traffic."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "記録が最近更新されていません。現在の数値には直近の通信量が含まれていない可能性があります。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "記錄暫未更新，目前數字可能不包含最近的流量。"
           }
         }
       }
@@ -25457,6 +24759,29 @@
         }
       }
     },
+    "还有 %lld 个域名": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld more domains"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほか %lld 件のドメイン"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "還有 %lld 個網域"
+          }
+        }
+      }
+    },
     "还有 %lld 个，去 app 内查看": {
       "extractionState": "manual",
       "localizations": {
@@ -25693,29 +25018,6 @@
         }
       }
     },
-    "这里是当前详情数据的评分参考；最近一次实际择优的结果与保持原因请看节点页。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This score is based on the detail data shown here. See the Nodes page for the last actual selection and reasons for keeping a node."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "このスコアはここに表示されている詳細データに基づく参考値です。直近の実際の選択結果と維持理由はノードページで確認できます。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "這裡是目前詳情資料的評分參考；最近一次實際擇優的結果與保持原因請看節點頁。"
-          }
-        }
-      }
-    },
     "这里显示的评分偏好与节点分数用于本轮保持判断；地区记录反映候选筛选时的设置。": {
       "extractionState": "manual",
       "localizations": {
@@ -25762,25 +25064,24 @@
         }
       }
     },
-    "进程名（仅 macOS）": {
-      "extractionState": "manual",
+    "进程名": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Process Name (macOS Only)"
+            "value": "Process Name"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "プロセス名（macOS のみ）"
+            "value": "プロセス名"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "程序名（僅 macOS）"
+            "value": "程序名稱"
           }
         }
       }
@@ -26379,6 +25680,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "通知中心小工具"
+          }
+        }
+      }
+    },
+    "通过 DoH 查询域名 A/AAAA 记录，在连接列表标注「仅 IPv6」站点。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Queries A/AAAA records via DoH to mark IPv6-only sites in the connections list."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DoH で A/AAAA レコードを照会し、接続一覧で「IPv6 のみ」サイトを表示します。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "透過 DoH 查詢網域 A/AAAA 記錄，在連線列表標註「僅 IPv6」站點。"
           }
         }
       }
@@ -27280,6 +26604,52 @@
         }
       }
     },
+    "隧道不按 User-Agent 分流，已跳过": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tunnel does not route by User-Agent; skipped"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "トンネルは User-Agent で振り分けないためスキップしました"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通道不按 User-Agent 分流，已跳過"
+          }
+        }
+      }
+    },
+    "隧道不按进程名分流，已跳过": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tunnel does not route by process name; skipped"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "トンネルはプロセス名で振り分けないためスキップしました"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通道不按處理序名稱分流，已跳過"
+          }
+        }
+      }
+    },
     "隧道切换未能在规定时间内连接": {
       "extractionState": "manual",
       "localizations": {
@@ -27303,25 +26673,25 @@
         }
       }
     },
-    "需下载完整版 geo 数据，该规则暂不生效": {
+    "需下载完整版 Geo 数据后生效": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Requires the full geo data; this rule is inactive for now"
+            "value": "Requires full Geo data to take effect"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "完全版の geo データが必要です。このルールは今のところ無効です"
+            "value": "完全版 Geo データのダウンロード後に有効になります"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "需下載完整版 geo 資料，該規則暫不生效"
+            "value": "需下載完整版 Geo 資料後生效"
           }
         }
       }
@@ -27598,29 +26968,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "黑洞丟棄（UDP 443 QUIC 與策略拒絕）"
-          }
-        }
-      }
-    },
-    "默认参数已针对日常使用优化，普通用户通常无需修改。": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Defaults are tuned for everyday use; no changes needed."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "通常利用に最適化されています。一般的な用途では変更不要です。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "預設參數已針對日常使用最佳化，一般使用者通常無需修改。"
           }
         }
       }

@@ -93,8 +93,6 @@ struct DomainTrafficView: View {
                     LabeledContent("上传", value: ByteFormatter.format(total.upload))
                     LabeledContent("下载", value: ByteFormatter.format(total.download))
                 }
-            } footer: {
-                Text("仅统计这台设备经过轻舟的流量；搜索不改变上方总量。")
             }
             if state.domainTrafficReadFailed {
                 Section {
@@ -105,14 +103,14 @@ struct DomainTrafficView: View {
             if state.isVPNRunning, let last = state.domainTrafficHistory?.lastObservedAt {
                 TimelineView(.periodic(from: .now, by: 10)) { context in
                     if context.date.timeIntervalSince(last) > 45 {
-                        Label("记录暂未更新，当前数字可能不包含最近的流量。", systemImage: "clock.badge.exclamationmark")
+                        Label("统计刷新延迟，最近数秒流量尚未计入。", systemImage: "clock.badge.exclamationmark")
                             .foregroundStyle(palette.warning)
                     }
                 }
             }
             Section {
                 if month == nil {
-                    ContentUnavailableView("当前周期暂无流量记录", systemImage: "chart.bar", description: Text(period == .session ? L("开启 VPN 后开始记录本次流量；重新开启隧道会开始新一轮，重开主 App 不清零。") : (period == .daily ? L("从此版本开始记录日度流量，无法从月度总量补回历史每日用量。") : L("安装此版本并重新开启 VPN 后开始记录，无法补回此前的域名流量。"))))
+                    ContentUnavailableView("当前周期暂无流量记录", systemImage: "chart.bar", description: Text(period == .session ? L("开启 VPN 后开始记录本次会话的域名流量。") : (period == .daily ? L("开启 VPN 并产生流量后，这里会按天汇总域名用量。") : L("开启 VPN 并产生流量后，这里会按月汇总域名用量。"))))
                 } else {
                     Picker("排序", selection: $order) {
                         ForEach(Order.allCases, id: \.self) { Text(L10n.lookup($0.rawValue)).tag($0) }
@@ -151,7 +149,7 @@ struct DomainTrafficView: View {
                     LabeledContent("最近更新", value: month.lastObservedAt.formatted(date: .abbreviated, time: .shortened))
                     LabeledContent("归档时区", value: month.timeZoneIdentifier)
                 }
-                Text("按主域名合并，日度保留最近 31 天，月度保留最近 6 个月，仅存本机，不参与云同步。无法识别域名或超出记录上限的流量仍计入总量。")
+                Text("按主域名合并，日度保留最近 31 天，月度保留最近 6 个月。无法识别域名或超出记录上限的流量仍计入总量。")
                 Text("关闭主窗口仍会记录，约每 10 秒保存一次。日期和月份按保存时的本地时间划分，跨日/月附近可能有少量偏差；隧道停止时最后数秒可能尚未保存。")
                 Text("这里统计应用载荷，不等于订阅账单。节点倍率、加密封装、重传和其他设备的用量，可能让账单更高；没有经过轻舟的流量不在这里。")
             }.font(.footnote)

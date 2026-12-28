@@ -100,7 +100,7 @@ public enum ClashConfigParser {
                 if let node = try convertOne(raw) {
                     nodes.append(node)
                 } else {
-                    errors.append((name, "暂不支持的节点协议：\(raw["type"] ?? "unknown")"))
+                    errors.append((name, "不支持的节点协议：\(raw["type"] ?? "unknown")"))
                 }
             } catch let e as Error {
                 errors.append((name, "\(e)"))
@@ -207,7 +207,7 @@ public enum ClashConfigParser {
 
         case .wireguard:
             if raw["amnezia-wg-option"] != nil || raw["jc"] != nil || raw["s1"] != nil || raw["h1"] != nil {
-                throw Error.yamlParse("暂不支持 AmneziaWG 混淆参数（仅支持标准 WireGuard）")
+                throw Error.yamlParse("不支持 AmneziaWG 混淆参数（需标准 WireGuard 配置）")
             }
             let firstPeer = (raw["peers"] as? [[String: Any]])?.first
             guard let priv = firstNonEmptyString(raw["private-key"], raw["privateKey"]) else {

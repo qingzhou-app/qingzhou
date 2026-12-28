@@ -169,8 +169,6 @@ public struct NodeDetailView: View {
                 dimensionRow(L("稳定性"), comp: s.stability, color: palette.connected)
                 dimensionRow(L("带宽"), comp: s.bandwidth, color: palette.waveDown)
                 dimensionRow(L("成本"), comp: s.cost, color: palette.moonAccent)
-                Text("自动择优按此综合评分选节点：延迟 / 稳定性 / 带宽 / 成本四维各归一到 0–100 分再加权求和。每维右侧是它的得分与权重，权重由「设置 → 择优偏好」的档位决定。")
-                    .font(.caption2).foregroundStyle(.secondary)
             } else {
                 Text("暂无评分数据 —— 先给节点测一次速。")
                     .font(.caption).foregroundStyle(.secondary)
@@ -178,7 +176,7 @@ public struct NodeDetailView: View {
         } header: {
             Text("评分参考")
         } footer: {
-            Text("这里是当前详情数据的评分参考；最近一次实际择优的结果与保持原因请看节点页。")
+            Text("各维度权重由「设置 → 择优偏好」决定；最近一次实际择优记录见节点页。")
         }
     }
 

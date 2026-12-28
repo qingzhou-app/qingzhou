@@ -6,17 +6,12 @@
     "opencode"
   ],
   "features": [
-    "rules",
-    "mcp",
-    "subagents",
-    "skills",
-    "hooks",
-    "permissions"
+    "rules"
   ],
   "outputRoots": [
     "."
   ],
-  "delete": true,
+  "delete": false,
   "verbose": false,
   "silent": false,
   "global": false,

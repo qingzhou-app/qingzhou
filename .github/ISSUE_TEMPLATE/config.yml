@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: "📖 编译、签名与安装文档 / Build & Signing Guide"
+    url: "https://github.com/qingzhou-app/qingzhou/blob/main/docs/BUILD.md"
+    about: "提交编译或扩展签名问题前，请先查阅 LibXray 构建、Team ID 配置与扩展刷新步骤。"
+  - name: "🌐 官方网站与功能演示 / Website & Showcase"
+    url: "https://qingzhou-app.github.io/qingzhou/"
+    about: "查看双端原生界面演示、架构设计说明与隐私政策。"

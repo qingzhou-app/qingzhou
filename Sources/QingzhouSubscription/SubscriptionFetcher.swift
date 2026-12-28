@@ -11,7 +11,7 @@ public enum SubscriptionRefreshError: LocalizedError {
         switch self {
         case .httpStatus(let code): return "订阅服务器返回 HTTP \(code)，已保留原有节点"
         case .unrecognizedFormat: return "订阅格式无法识别，请确认链接正确（能否在浏览器里直接打开）"
-        case .noSupportedNodes: return "订阅中的节点均无法解析或暂不支持，已保留原有节点"
+        case .noSupportedNodes: return "订阅中没有可识别的节点，已保留原有节点"
         }
     }
 }

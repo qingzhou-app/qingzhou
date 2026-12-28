@@ -8,7 +8,6 @@ public struct RulesView: View {
     @State private var newType: RuleType = .domainSuffix
     @State private var newValue: String = ""
     @State private var newTarget: RuleTarget = .proxy
-    @State private var newNoResolve: Bool = false
     @State private var addError: String?
     @State private var refreshing = false
     @State private var showAddRule = false
@@ -182,9 +181,6 @@ public struct RulesView: View {
                     Text(Self.displayName(for: type)).tag(type)
                 }
             }
-            .onChange(of: newType) { _, _ in
-                if !supportsNoResolve { newNoResolve = false }
-            }
 
             // FINAL 类型不需要 value（它就是"以上全没命中时怎么走"）
             if newType != .final {
@@ -201,16 +197,16 @@ public struct RulesView: View {
             if newType == .geoip {
                 let v = newValue.trimmingCharacters(in: .whitespaces)
                 if state.geoData.hasFullGeoIP {
-                    Text("已启用完整版 geo 数据，支持全部国家/地区码。")
+                    Text("已启用完整版 Geo 数据，支持全部国家/地区码。")
                         .font(.caption2).foregroundStyle(.secondary)
                 } else if !v.isEmpty && !GeoDataBundle.supportsGeoIP(v) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("「\(v)」需下载完整版 geo 数据后才会生效（内置精简版仅含 cn / private）")
+                        Text("「\(v)」需下载完整版 Geo 数据后生效（内置精简版涵盖 cn / private）")
                             .font(.caption2).foregroundStyle(palette.warning)
                         geoDownloadControl
                     }
                 } else {
-                    Text("内置 geo 数据为精简版，GEOIP 仅支持 cn 与 private；其他国家码需下载完整版。")
+                    Text("内置精简版 Geo 数据涵盖 cn 与 private；其他国家/地区码需下载完整版。")
                         .font(.caption2).foregroundStyle(.secondary)
                 }
             }
@@ -220,26 +216,8 @@ public struct RulesView: View {
             if newType == .geoSite {
                 let v = newValue.trimmingCharacters(in: .whitespaces)
                 if !v.isEmpty && !GeoDataBundle.supportsGeoSite(v) {
-                    Text("「\(v)」不在内置 geosite 分类白名单里，这条规则会被跳过。")
+                    Text("内置域名库不含分类「\(v)」，该规则不会生效。")
                         .font(.caption2).foregroundStyle(palette.warning)
-                }
-            }
-
-            if newType == .processName {
-                Text("PROCESS-NAME 仅用于本机规则模拟与命中归因，xray TUN 隧道不匹配进程名。")
-                    .font(.caption2).foregroundStyle(palette.warning)
-            }
-
-            if newType == .userAgent {
-                Text("USER-AGENT 仅用于本机规则模拟，xray TUN 隧道无法匹配 HTTP User-Agent。")
-                    .font(.caption2).foregroundStyle(palette.warning)
-            }
-
-            if supportsNoResolve {
-                Toggle("no-resolve（不触发本地 DNS 解析）", isOn: $newNoResolve)
-                if newNoResolve {
-                    Text("xray 隧道无单条 no-resolve 开关，规则模式全局使用 IPIfNonMatch。")
-                        .font(.caption2).foregroundStyle(.secondary)
                 }
             }
 
@@ -272,26 +250,17 @@ public struct RulesView: View {
         }
     }
 
-    private var supportsNoResolve: Bool {
-        newType == .ipCIDR || newType == .ipCIDR6 || newType == .geoip
-    }
-
     private var previewLine: String {
         if newType == .final {
             return "\(newType.rawValue),\(newTarget.rawValue)"
         }
         let v = newValue.trimmingCharacters(in: .whitespaces)
-        let base = "\(newType.rawValue),\(v.isEmpty ? "…" : v),\(newTarget.rawValue)"
-        return (supportsNoResolve && newNoResolve) ? "\(base),no-resolve" : base
+        return "\(newType.rawValue),\(v.isEmpty ? "…" : v),\(newTarget.rawValue)"
     }
 
-    /// iOS 上隐藏 PROCESS-NAME —— iOS App 沙箱看不到其他进程名，规则永远命不中。
+    /// 隧道不按进程名或 User-Agent 分流，添加表单直接不呈现这两项。
     private var visibleRuleTypes: [RuleType] {
-        #if os(macOS)
-        return RuleType.allCases
-        #else
-        return RuleType.allCases.filter { $0 != .processName }
-        #endif
+        RuleType.allCases.filter { $0 != .processName && $0 != .userAgent }
     }
 
     private func addCustomRule() {
@@ -301,10 +270,9 @@ public struct RulesView: View {
             return
         }
         let rule = Rule(type: newType, value: trimmed, target: newTarget,
-                        noResolve: supportsNoResolve ? newNoResolve : false)
+                        noResolve: false)
         state.addCustomRule(rule)
         newValue = ""
-        newNoResolve = false
         addError = nil
         showAddRule = false
     }
@@ -318,7 +286,7 @@ public struct RulesView: View {
         case .ipCIDR6:       return "IPv6 网段"
         case .geoip:         return "GEOIP（国家代码）"
         case .geoSite:       return "GEOSITE（域名分类）"
-        case .processName:   return "进程名（仅 macOS）"
+        case .processName:   return "进程名"
         case .userAgent:     return "User-Agent"
         case .final:         return "FINAL（兜底）"
         }
@@ -446,20 +414,16 @@ public struct RulesView: View {
                 Text(rule.lineForm)
                     .font(.caption.monospaced()).lineLimit(1).truncationMode(.middle)
                 if isIneffectiveGeoIP(rule) {
-                    Text("需下载完整版 geo 数据，该规则暂不生效")
+                    Text("需下载完整版 Geo 数据后生效")
                         .font(.caption2).foregroundStyle(palette.warning)
                 } else if isIneffectiveGeoSite(rule) {
-                    Text("不在内置 geosite 分类白名单里，xray 隧道将跳过此规则")
+                    Text("内置域名库不含此分类，已跳过")
                         .font(.caption2).foregroundStyle(palette.warning)
                 } else if rule.type == .processName {
-                    Text("仅本机规则模拟生效，xray TUN 隧道不匹配进程名")
+                    Text("隧道不按进程名分流，已跳过")
                         .font(.caption2).foregroundStyle(palette.warning)
                 } else if rule.type == .userAgent {
-                    Text("仅本机规则模拟生效，xray TUN 隧道不匹配 User-Agent")
-                        .font(.caption2).foregroundStyle(palette.warning)
-                }
-                if rule.noResolve && rule.type != .final {
-                    Text("含 no-resolve（xray 隧道无单条开关，规则模式按 IPIfNonMatch 处理）")
+                    Text("隧道不按 User-Agent 分流，已跳过")
                         .font(.caption2).foregroundStyle(palette.warning)
                 }
                 // 命中计数只给自定义规则：远程规则整包换源，id 不稳定，计数没有参考价值

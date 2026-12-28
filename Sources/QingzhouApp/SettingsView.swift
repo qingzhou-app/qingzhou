@@ -157,11 +157,6 @@ public struct SettingsView: View {
                     SettingsAutoSelectSection(state: state)
                     SettingsRegionSection(state: state)
                 case .advanced:
-                    Section {
-                        Label("默认参数已针对日常使用优化，普通用户通常无需修改。", systemImage: "checkmark.seal.fill")
-                            .font(.caption)
-                            .foregroundStyle(palette.connected)
-                    }
                     SettingsProxySection(state: state, scope: .advanced)
                     SettingsSplitExitSection(
                         state: state,
@@ -322,11 +317,6 @@ public struct SettingsView: View {
                 SettingsRegionSection(state: state)
             case .advanced:
                 Section {
-                    Label("默认参数已针对日常使用优化，普通用户通常无需修改。", systemImage: "checkmark.seal.fill")
-                        .font(.caption)
-                        .foregroundStyle(palette.connected)
-                }
-                Section {
                     NavigationLink {
                         RemoteControlView(state: state)
                     } label: {
@@ -406,7 +396,7 @@ public struct SettingsView: View {
                     Text("轻舟")
                         .font(.headline)
                         .foregroundStyle(palette.primaryText)
-                    Text("基于 Xray-core 的原生加密代理客户端")
+                    Text("原生加密代理客户端")
                         .font(.caption2)
                         .foregroundStyle(palette.secondaryText)
                 }
@@ -443,9 +433,7 @@ public struct SettingsView: View {
     private func updateCheckStatusCaption(palette: JinghaiPalette) -> some View {
         switch state.updateCheckStatus {
         case .idle, .checking:
-            Text("开启后将在启动时自动检查 GitHub Releases 是否有新版本。")
-                .font(.caption2)
-                .foregroundStyle(palette.secondaryText)
+            EmptyView()
         case .upToDate(let checkedAt):
             Text("已是最新版本 · \(checkedAt.formatted(Date.RelativeFormatStyle(presentation: .named).locale(locale)))")
                 .font(.caption2)

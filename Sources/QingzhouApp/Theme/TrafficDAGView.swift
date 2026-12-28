@@ -1060,10 +1060,6 @@ struct TrafficDAGView: View {
                 RoundedRectangle(cornerRadius: JinghaiPalette.innerCornerRadius, style: .continuous)
                     .stroke(roleColor.opacity(0.35), lineWidth: 1)
             )
-        } else {
-            Text("点击任意节点追踪路径明细")
-                .font(.caption2)
-                .foregroundStyle(palette.secondaryText)
         }
     }
 

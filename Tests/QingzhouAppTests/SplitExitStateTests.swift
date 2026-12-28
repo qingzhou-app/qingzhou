@@ -305,12 +305,12 @@ final class SplitExitStateTests: XCTestCase {
 
         state.setProxyMode(.direct)
         XCTAssertEqual(state.settings.proxyMode, .rule)
-        XCTAssertEqual(state.toast, L("分流方案开启时仅支持规则代理模式"))
+        XCTAssertEqual(state.toast, L("分流方案已固定为规则模式"))
 
         state.toast = nil
         state.setProxyMode(.global)
         XCTAssertEqual(state.settings.proxyMode, .rule)
-        XCTAssertEqual(state.toast, L("分流方案开启时仅支持规则代理模式"))
+        XCTAssertEqual(state.toast, L("分流方案已固定为规则模式"))
     }
 
     func testAppStateInitAndApplyCloudSnapshotNormalizeDirectToRuleUnderSplitExit() async throws {

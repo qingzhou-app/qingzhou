@@ -55,7 +55,7 @@ extension AppState {
             case SubscriptionRefreshError.unrecognizedFormat:
                 subscriptionErrors[subscription.id] = L("订阅格式无法识别，请确认链接正确（能否在浏览器里直接打开）")
             case SubscriptionRefreshError.noSupportedNodes:
-                subscriptionErrors[subscription.id] = L("订阅中的节点均无法解析或暂不支持，已保留原有节点")
+                subscriptionErrors[subscription.id] = L("订阅中没有可识别的节点，已保留原有节点")
             default: subscriptionErrors[subscription.id] = error.localizedDescription
             }
             logger.error("Refresh subscription \(subscription.name) failed: \(error)", category: "subscription")

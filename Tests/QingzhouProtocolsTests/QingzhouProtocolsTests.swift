@@ -340,7 +340,8 @@ final class QingzhouProtocolsTests: XCTestCase {
 
     func testUnsupportedProtocolMessageIsHumanReadable() {
         let msg = String(describing: ProxyURLParseError.unsupportedProtocol(name: "TUIC"))
-        XCTAssertTrue(msg.contains("暂不支持"), "错误信息应含「暂不支持」，实际：\(msg)")
+        XCTAssertTrue(msg.contains("不支持"), "错误信息应含「不支持」，实际：\(msg)")
+        XCTAssertFalse(msg.contains("xray-core"), "面向用户的错误文案不应暴露内部内核信息，实际：\(msg)")
         XCTAssertTrue(msg.contains("TUIC"), "错误信息应含协议名，实际：\(msg)")
     }
 

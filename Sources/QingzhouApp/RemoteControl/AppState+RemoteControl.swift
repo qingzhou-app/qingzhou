@@ -183,7 +183,7 @@ extension AppState {
                 return RemoteControlResponse(
                     requestID: request.id,
                     ok: false,
-                    errorMessage: L("Mac 已开启分流方案，当前仅支持规则代理模式"),
+                    errorMessage: L("Mac 已开启分流方案，代理模式已固定为规则"),
                     snapshot: makeRemoteMacSnapshot()
                 )
             }

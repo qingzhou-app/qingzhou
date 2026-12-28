@@ -349,7 +349,7 @@ public struct RemoteControlView: View {
                 icon: "bolt.slash.fill",
                 iconColor: palette.warning,
                 title: "与 Mac 的连接已断开",
-                detail: activePeer.map { L("点击立即重连以同步 \($0.displayName) 的运行状态。") } ?? L("点击立即重连以同步状态。")
+                detail: activePeer?.displayName
             ) {
                 HStack(spacing: 10) {
                     Button {
@@ -516,7 +516,7 @@ public struct RemoteControlView: View {
         icon: String?,
         iconColor: Color,
         title: LocalizedStringKey,
-        detail: String,
+        detail: String?,
         @ViewBuilder actions: () -> Actions
     ) -> some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -535,10 +535,12 @@ public struct RemoteControlView: View {
                     .foregroundStyle(palette.primaryText)
             }
 
-            Text(detail)
-                .font(.caption)
-                .foregroundStyle(palette.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
+            if let detail, !detail.isEmpty {
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(palette.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
             actions()
         }
@@ -671,7 +673,7 @@ public struct RemoteControlView: View {
 
             if snapshot.isSplitExitLocked {
                 Label(
-                    snapshot.splitExitBlockedReason ?? L("Mac 已开启分流方案，当前仅支持规则代理模式"),
+                    snapshot.splitExitBlockedReason ?? L("Mac 已开启分流方案，代理模式已固定为规则"),
                     systemImage: "lock.fill"
                 )
                 .font(.caption2)

@@ -79,7 +79,7 @@ struct SettingsMacIntegrationSection: View {
             } label: {
                 Label("添加 App…", systemImage: "plus")
             }
-            Text("所选 App 启动时自动连接，全部退出后自动断开（不影响手动开启的 VPN）。")
+            Text("所选 App 启动时自动连接，全部退出后仅断开自动建立的连接。")
                 .font(.caption2).foregroundStyle(palette.secondaryText)
         }
     }

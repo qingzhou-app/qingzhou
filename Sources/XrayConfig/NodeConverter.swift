@@ -40,8 +40,8 @@ public enum NodeConverterError: Swift.Error, LocalizedError, Equatable {
         case .missingUUID:               return "节点缺少 uuid 字段"
         case .missingCipher:             return "节点缺少 cipher / encryption 字段"
         case let .invalidPort(p):        return "节点端口非法：\(p)"
-        case let .unsupportedProtocol(s):  return "暂不支持的协议：\(s)"
-        case let .unsupportedTransport(s): return "暂不支持的 transport：\(s)"
+        case let .unsupportedProtocol(s):  return "不支持的协议：\(s)"
+        case let .unsupportedTransport(s): return "不支持的传输协议：\(s)"
         }
     }
 }

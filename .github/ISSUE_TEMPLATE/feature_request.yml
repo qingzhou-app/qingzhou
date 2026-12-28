@@ -1,0 +1,33 @@
+name: "功能建议 / Feature Request"
+description: "提出协议兼容、路由可观测、Apple 生态集成或工程架构改进建议"
+title: "[Feat] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **合规提醒**：轻舟仅专注客户端协议兼容、路由分流与本地流量可观测能力，**不接受任何内置公共节点、订阅商城或第三方服务推荐相关的提议**。
+
+  - type: checkboxes
+    id: compliance
+    attributes:
+      label: "提交前确认 / Pre-check"
+      options:
+        - label: "我确认该建议属于纯客户端技术能力改进，不涉及任何节点/机场服务。"
+          required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: "使用场景与痛点 / Problem or Use Case"
+      placeholder: "你在什么真实网络调试、远程办公或日常使用场景下遇到了不便？"
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: "期望方案 / Proposed Solution"
+      placeholder: "你希望轻舟如何解决这一问题（配置方式、交互或技术方案）？"
+    validations:
+      required: true

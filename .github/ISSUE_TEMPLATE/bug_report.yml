@@ -1,0 +1,70 @@
+name: "Bug 反馈 / Bug Report"
+description: "报告崩溃、断流、订阅解析失败或界面异常（严禁包含真实节点密钥或机场推广信息）"
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **合规与隐私提醒**：轻舟是纯开源网络路由客户端，**严禁在 Issue 中讨论、推荐、求购任何节点/机场服务，也请勿粘贴未脱敏的订阅链接、服务器真实 IP、UUID 或私钥**。
+
+  - type: checkboxes
+    id: compliance
+    attributes:
+      label: "提交前确认 / Pre-check"
+      options:
+        - label: "我已对日志、截图与配置中的服务器地址、订阅 URL、密钥做脱敏处理，且本 Issue 不涉及任何节点/机场服务讨论。"
+          required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: "运行平台 / Platform"
+      options:
+        - "macOS 15+"
+        - "macOS 14"
+        - "iOS / iPadOS 18+"
+        - "iOS / iPadOS 17"
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: "轻舟版本或 Git Commit / Version or Commit"
+      placeholder: "例如 v1.0.1 (build 40) 或 7726e51f"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: "问题模块 / Component"
+      options:
+        - "隧道连接与长连接稳定性 (VLESS / VMess / Trojan / SS / Hysteria2 / WireGuard)"
+        - "订阅导入与分享链接解析 (Clash YAML/JSON / Base64 / QR)"
+        - "经代理延迟测速与四维自动择优"
+        - "路由分流 / FakeDNS / QUIC / 双出口多跳 / qingzhou-guard"
+        - "手机端到端加密远程控制 Mac"
+        - "界面渲染 / 小组件 / 灵动岛 / iCloud 同步"
+        - "本地源码编译与签名"
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: "复现步骤与实际表现 / Steps to Reproduce & Actual Behavior"
+      placeholder: |
+        1. 当前路由模式（规则分流 / 全局代理 / 无节点直连）：
+        2. 协议与传输层类型（如 VLESS + REALITY + gRPC，勿贴服务器地址）：
+        3. 操作步骤与异常现象：
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: "脱敏日志或错误输出 / Redacted Logs"
+      description: "可从「设置 → 运行诊断 → 导出完整诊断包」（或日志页「导出诊断包」）提取相关片段；导出包虽已自动剔除密码、UUID、私钥与 Token，粘贴至公开 Issue 前仍必须手动隐去服务器真实 IP/域名（address）、订阅域名路径与含服务商名称的节点标签（tag）。"
+      render: text

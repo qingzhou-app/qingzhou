@@ -82,11 +82,6 @@ struct SettingsGuardSection: View {
                         cmd: guardUninstallCommand,
                         danger: false
                     )
-                    Text("涉及系统防火墙 pf，需在终端输入管理员密码执行；点「复制」后粘贴运行。")
-                        .font(.caption2)
-                        .foregroundStyle(palette.secondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, 2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 6)

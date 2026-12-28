@@ -58,7 +58,7 @@ extension AppState {
         guard settings.proxyMode != mode else { return }
         #if os(macOS)
         if settings.splitExitEnabled && mode != .rule {
-            showToast(L("分流方案开启时仅支持规则代理模式"))
+            showToast(L("分流方案已固定为规则模式"))
             return
         }
         #endif

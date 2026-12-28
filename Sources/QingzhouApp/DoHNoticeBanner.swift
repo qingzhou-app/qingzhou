@@ -1,7 +1,7 @@
 import SwiftUI
 import QingzhouCore
 
-/// 「大量连接仅显示 IP」的可关闭说明条（连接页 / 域名分析页共用）。
+/// 「大量连接为纯 IP」的可关闭说明条（连接页 / 域名分析页共用）。
 ///
 /// 触发：`DoHDetector.isLikelyDoH(connections:)` —— 裸 IP 占比 >50% 且 >20 条。
 /// 关闭：写 `state.dohNoticeDismissed`（会话级，两页联动，不持久化）。
@@ -23,7 +23,7 @@ struct DoHNoticeBanner: View {
                 .foregroundStyle(palette.accent)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text("大量连接仅显示 IP")
+                Text("大量连接为纯 IP")
                     .font(.caption).fontWeight(.medium)
                     .foregroundStyle(palette.primaryText)
                 Text("浏览器可能在用加密 DNS（DoH），域名解析不经过隧道，轻舟无法看到这些域名。想按域名统计/分流，可在浏览器设置里关闭「安全 DNS」。")

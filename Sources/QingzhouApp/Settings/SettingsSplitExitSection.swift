@@ -164,7 +164,7 @@ struct SettingsSplitExitSection: View {
         }
         .buttonStyle(.borderless)
         if listsMissingHint {
-            Text("磁盘上还没有名单文件。先点上面的「更新名单」，成功后再看。")
+            Text("尚未下载国内名单，请先更新名单。")
                 .font(.caption2).foregroundStyle(palette.warning)
         }
     }
@@ -178,7 +178,7 @@ struct SettingsSplitExitSection: View {
     private var splitExitListsText: String {
         let status = state.splitExitListsStatus
         if let error = status.error { return L("国内名单不可用：\(error)") }
-        guard status.isLoaded else { return L("国内名单尚未下载，当前只用内置 geosite/geoip") }
+        guard status.isLoaded else { return L("国内名单尚未下载，当前使用内置国内规则") }
         let when = status.updatedAt.map { $0.formatted(.relative(presentation: .named).locale(locale)) } ?? "—"
         let effectiveSource = max(status.domainCount, status.sourceDomainCount - status.deduplicatedDomainCount)
         let domainText = effectiveSource > status.domainCount

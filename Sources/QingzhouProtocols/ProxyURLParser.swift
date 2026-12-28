@@ -24,7 +24,7 @@ extension ProxyURLParseError: CustomStringConvertible {
                 return "这是 HTTP 订阅链接，请到「订阅」页添加并刷新"
             }
             return "不支持的链接类型：\(s)"
-        case let .unsupportedProtocol(n):  return "暂不支持 \(n) 协议（xray-core v26.6.27 未原生支持，无法作为出站）"
+        case let .unsupportedProtocol(n):  return "不支持 \(n) 协议"
         case .malformedURL:                return "链接格式错误"
         case .missingHost:                 return "缺少服务器地址"
         case .missingPort:                 return "缺少端口"

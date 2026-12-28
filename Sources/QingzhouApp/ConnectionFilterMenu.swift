@@ -72,6 +72,6 @@ extension ConnectionRouteFilter {
     /// 与「忽略 IP / 隐藏 DNS」的轻提示同款作用：避免用户忘了开着过滤、以为数据丢了。
     var filterHintText: String? {
         guard let name = localizedShortName else { return nil }
-        return L("仅显示「\(name)」类连接")
+        return L("筛选：\(name)连接")
     }
 }

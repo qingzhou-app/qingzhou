@@ -37,9 +37,6 @@ public struct SettingsRemoteControlSection: View {
                         }
                     }
                 ))
-                Text("允许已配对的 iPhone 在局域网或 Tailscale 下远程控制本机 VPN")
-                    .font(.caption2)
-                    .foregroundStyle(palette.secondaryText)
             }
 
             if state.remoteControlServerConfig.enabled {
