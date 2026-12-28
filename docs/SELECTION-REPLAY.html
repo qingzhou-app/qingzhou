@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>完整决策场景回放 — 轻舟 Qingzhou</title>
+  <meta name="description" content="使用匿名场景 JSON 回放 App 选路编排并核对恢复间隔与请求成本。">
+  <meta name="color-scheme" content="dark light">
+  <link rel="icon" type="image/svg+xml" href="icon/qingzhou-jinghai-blue.svg">
+  <link rel="stylesheet" href="site/font.css">
+  <link rel="stylesheet" href="site/menu.css">
+  <link rel="stylesheet" href="site/site.css">
+</head>
+<body>
+<header class="qz-header">
+  <div class="qz-header-inner">
+    <a class="qz-brand" href="index.html" aria-label="轻舟 Qingzhou 首页">
+      <img src="icon/qingzhou-jinghai-blue.svg" alt="" width="30" height="30">
+      <span>轻舟 <span class="qz-brand-en">Qingzhou</span></span>
+    </a>
+    <nav class="qz-nav" data-ts-menu="导航" aria-label="站点导航">
+      <a href="index.html#showcase" data-zh="实机演示" data-en="Demo">实机演示</a>
+      <a href="index.html#selection" data-zh="测速选路" data-en="Selection">测速选路</a>
+      <a href="index.html#build" data-zh="源码构建" data-en="Build">源码构建</a>
+      <a href="docs.html" aria-current="page" data-zh="文档" data-en="Docs">文档</a>
+      <a href="PRIVACY.html" data-zh="隐私" data-en="Privacy">隐私</a>
+      <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </nav>
+    <div class="qz-tools">
+      <button id="langToggle" class="qz-tool-btn" type="button" aria-label="Switch to English">EN</button>
+      <button id="themeToggle" class="qz-tool-btn" type="button" aria-label="切换到浅色主题" aria-pressed="false">
+        <svg id="themeIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main class="doc-shell">
+  <nav class="doc-breadcrumb" aria-label="路径">
+    <a href="index.html" data-zh="首页" data-en="Home">首页</a>
+    <span aria-hidden="true">/</span>
+    <a href="docs.html" data-zh="文档" data-en="Docs">文档</a>
+    <span aria-hidden="true">/</span>
+    <a href="docs.html#selection" data-zh="测速与择优" data-en="Latency &amp; Selection">测速与择优</a>
+  </nav>
+  <div class="doc-grid">
+    <div class="doc-main">
+      <header class="doc-page-header">
+        <h1 class="doc-page-title" data-zh="完整决策场景回放" data-en="Selection Decision Replay">完整决策场景回放</h1>
+        <p class="doc-page-desc" data-zh="使用匿名场景 JSON 回放 App 选路编排并核对恢复间隔与请求成本。" data-en="Replay anonymized selection scenarios and inspect recovery and cost.">使用匿名场景 JSON 回放 App 选路编排并核对恢复间隔与请求成本。</p>
+        <div class="doc-page-meta">
+          <span class="mono">docs/SELECTION-REPLAY.md</span>
+          <a href="https://github.com/qingzhou-app/qingzhou/blob/main/docs/SELECTION-REPLAY.md" target="_blank" rel="noopener noreferrer" data-zh="GitHub 源文件" data-en="Source on GitHub">GitHub 源文件</a>
+        </div>
+      </header>
+<details class="doc-toc-mobile">
+  <summary data-zh="章节目录" data-en="On this page">章节目录</summary>
+  <ul class="doc-toc-list" data-doc-markdown="true">
+<li class="toc-h2"><a href="#运行">运行</a></li>
+<li class="toc-h2"><a href="#输入约定">输入约定</a></li>
+<li class="toc-h2"><a href="#指标与边界">指标与边界</a></li>
+  </ul>
+</details>
+      <article class="doc-prose" data-doc-markdown="true">
+<h1 id="择优流程事件回放">择优流程事件回放</h1>
+<p>build30 新增测试侧回放：直接运行 <code>AppState.autoSelectBestNode</code>，因此候选预算、TCP缓存、代理双目标复核、冷却、网络变化、评分和连续领先都走生产实现。替换的只有时钟、探针与最终 VPN 应用。没有真实出网、没有读写系统 VPN 配置，临时本地存储在结束时清理；工具不打包进 App。</p>
+<h2 id="运行">运行</h2>
+<div class="code-wrap"><div class="code-bar"><span>bash</span><button class="qz-copy-btn" type="button" data-copy-target="code-1">复制</button></div><pre id="code-1"><code class="language-bash">./scripts/replay-selection.sh /private/tmp/qingzhou-replay
+QZ_SELECTION_SCENARIOS=&quot;$PWD/docs/fixtures/selection-scenarios.example.json&quot; \
+  ./scripts/replay-selection.sh /private/tmp/qingzhou-replay-example</code></pre></div>
+<p>依赖与 <code>swift test</code> 相同（含本地 LibXray framework）；测试不会调用真实内核探针。输出 <code>run.log</code>、<code>report.json</code> 和 <code>report.md</code>。不指定输入就运行内置六组场景：故障/冷却到期、主目标故障、全失败/资源不足、网络变化重置连续领先、大节点池预算、小幅抖动。其余独立回归覆盖在途路径变化、UDP、别名等边界。</p>
+<h2 id="输入约定">输入约定</h2>
+<p>输入是场景数组，参考 <a href="https://github.com/qingzhou-app/qingzhou/blob/main/docs/fixtures/selection-scenarios.example.json" target="_blank" rel="noopener noreferrer">示例 JSON</a>。只能放匿名符号 ID 和观测，不需要真实地址、密码、分享链接或订阅。<code>name</code> / 节点 <code>id</code> 只接受不超过64字节的英文字母、数字、下划线、短横线。</p>
+<ul>
+<li><code>nodes</code>：<code>id</code> 必填。<code>udp: true</code> 模拟 Hysteria2，否则模拟 Trojan；<code>aliasOf</code> 引用前面已定义的同配置节点；<code>rate</code> 倍率默认1；<code>excluded</code> 默认false。</li>
+<li><code>initialChoice</code>：初始选择的 ID，或 null。<code>frames</code> 按 <code>at</code> 非递减排列，单位为场景秒，内部映射到固定虚拟日期。</li>
+<li><code>directMs</code>：按 ID 指定直连毫秒数；<code>directFailures</code> 指定握手失败。未指定者默认50ms；每次实际调用均返回该帧值，因此目前不能表示一个 burst 内不同的三次延迟。UDP不调用TCP。别名共享显式值，成功/失败或显式数值冲突直接拒绝。</li>
+<li><code>primary</code> / <code>backup</code>：按 ID 指定代理结果，每项只能含 <code>ms</code> 或 <code>failure</code> 之一；<code>primaryDefault</code> / <code>backupDefault</code> 可设缺省。实际调用缺少观测时整个回放失败，不能将缺数据误当节点坏。别名共享显式观测，冲突拒绝。</li>
+<li>失败分类与生产一致：<code>probeFailed</code>、<code>invalidConfiguration</code>、<code>resourceLimited</code>、<code>invalidTarget</code>、<code>unavailable</code>、<code>cancelled</code>、<code>superseded</code>。</li>
+<li><code>networkChanged</code> 在轮前建立新上下文；<code>changeNetworkDuringProxy</code> 在首个代理响应前切换上下文。<code>manual</code> 默认false；<code>vpnRunning</code> 初始为true，指定时更新状态并保持至后续帧。</li>
+<li><code>available</code> 是出口可用真值；<code>acceptable</code> 是可接受选择集。可用性按完整配置身份共享到所有别名，acceptable 保留行级选择含义；两者都只提供给报告统计，策略不可见。省略代表未知。<code>outageStartedAt</code> 可指定已知故障开始的场景时间，不晚于当前帧；未指定则以首次观察到旧选择不可用的帧为起点。</li>
+</ul>
+<h2 id="指标与边界">指标与边界</h2>
+<p><code>directRequests</code> 是真实经过假探针的握手调用数；代理计数同理。<code>switchCount</code> 统计已有选择的变化，初始空选择不算切换。只有有 <code>acceptable</code> 的变化才计入 <code>evaluatedSwitchCount</code>，新选择不在该集合才算 <code>unacceptableSwitchCount</code>。没有真值不能声称“零误切”。</p>
+<p><code>recoveryDecisionSeconds</code> 是从给定故障起点到选择可用出口的输入时间差，<code>unresolvedOutages</code> 记录结尾仍未恢复的事件。若旧选择可用、但新选择不可用，故障从当帧决定开始计时，不回溯套用 <code>outageStartedAt</code>。<strong>它不含真实探测、扩展或VPN切换耗时，不能解释为真实断网恢复速度。</strong> 没有带宽样本的这些场景使用生产中性分；并未模拟真实下载计数归属、系统挂起、网络路径识别遗漏或设备资源压力。</p>
+<p>内置80个节点/4轮/间隔60秒的场景，旧全量方式理论需要960次握手；预算及缓存方式预期249次（80个身份各3次，加当前节点后续3轮各3次），减少约74%。这是这组场景的请求数，不能等同于省电74%或普遍减少74%。正常默认30分钟周期下缓存通常过期，主要收益来自每轮24身份上限；完整覆盖需要多轮，首次发现大池末尾好节点会变慢，用户可手动全量测速。</p>
+<p>旧 <code>QingzhouCore.SelectionReplay</code> 仍用于纯评分/黏性分析和历史测量文件，不是完整调度回放，也不是任何竞品的复刻。新场景需要明确的失败类型/目标/事件；旧历史没有这些信息，不能凭空补成真实输入。真实设备的策略质量和能耗仍待统一安装验收。</p>
+      </article>
+      <nav class="doc-pager" aria-label="同组文档导航"><a href="NODE-SELECTION.html"><span data-zh="← 上一篇" data-en="← Previous">← 上一篇</span><strong>节点选择策略</strong></a><a class="is-next" href="FAILOVER.html"><span data-zh="下一篇 →" data-en="Next →">下一篇 →</span><strong>断线感知与故障切换</strong></a></nav>
+    </div>
+<aside class="doc-toc-rail" aria-label="章节目录">
+  <p class="doc-toc-title" data-zh="本页目录" data-en="Contents">本页目录</p>
+  <ul class="doc-toc-list" data-doc-markdown="true">
+<li class="toc-h2"><a href="#运行">运行</a></li>
+<li class="toc-h2"><a href="#输入约定">输入约定</a></li>
+<li class="toc-h2"><a href="#指标与边界">指标与边界</a></li>
+  </ul>
+</aside>
+  </div>
+</main>
+<footer class="qz-footer">
+  <div class="wrap">
+    <div class="qz-footer-row">
+      <div><span class="qz-footer-brand">轻舟 · Qingzhou</span> <span data-zh="原生 iOS 与 macOS 网络代理客户端" data-en="Native iOS &amp; macOS Proxy Client">原生 iOS 与 macOS 网络代理客户端</span></div>
+      <div class="qz-footer-links">
+        <a href="docs.html" data-zh="文档中心" data-en="Docs">文档中心</a>
+        <a href="ARCHITECTURE.html" data-zh="架构" data-en="Architecture">架构</a>
+        <a href="BUILD.html" data-zh="编译指南" data-en="Build">编译指南</a>
+        <a href="PRIVACY.html" data-zh="隐私政策" data-en="Privacy">隐私政策</a>
+        <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/qingzhou-app/qingzhou/issues" target="_blank" rel="noopener noreferrer" data-zh="问题反馈" data-en="Issues">问题反馈</a>
+      </div>
+    </div>
+    <p class="qz-footer-legal" data-zh="MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。" data-en="MIT Open Source · Powered by xray-core (MPL-2.0), libXray &amp; Yams · Client-only open source; no proxy servers provided.">MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。</p>
+  </div>
+</footer>
+<script src="site/menu.js" defer></script>
+<script src="site/site.js" defer></script>
+</body>
+</html>

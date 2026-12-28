@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>macOS 双出口多跳分流 — 轻舟 Qingzhou</title>
+  <meta name="description" content="国内直连与海外链式转发架构、pf 防火墙守护及出口时区联动。">
+  <meta name="color-scheme" content="dark light">
+  <link rel="icon" type="image/svg+xml" href="icon/qingzhou-jinghai-blue.svg">
+  <link rel="stylesheet" href="site/font.css">
+  <link rel="stylesheet" href="site/menu.css">
+  <link rel="stylesheet" href="site/site.css">
+</head>
+<body>
+<header class="qz-header">
+  <div class="qz-header-inner">
+    <a class="qz-brand" href="index.html" aria-label="轻舟 Qingzhou 首页">
+      <img src="icon/qingzhou-jinghai-blue.svg" alt="" width="30" height="30">
+      <span>轻舟 <span class="qz-brand-en">Qingzhou</span></span>
+    </a>
+    <nav class="qz-nav" data-ts-menu="导航" aria-label="站点导航">
+      <a href="index.html#showcase" data-zh="实机演示" data-en="Demo">实机演示</a>
+      <a href="index.html#selection" data-zh="测速选路" data-en="Selection">测速选路</a>
+      <a href="index.html#build" data-zh="源码构建" data-en="Build">源码构建</a>
+      <a href="docs.html" aria-current="page" data-zh="文档" data-en="Docs">文档</a>
+      <a href="PRIVACY.html" data-zh="隐私" data-en="Privacy">隐私</a>
+      <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </nav>
+    <div class="qz-tools">
+      <button id="langToggle" class="qz-tool-btn" type="button" aria-label="Switch to English">EN</button>
+      <button id="themeToggle" class="qz-tool-btn" type="button" aria-label="切换到浅色主题" aria-pressed="false">
+        <svg id="themeIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main class="doc-shell">
+  <nav class="doc-breadcrumb" aria-label="路径">
+    <a href="index.html" data-zh="首页" data-en="Home">首页</a>
+    <span aria-hidden="true">/</span>
+    <a href="docs.html" data-zh="文档" data-en="Docs">文档</a>
+    <span aria-hidden="true">/</span>
+    <a href="docs.html#routing" data-zh="架构、路由与分流" data-en="Architecture &amp; Routing">架构、路由与分流</a>
+  </nav>
+  <div class="doc-grid">
+    <div class="doc-main">
+      <header class="doc-page-header">
+        <h1 class="doc-page-title" data-zh="macOS 双出口多跳分流" data-en="macOS Dual-Exit Multi-Hop">macOS 双出口多跳分流</h1>
+        <p class="doc-page-desc" data-zh="国内直连与海外链式转发架构、pf 防火墙守护及出口时区联动。" data-en="Domestic direct vs overseas hop-to-exit chains, pf guard, and timezone sync.">国内直连与海外链式转发架构、pf 防火墙守护及出口时区联动。</p>
+        <div class="doc-page-meta">
+          <span class="mono">docs/SPLIT-EXIT.md</span>
+          <a href="https://github.com/qingzhou-app/qingzhou/blob/main/docs/SPLIT-EXIT.md" target="_blank" rel="noopener noreferrer" data-zh="GitHub 源文件" data-en="Source on GitHub">GitHub 源文件</a>
+        </div>
+      </header>
+<details class="doc-toc-mobile">
+  <summary data-zh="章节目录" data-en="On this page">章节目录</summary>
+  <ul class="doc-toc-list" data-doc-markdown="true">
+<li class="toc-h2"><a href="#出口形状">出口形状</a></li>
+<li class="toc-h2"><a href="#规则顺序first-match上下即优先级">规则顺序（first-match，上→下即优先级）</a></li>
+<li class="toc-h2"><a href="#dns刻意与普通模式双栈区分">DNS（刻意与普通模式双栈区分）</a></li>
+<li class="toc-h2"><a href="#规则名单与-geositecn-前置去重">规则名单与 geosite:cn 前置去重</a></li>
+<li class="toc-h2"><a href="#geosite-分类白名单">geosite 分类白名单</a></li>
+<li class="toc-h2"><a href="#实现状态">实现状态</a></li>
+  </ul>
+</details>
+      <article class="doc-prose" data-doc-markdown="true">
+<h1 id="分流方案国内直连其余全走海外出口断了也不漏">分流方案：国内直连、其余全走海外出口、断了也不漏</h1>
+<p>本文对应 <code>Sources/XrayConfig/SplitExitPlan.swift</code>。核心分流骨架（国内直连、海外走手选静态住宅 <code>exit</code> 且永不回落直连）是固定的，同时支持按顺序评估的通用自定义策略组 <strong><code>SplitExitPolicyGroup</code></strong>；实现状态和待验收项写在最后一节，别把「代码已完成」当成「真机终验已通过」。</p>
+<h2 id="出口形状">出口形状</h2>
+<div class="code-wrap"><pre><code>App → TUN → xray
+              ├─ exit（静态住宅 SOCKS5）──dialerProxy──→ hop（跳板节点）[──dialerProxy──→ relay(root)] → 住宅入口
+              ├─ direct（freedom）[──dialerProxy──→ relay(root)]
+              └─ reject（blackhole）</code></pre></div>
+<ul>
+<li><code>exit</code> 是<strong>唯一</strong>的海外出口，协议是 <code>socks</code>，不可能落成 <code>freedom</code>。所以「海外出口组里没有 DIRECT」是结构性的，不靠某条规则写对。</li>
+<li>内置规则里 <code>hop</code> 只作为 <code>streamSettings.sockopt.dialerProxy</code> 的引用存在，<strong>不作为内置路由规则的 outboundTag</strong>；仅当用户在 <code>policyGroups</code> 中显式配置并启用 <code>.hop</code>（「仅走跳板」）策略组时，对应域名/网段才直接经 <code>hop</code>（绕过住宅 SOCKS5 <code>exit</code>），且跳板坏了或未启用时仍不会退化成直连。</li>
+<li>没有 url-test、没有 fallback、没有自动换节点：出口是手选的，挂了就是断。</li>
+<li>住宅代理自身地址也经跳板（<code>dialerProxy</code> 覆盖该出站的所有连接），否则国内连不上住宅入口，而且会把本机真实 IP 暴露给住宅服务商。</li>
+<li>开启「经 root 中继出网」（<code>relay != nil</code>）时，<code>hop</code> 与 <code>direct</code> 都会挂载 <code>dialerProxy: &quot;relay&quot;</code>（<code>127.0.0.1:10808</code>），链路为 <code>exit → hop → relay</code>、<code>hop → relay</code> 与 <code>direct → relay</code>，满足 <code>pf</code> 只放行 <code>root</code> 出站时不切断代理与国内直连。</li>
+<li><strong>全链路长连接保活</strong>：<code>exit</code> / <code>hop</code> / <code>relay</code> / <code>direct</code> 均默认附加长连接保活——TCP 出站附加 <code>sockopt</code> TCP Keepalive（<code>tcpKeepAliveIdle = 15</code>、<code>tcpKeepAliveInterval = 15</code>），<code>gRPC</code> 出站默认开启 <code>idle_timeout = 300</code> / <code>health_check_timeout = 20</code> 应用层 <code>HTTP/2 PING</code> 探活（与上游 <code>xray-core</code>/<code>grpc-go</code> 服务端默认 <code>MinTime = 5m</code> 对齐，避免触发 <code>ENHANCE_YOUR_CALM</code> <code>too_many_pings</code>），<code>WebSocket</code> 出站默认开启 <code>heartbeatPeriod = 20</code> 心跳帧，<code>WireGuard</code> 出站默认开启 <code>keepAlive = 25</code>；<code>policy.levels[&quot;0&quot;]</code> 与上游服务端对齐空闲超时（<code>connIdle = 300</code>、<code>handshake = 10</code>、<code>uplinkOnly = 5</code>、<code>downlinkOnly = 10</code>），且 <code>qingzhou-relay</code> 的监听器与上游拨号开启 <code>NWProtocolTCP.Options</code> Keepalive（15s/15s/4 次 + <code>TCP_NODELAY</code>），并实现 RFC 1928 <code>CMD=0x03</code>（<code>UDP ASSOCIATE</code>）以兼容 Hysteria2 跳板与国内 UDP。</li>
+</ul>
+<h2 id="规则顺序first-match上下即优先级">规则顺序（first-match，上→下即优先级）</h2>
+<p><code>SplitExitPlan.routing()</code> 生成的实际规则顺序（<code>domainStrategy: &quot;AsIs&quot;</code>）：</p>
+<div class="table-scroll"><table><thead><tr><th>#</th><th>匹配</th><th>出口</th><th>为什么在这个位置</th></tr></thead><tbody><tr><td>0</td><td><code>inboundTag: [&quot;dns-module&quot;]</code> 且目标是 <code>domesticResolvers</code> IP</td><td><code>direct</code></td><td>用出口去查国内 DNS 会拿到境外边缘 IP</td></tr><tr><td>1</td><td><code>inboundTag: [&quot;dns-module&quot;]</code>（其余，即海外 DoH）</td><td><code>exit</code></td><td>海外域名必须由海外 DNS 经海外出口解析</td></tr><tr><td>2</td><td><code>inboundTag: [&quot;tun-in&quot;]</code>, <code>port: 53</code>, <code>network: &quot;tcp,udp&quot;</code></td><td><code>dns-out</code></td><td>fake-ip 在这里分配假地址</td></tr><tr><td>3</td><td><code>network: &quot;udp&quot;</code>, <code>port: 443</code>（受 <code>blockQUIC</code> 控制）</td><td><code>reject</code></td><td><code>PacketTunnelProvider+SplitExit.swift</code> 已透传 <code>self.blockQUIC</code>；经 SOCKS5 出口的 QUIC 基本不通，默认强制回退 TCP</td></tr><tr><td>4</td><td>用户启用的 <code>policyGroups</code>（<code>SplitExitPolicyGroup</code>，按配置顺序）</td><td><code>.exit</code> / <code>.hop</code> / <code>.direct</code> / <code>.reject</code></td><td>替代旧版硬编码站点规则；按 <code>fullDomains</code> / <code>domains</code> / <code>keywords</code> / <code>geoSites</code>（白名单校验） / <code>cidrs</code> 评估；<code>.exit</code> 遵守 <code>rejectOverseasUDP</code>（TCP 走 <code>exit</code>，UDP 走 <code>reject</code>），<code>.hop</code> 直接走 <code>hop</code> 跳板（绕过住宅 SOCKS5 <code>exit</code>，仍受中继/断网开关保护、不回退直连，且 DNS 仍走海外 DoH）</td></tr><tr><td>5</td><td>局域网与保留地址 <code>reservedCIDRs</code>（含 <code>100.64.0.0/10</code>）</td><td><code>direct</code></td><td>内网、CGNAT/Tailscale 与保留网段固定直连</td></tr><tr><td>6</td><td><code>geosite:geolocation-!cn</code>（<code>tcp</code> → <code>exit</code>，<code>udp</code> → <code>reject</code>）</td><td><code>exit</code> / <code>reject</code></td><td><strong>必须排在国内名单之前</strong>；出口无可用 UDP 时明确拒绝，不回退直连</td></tr><tr><td>7</td><td><code>geosite:cn</code> + 注入的国内域名/关键字；<code>geoip:cn</code> + 注入的国内 IP 段</td><td><code>direct</code></td><td><code>domainStrategy: AsIs</code> 保证不为 IP 匹配做本地 DNS 解析</td></tr><tr><td>8</td><td>兜底 <code>network: &quot;tcp&quot;</code> → <code>exit</code>，<code>network: &quot;udp&quot;</code> → <code>reject</code>（或当 <code>rejectOverseasUDP == false</code> 时 <code>exit</code>）</td><td><code>exit</code> / <code>reject</code></td><td>其余未命中域名/IP 全部走海外出口；默认关闭海外 UDP</td></tr></tbody></table></div>
+<blockquote>
+<p><strong>为什么 <code>#6 geosite:geolocation-!cn</code> 必须排在 <code>#7</code> 国内名单之前</strong>：Loyalsoldier 的国内域名名单里混着 <code>googletagmanager</code> / <code>doubleclick</code> 等海外公司的域名，如果国内名单先匹配，海外站点的统计/静态资源请求就会用国内 IP 出去。</p>
+<p>特定站点（如需要固定走出口或固定直连的域名/关键字/geosite/CIDR）均通过 <code>#4</code> 的通用 <strong><code>SplitExitPolicyGroup</code></strong> 配置，代码中不再硬编码任何个人站点规则。</p>
+</blockquote>
+<h2 id="dns刻意与普通模式双栈区分">DNS（刻意与普通模式双栈区分）</h2>
+<ul>
+<li><strong><code>SplitExitPlan</code> 保持 <code>queryStrategy: &quot;UseIPv4&quot;</code> + 单一 IPv4 FakeDNS 池（<code>198.18.0.0/15</code>）</strong>： 与普通模式 <code>XrayConfigComposer</code>（build 38 引入双栈 <code>UseIP</code> + <code>198.18.0.0/15</code> + <code>fc00::/18</code> + <code>ForceIP</code> + <code>happyEyeballs</code>）刻意区分，原因如下：<ol>
+<li>启用 root 中继（<code>relay != nil</code>）时，<code>direct</code> 出站<strong>必须去掉 <code>ForceIP</code> 和 <code>happyEyeballs</code></strong>（<code>settings.domainStrategy: &quot;AsIs&quot;</code>），把原始域名交给 <code>127.0.0.1:10808</code> 的 <code>qingzhou-relay</code>；后者 <code>RelayDNS</code> 仅解析 IPv4 <code>A</code> 记录。若在 <code>direct</code> 开 <code>ForceIP</code>，xray 会先拿到 FakeDNS 假 IP 再交给中继拨号，导致从物理网卡拨向仅存在于 TUN 内的假地址，形成死循环。</li>
+<li>静态住宅 SOCKS5 <code>exit</code> 普遍没有 IPv6 且拒绝 UDP（<code>rejectOverseasUDP = true</code>），若 <code>SplitExitPlan</code> 改用 <code>UseIP</code> 返回 <code>AAAA</code> 记录，会在没有 Happy Eyeballs 回退的 SOCKS5/中继链路上导致连接卡死。</li>
+<li>当 <code>relay != nil</code> 时，国内 DNS 解析器仍保留 <strong><code>tcp://&lt;ip&gt;</code></strong>（如 <code>tcp://223.5.5.5</code>）经 SOCKS5 <code>CONNECT</code> 稳定转发；<code>qingzhou-relay</code> 同时实现 RFC 1928 <code>CMD=0x03</code>（<code>UDP ASSOCIATE</code>，绑定物理接口并经 <code>RelayDNS</code> 解析域名），因此 <strong>Hysteria2 跳板</strong> 与国内直连 UDP 流量在开启 <code>guard</code> 时亦可正常穿透物理网卡出站。</li>
+</ol></li>
+<li><strong>国内域名、跳板域名、住宅域名、以及启用的 <code>.direct</code> 策略组域名</strong> → 注入国内解析器 <code>domains</code> 匹配列表（走直连，拿到国内边缘 IP；节点自身域名若走出口解析会自指成环）。</li>
+<li><strong>其余域名</strong> → 海外 DoH（<code>https://1.1.1.1/dns-query</code>、<code>https://8.8.8.8/dns-query</code>）。这些查询按第 1 条规则走 <code>exit</code>，出口挂了海外解析就失败，<strong>不会</strong>退回国内 DNS 拿到国内 IP。</li>
+<li><strong>TUN IPv6 防漏</strong>：<code>PacketTunnelProvider.swift</code> 仍声明 <code>NEIPv6Settings</code>（<code>fd00:c0de::1</code>，捕获 IPv6 默认路由），防止系统绕过隧道直连物理网卡泄漏 IPv6；见 <code>docs/IPV6.md</code> 与 <code>docs/DNS.md</code>。</li>
+</ul>
+<h2 id="规则名单与-geositecn-前置去重">规则名单与 <code>geosite:cn</code> 前置去重</h2>
+<p><code>SplitExitPlan.Lists</code> 接收国内域名 / 域名关键字 / 国内 IP 段。数据来自 Loyalsoldier/clash-rules 的 <code>release/direct.txt</code> 与 <code>release/cncidr.txt</code>，由 <code>SplitExitListsUpdater</code>（主 App）每天拉一次，写到 App Group 的 <code>xray-data/split-exit-lists.json</code>，隧道扩展启动时全量读取（<code>PacketTunnelProvider+SplitExit.swift</code> 已移除多余的 <code>.prefix(...)</code> 截断）。</p>
+<p><strong>格式（实测）</strong>：这两份文件是 Clash <strong>rule-provider</strong> 格式，不是规则行：</p>
+<div class="code-wrap"><div class="code-bar"><span>code</span><button class="qz-copy-btn" type="button" data-copy-target="code-1">复制</button></div><pre id="code-1"><code>payload:
+  - &#x27;+.2mdn-cn.net&#x27;</code></pre></div>
+<ul>
+<li><code>payload:</code> 是表头，跳过；</li>
+<li><code>- &#x27;...&#x27;</code> 是列表项；</li>
+<li><code>+.domain</code> / <code>*.domain</code> 表示&quot;该域及其子域&quot;，前缀要剥掉（xray 的 <code>domain:</code> 本身就是含子域）；</li>
+<li>剥完只剩一个标签的（如 <code>+.app</code>）是<strong>顶级域后缀</strong>，归到域名而非关键字 —— 当关键字会变成子串匹配，<code>app</code> 会命中 happy/apple 之类。</li>
+</ul>
+<p><strong><code>geosite:cn</code> 前置去重与抽样（M3 优化）</strong>： 源 <code>direct.txt</code> 约 110,202 条域名、<code>cncidr.txt</code> 约 9,665 条网段。若直接对 11 万条按 <code>30,000</code> 上限等距抽样，大量已被内置 <code>geosite:cn</code> 覆盖的域名会挤占名额（约 73% 丢弃率）。M3 新增如下机制：</p>
+<ol>
+<li><strong>提取精简匹配表（保持 <code>QingzhouApp</code> 不依赖 <code>XrayCore</code>）</strong>：<code>scripts/extract-geosite-cn.py</code> 从 <code>Apps/Tunnel-Shared/Resources/geosite.dat</code> 的 <code>CN</code> 分类提取出 <code>Sources/QingzhouCore/Resources/geosite-cn.txt</code>（共 5,722 行 / 5,718 条规则：<code>domain=5675, full=40, regexp=3</code>，<code>--check</code> 校验 100% 吻合）。</li>
+<li><strong>主 App 前置过滤</strong>：<code>QingzhouCore</code> 内的 <code>GeoSiteCNMatcher</code> 按与 xray-core 一致的语义（<code>full:</code> / <code>domain:</code> 子域后缀 / <code>regexp:</code>）判定覆盖关系。<code>SplitExitListsUpdater</code> 在解析验证非空后，<strong>先</strong>用 <code>!geoSiteCNMatcher.isCovered($0)</code> 剔除已被 <code>geosite:cn</code> 覆盖的域名，<strong>再</strong>按 <code>SplitExitListsLimits</code>（<code>domains = 30_000</code>、<code>keywords = 2_000</code>、<code>cidrs = 8_000</code>）对余集做等距抽样（避免字母序前缀截断）。</li>
+<li><strong>UI 统计展示</strong>：设置页与 <code>SplitExitListsView</code> 将去重后余集作为有效分母，并单列「<code>geosite:cn</code> 已去重」条目数，避免把已去重部分误判为抽样丢弃。</li>
+</ol>
+<p>几条刻意的取舍：</p>
+<ul>
+<li><strong>两份都成功才更新</strong>：只有域名没有 IP（或反之）会让国内直连出现看不见的缺口，比&quot;这次不更新&quot;危险得多。</li>
+<li><strong>失败保留旧名单</strong>：拉不到 / 解析出 0 条 / 写盘失败 / 回读不一致，都不覆盖旧文件。</li>
+<li><strong>写完回读校验</strong>：写得进去但读不回来，和没写是一回事。</li>
+<li><strong>关键字单独存</strong>：<code>DOMAIN-KEYWORD,wechat</code> 这种不含点的条目如果加 <code>domain:</code> 前缀，就变成&quot;以 <code>.wechat</code> 结尾&quot;，等于把规则丢掉；它们按裸串（xray 的子串匹配）注入。</li>
+<li><strong>注入上限</strong>：<code>SplitExitListsLimits</code> 为 <strong>域名 30,000 / 关键字 2,000 / IP 段 8,000</strong>；超出部分由内置 <code>geosite:cn</code> / <code>geoip:cn</code> 兜底（真机 50 MiB NE 内存实测列入验收清单）。</li>
+</ul>
+<p>名单为空时仍是正确行为（只用内置 geosite/geoip），只是粒度粗一些。</p>
+<h2 id="geosite-分类白名单">geosite 分类白名单</h2>
+<p>xray 遇到 routing 里引用了不存在的 geosite 分类会<strong>直接启动失败</strong>——一条手写错的规则就能让整机断网。所以 <code>GeoDataBundle.supportsGeoSite</code>（<code>Sources/QingzhouCore/TunnelMemoryStats.swift</code>）用白名单，只放行内置 dat 里核实过的分类；未知名与 <code>!cn</code> 这种反转写法一律跳过（xray 没有反转语义，透传会得到永不命中的规则）。 目前白名单共有 <strong>21 个分类</strong>（3 个分流骨架 + 3 个常见直连站点 + 2 个海外/拒绝 + 13 个常用站点分类；内置 dat 共 1,469 个，要引用其它分类需扩表并做一次真机启动验证）。</p>
+<h2 id="实现状态">实现状态</h2>
+<p>已完成（有单测，含 M1–M3 加固与重构）：</p>
+<ul>
+<li>SOCKS5 协议解析 / 出站 / 分享链接编码 / Clash YAML 导入</li>
+<li><code>dialerProxy</code> 链式出口（<code>exit → hop → relay</code>、<code>direct → relay</code>）、单出口 UDP 拒绝、<code>blockQUIC</code> 透传</li>
+<li><code>GEOSITE</code> 规则类型与转换、21 项 geosite 白名单、<code>SplitExitPolicyGroup</code> 通用自定义策略组</li>
+<li>上述规则顺序、DNS 结构、假 IP 结构、出口组结构的完整配置构造</li>
+<li><strong>接入 App（<code>#if os(macOS)</code> 平台隔离 + 4 语本地化）</strong>：设置页 <code>SettingsSplitExitSection</code> / <code>SettingsGuardSection</code> 仅在 macOS 编译暴露，iOS 不会暴露 root/<code>sudo</code>/系统时区界面；<code>AppState.startTunnel</code> / <code>performReapply</code> 传参至扩展</li>
+<li><strong>国内名单每日更新与去重</strong>：<code>SplitExitListsUpdater</code> + <code>GeoSiteCNMatcher</code> 前置去重 + 抽样写入 App Group，<code>PacketTunnelProvider+SplitExit</code> 启动读取</li>
+<li><strong>断网开关（<code>Tools/qingzhou-guard</code> + <code>Sources/QingzhouGuardRelayCore</code>）</strong>：中继并发隔离、RFC 1928 <code>CONNECT</code> + <code>UDP ASSOCIATE</code>（<code>IP_BOUND_IF</code> 物理网卡绑定 + Hysteria2 跳板兼容）、DNS/日志轮转加固、分离 <code>forward:</code>/<code>control:</code> 凭据、TCP <code>10809</code> 时区控制、<code>guard-run.sh</code> fail-closed 1s 轮询、锚点级 <code>off.sh</code>、5 步 <code>enable.sh</code>、<code>uninstall.sh</code> 时区还原均已完成并在本地通过非 root 单测 / TSan / <code>XrayCore</code> 联调</li>
+</ul>
+<p>接入时的几条硬约束（都有测试或显式分支）：</p>
+<ul>
+<li>出口或跳板缺一个 → <strong>不连接</strong>并报原因，绝不退回单节点。回退等于让住宅代理从本机直连。</li>
+<li>出口与跳板是同一节点 → 拒绝（会绕成死循环）。</li>
+<li>分流开启期间<strong>跳过自动择优</strong>（否则会把 <code>currentNodeId</code> 改掉，等于自动换出口）。</li>
+<li>分流开启时强制 <code>.rule</code> 模式（全局/直连那两套 routing 与它互斥）。</li>
+<li>扩展内 <code>reconfigure</code> / <code>switchNode</code> 在分流模式下<strong>明确回错</strong>，让主 App 回退全量重启；否则会用旧节点套新配置，产生&quot;半新半旧&quot;的配置。</li>
+<li>通用规则页的用户规则不混入分流规则顺序（否则破坏优先级保证）；需要额外分流规则时通过通用 <strong><code>SplitExitPolicyGroup</code></strong>（<code>policyGroups</code>）配置。</li>
+</ul>
+<p>待真机 / 特权环境验收（见 <code>docs/ACCEPTANCE-CHECKLIST-teamwork.md</code>）：</p>
+<ol>
+<li><strong>断网开关实机 E2E（需 <code>sudo</code>）</strong>：<code>install.sh</code> / <code>enable.sh</code> / <code>guard-run.sh</code> 1s <code>utun</code> 切换与断网不漏 / <code>Hysteria2</code> 跳板 <code>UDP ASSOCIATE</code> 实网转发 / TCP <code>10809</code> <code>SET-TZ</code> &amp; <code>RESTORE</code> 调 <code>systemsetup</code> / <code>off.sh</code> 锚点清理 / <code>uninstall.sh</code> 卸载还原，使用 <code>sudo sh Tools/verify-guard-e2e.sh --yes-i-know</code> 在目标机执行。</li>
+<li><strong>Xcode 签名构建与真机隧道回归</strong>：<code>Qingzhou-iOS</code>（Simulator）与 <code>Qingzhou-macOS</code> 的无签名构建（<code>CODE_SIGNING_ALLOWED=NO</code>，含 Tunnel 扩展）已在 M2/M3 及 <code>Tools/verify-local.sh</code> 验证通过；真机签名构建、安装及隧道启停仍需人工验收。</li>
+<li><strong>NE 50 MiB 真机内存实测</strong>：<code>SplitExitListsLimits</code>（<code>30,000</code> 域名 / <code>2,000</code> 关键字 / <code>8,000</code> 网段，经 <code>geosite:cn</code> 去重后）已在单元测试中校验内存/条目契约，需在真机运行中通过设置页「诊断」观察扩展 <code>phys_footprint</code> 是否安全低于 50 MiB jetsam 上限。</li>
+</ol>
+      </article>
+      <nav class="doc-pager" aria-label="同组文档导航"><a href="ARCHITECTURE.html"><span data-zh="← 上一篇" data-en="← Previous">← 上一篇</span><strong>模块隔离与进程架构</strong></a><a class="is-next" href="DNS.html"><span data-zh="下一篇 →" data-en="Next →">下一篇 →</span><strong>DNS 与防污染设计</strong></a></nav>
+    </div>
+<aside class="doc-toc-rail" aria-label="章节目录">
+  <p class="doc-toc-title" data-zh="本页目录" data-en="Contents">本页目录</p>
+  <ul class="doc-toc-list" data-doc-markdown="true">
+<li class="toc-h2"><a href="#出口形状">出口形状</a></li>
+<li class="toc-h2"><a href="#规则顺序first-match上下即优先级">规则顺序（first-match，上→下即优先级）</a></li>
+<li class="toc-h2"><a href="#dns刻意与普通模式双栈区分">DNS（刻意与普通模式双栈区分）</a></li>
+<li class="toc-h2"><a href="#规则名单与-geositecn-前置去重">规则名单与 geosite:cn 前置去重</a></li>
+<li class="toc-h2"><a href="#geosite-分类白名单">geosite 分类白名单</a></li>
+<li class="toc-h2"><a href="#实现状态">实现状态</a></li>
+  </ul>
+</aside>
+  </div>
+</main>
+<footer class="qz-footer">
+  <div class="wrap">
+    <div class="qz-footer-row">
+      <div><span class="qz-footer-brand">轻舟 · Qingzhou</span> <span data-zh="原生 iOS 与 macOS 网络代理客户端" data-en="Native iOS &amp; macOS Proxy Client">原生 iOS 与 macOS 网络代理客户端</span></div>
+      <div class="qz-footer-links">
+        <a href="docs.html" data-zh="文档中心" data-en="Docs">文档中心</a>
+        <a href="ARCHITECTURE.html" data-zh="架构" data-en="Architecture">架构</a>
+        <a href="BUILD.html" data-zh="编译指南" data-en="Build">编译指南</a>
+        <a href="PRIVACY.html" data-zh="隐私政策" data-en="Privacy">隐私政策</a>
+        <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/qingzhou-app/qingzhou/issues" target="_blank" rel="noopener noreferrer" data-zh="问题反馈" data-en="Issues">问题反馈</a>
+      </div>
+    </div>
+    <p class="qz-footer-legal" data-zh="MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。" data-en="MIT Open Source · Powered by xray-core (MPL-2.0), libXray &amp; Yams · Client-only open source; no proxy servers provided.">MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。</p>
+  </div>
+</footer>
+<script src="site/menu.js" defer></script>
+<script src="site/site.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IPv6 双栈与纯 v6 边界 — 轻舟 Qingzhou</title>
+  <meta name="description" content="修改 DNS 或 FakeDNS 前必读的 IPv6 探测与路由兼容边界。">
+  <meta name="color-scheme" content="dark light">
+  <link rel="icon" type="image/svg+xml" href="icon/qingzhou-jinghai-blue.svg">
+  <link rel="stylesheet" href="site/font.css">
+  <link rel="stylesheet" href="site/menu.css">
+  <link rel="stylesheet" href="site/site.css">
+</head>
+<body>
+<header class="qz-header">
+  <div class="qz-header-inner">
+    <a class="qz-brand" href="index.html" aria-label="轻舟 Qingzhou 首页">
+      <img src="icon/qingzhou-jinghai-blue.svg" alt="" width="30" height="30">
+      <span>轻舟 <span class="qz-brand-en">Qingzhou</span></span>
+    </a>
+    <nav class="qz-nav" data-ts-menu="导航" aria-label="站点导航">
+      <a href="index.html#showcase" data-zh="实机演示" data-en="Demo">实机演示</a>
+      <a href="index.html#selection" data-zh="测速选路" data-en="Selection">测速选路</a>
+      <a href="index.html#build" data-zh="源码构建" data-en="Build">源码构建</a>
+      <a href="docs.html" aria-current="page" data-zh="文档" data-en="Docs">文档</a>
+      <a href="PRIVACY.html" data-zh="隐私" data-en="Privacy">隐私</a>
+      <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </nav>
+    <div class="qz-tools">
+      <button id="langToggle" class="qz-tool-btn" type="button" aria-label="Switch to English">EN</button>
+      <button id="themeToggle" class="qz-tool-btn" type="button" aria-label="切换到浅色主题" aria-pressed="false">
+        <svg id="themeIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main class="doc-shell">
+  <nav class="doc-breadcrumb" aria-label="路径">
+    <a href="index.html" data-zh="首页" data-en="Home">首页</a>
+    <span aria-hidden="true">/</span>
+    <a href="docs.html" data-zh="文档" data-en="Docs">文档</a>
+    <span aria-hidden="true">/</span>
+    <a href="docs.html#routing" data-zh="架构、路由与分流" data-en="Architecture &amp; Routing">架构、路由与分流</a>
+  </nav>
+  <div class="doc-grid">
+    <div class="doc-main">
+      <header class="doc-page-header">
+        <h1 class="doc-page-title" data-zh="IPv6 双栈与纯 v6 边界" data-en="IPv6 Dual-Stack Boundaries">IPv6 双栈与纯 v6 边界</h1>
+        <p class="doc-page-desc" data-zh="修改 DNS 或 FakeDNS 前必读的 IPv6 探测与路由兼容边界。" data-en="IPv6 probing and routing boundaries to review before changing DNS.">修改 DNS 或 FakeDNS 前必读的 IPv6 探测与路由兼容边界。</p>
+        <div class="doc-page-meta">
+          <span class="mono">docs/IPV6.md</span>
+          <a href="https://github.com/qingzhou-app/qingzhou/blob/main/docs/IPV6.md" target="_blank" rel="noopener noreferrer" data-zh="GitHub 源文件" data-en="Source on GitHub">GitHub 源文件</a>
+        </div>
+      </header>
+<details class="doc-toc-mobile">
+  <summary data-zh="章节目录" data-en="On this page">章节目录</summary>
+  <ul class="doc-toc-list" data-doc-markdown="true">
+<li class="toc-h2"><a href="#1-历史背景回顾cctv-案与全链路-ipv4-阶段">1. 历史背景回顾（cctv 案与全链路 IPv4 阶段）</a></li>
+<li class="toc-h2"><a href="#2-普通模式双栈实现build-38-8bbe74c9待真机实网验收">2. 普通模式双栈实现（build 38 8bbe74c9，待真机实网验收）</a></li>
+<li class="toc-h2"><a href="#3-分流模式splitexitplan-swift为什么刻意保持-useipv4">3. 分流模式（SplitExitPlan.swift）为什么刻意保持 UseIPv4</a></li>
+<li class="toc-h2"><a href="#4-调研依据2026-07-06多源对抗验证">4. 调研依据（2026-07-06，多源对抗验证）</a></li>
+<li class="toc-h2"><a href="#5-仅-ipv6检测与标注已实现">5. 「仅 IPv6」检测与标注（已实现）</a></li>
+<li class="toc-h2"><a href="#6-节点服务器地址探测2026-10-27">6. 节点服务器地址探测（2026-10-27）</a></li>
+  </ul>
+</details>
+      <article class="doc-prose" data-doc-markdown="true">
+<h1 id="ipv6-设计边界普通模式双栈演进与分流模式-ipv4-约束">IPv6 设计边界：普通模式双栈演进与分流模式 IPv4 约束</h1>
+<blockquote>
+<p><strong>2026-11-25 更新（build 38 <code>8bbe74c9</code> + <code>master/teamwork</code>）</strong>：轻舟目前存在<strong>两套刻意分化的活跃策略</strong>，请按模式区分：</p>
+<ol>
+<li><strong>普通模式（<code>XrayConfigComposer.swift</code>，build 38 起）</strong>：已切换为<strong>双栈 FakeDNS</strong>（<code>198.18.0.0/15</code> + <code>fc00::/18</code>）、<code>dns.queryStrategy: &quot;UseIP&quot;</code>、<code>direct</code> 出站 <code>settings.domainStrategy: &quot;AsIs&quot;</code> + <code>sockopt.domainStrategy: &quot;ForceIP&quot;</code> + <code>happyEyeballs</code>（<code>prioritizeIPv6: true, tryDelayMs: 250</code>）。该改动<strong>已合入代码并通过单元测试（<code>XrayConfigComposerTests</code>、<code>DNSAntiPollutionPrecheckTests</code>），尚待真机实网终验</strong>。</li>
+<li><strong>分流方案（<code>SplitExitPlan.swift</code>）</strong>：<strong>刻意保持 <code>queryStrategy: &quot;UseIPv4&quot;</code> + 单一 IPv4 FakeDNS 池 <code>198.18.0.0/15</code></strong>；且当启用 root 中继（<code>relay != nil</code>）时，去掉 <code>direct</code> 的 <code>ForceIP</code> 与 <code>happyEyeballs</code>（保持 <code>AsIs</code> 把原始域名交给中继），国内解析器走 <code>tcp://&lt;ip&gt;</code>。</li>
+<li><strong>TUN 路由防漏（双模式共用）</strong>：<code>PacketTunnelProvider.swift</code> 在两种模式下均声明 <code>NEIPv6Settings(addresses: [&quot;fd00:c0de::1&quot;], networkPrefixLengths: [64])</code> 并接管 IPv6 默认路由（<code>NEIPv6Route.default()</code>），防止真实网络 IPv6 流量绕过隧道直连物理网卡泄漏。</li>
+</ol>
+</blockquote>
+<h2 id="1-历史背景回顾cctv-案与全链路-ipv4-阶段">1. 历史背景回顾（cctv 案与全链路 IPv4 阶段）</h2>
+<p>fakedns 给域名的 A / AAAA 查询分配假 IP。早期（build 19–37）曾采用「全链路 IPv4」定稿，根因如下： 浏览器（Happy Eyeballs，IPv6 优先）拿到假 IPv6 后优先用它连接。但很多国内域名<strong>只有 A、没有真实 AAAA</strong>（实测 <code>cbs-u.sports.cctv.com</code>，央视世界杯赛程 API）——旧配置下 freedom 出站（默认 <code>AsIs</code>）跟随入站假 IPv6 的地址族尝试解析真实 AAAA 落空 → <strong>整个域名在浏览器里连不上</strong>（curl 用 IPv4 一直正常，最初被误判成跨域/CORS 问题）。</p>
+<p>彼时 <code>XrayConfigComposer</code> 通过「只留 IPv4 池 <code>198.18.0.0/15</code> + <code>queryStrategy: UseIPv4</code> + direct <code>domainStrategy: UseIPv4</code>」解决（cctv 从 <code>Failed to fetch</code> → <code>200</code>）。同时，若未来放开仅 IPv6 站点支持，必须把入站假地址族与直连出站解析解耦。</p>
+<h2 id="2-普通模式双栈实现build-38-8bbe74c9待真机实网验收">2. 普通模式双栈实现（build 38 <code>8bbe74c9</code>，待真机实网验收）</h2>
+<p>build 38 在 <code>Sources/XrayConfig/XrayConfigComposer.swift</code> 落地了双栈方案（替代早期「直接 <code>UseIPv4v6</code>」草稿）：</p>
+<ol>
+<li><strong>fakedns 双池</strong>：同时配置 <code>&quot;198.18.0.0/15&quot;</code> 与 <code>&quot;fc00::/18&quot;</code>（<code>poolSize: 65535</code>）。AAAA 查询同样获得假 IP，fakedns 完整性得以保全（不会 fallthrough 泄漏真实 AAAA 导致域名反查/分流失效）。</li>
+<li><strong>DNS <code>queryStrategy: &quot;UseIP&quot;</code></strong>：在 <code>.global</code>、<code>.direct</code>、<code>.rule</code> 三种模式下均允许 A + AAAA 查询，并由 <code>inboundTag: [&quot;tun-in&quot;], port: 53, network: &quot;tcp,udp&quot;</code> 路由至 <code>dns-out</code>（保证 <code>dns-module</code> 自身的 TCP/UDP 上游查询不被重入劫持）。</li>
+<li><strong><code>direct</code> freedom 出站解耦（<code>AsIs</code> + <code>ForceIP</code> + <code>happyEyeballs</code>）</strong>：<ul>
+<li><code>&quot;settings&quot;: [&quot;domainStrategy&quot;: &quot;AsIs&quot;]</code></li>
+<li><code>&quot;streamSettings&quot;: [&quot;sockopt&quot;: [&quot;domainStrategy&quot;: &quot;ForceIP&quot;, &quot;happyEyeballs&quot;: [&quot;prioritizeIPv6&quot;: true, &quot;tryDelayMs&quot;: 250, &quot;interleave&quot;: 1, &quot;maxConcurrentTry&quot;: 4]]]</code></li>
+<li>不在 <code>freedom.settings</code> 层提前把域名塌缩成单一 IP，而是在 socket 拨号层由 <code>ForceIP</code> + <code>happyEyeballs</code> 并发竞速真实 A 与 AAAA（优先 IPv6、250ms 后并发 IPv4），从而与入站假 IP 地址族彻底解耦：纯 IPv4 域名（<code>cbs-u.sports.cctv.com</code>）与纯 IPv6 域名（<code>thiswebsiteisipv6only.com</code>）在理论上均可走通。</li>
+</ul></li>
+</ol>
+<p><strong>验证边界（务必看清）</strong>：</p>
+<ul>
+<li>✅ 单元测试已覆盖：<code>Tests/XrayConfigTests/XrayConfigComposerTests.swift</code>（<code>testDirectDialerCanRaceBothRealAddressFamilies</code>、<code>testDualStackDNSPreservesFakeAddressAttribution</code>、<code>testDNSInterceptionCannotRecaptureUpstreamQueries</code>）及 <code>Tests/XrayCoreTests/DNSAntiPollutionPrecheckTests.swift</code>。</li>
+<li>⏳ <strong>真机实网回归尚未完成</strong>（见 <code>8bbe74c9</code> 提交说明与 <code>docs/ACCEPTANCE-CHECKLIST-teamwork.md</code>）：需在真机实测以下风险点与场景：<ul>
+<li><code>cbs-u.sports.cctv.com</code>（仅 A 记录）浏览器可达、不回归；</li>
+<li><code>thiswebsiteisipv6only.com</code>（仅 AAAA 记录）可达；</li>
+<li><code>order.yizhihongxing.club</code> 直连可达性与双栈大站正常；</li>
+<li>无 IPv6 网络环境下假 v6 + Happy Eyeballs 250ms 回退行为；</li>
+<li><code>rule</code> / <code>global</code> / <code>direct</code> 三模式及连接页域名反查完好。</li>
+</ul></li>
+</ul>
+<h2 id="3-分流模式splitexitplan-swift为什么刻意保持-useipv4">3. 分流模式（<code>SplitExitPlan.swift</code>）为什么刻意保持 <code>UseIPv4</code></h2>
+<p>与 <code>XrayConfigComposer</code> 不同，<code>Sources/XrayConfig/SplitExitPlan.swift</code> <strong>刻意保持</strong> <code>queryStrategy: &quot;UseIPv4&quot;</code> 与单一 FakeDNS 池 <code>198.18.0.0/15</code>（不配 <code>fc00::/18</code>），原因如下：</p>
+<ol>
+<li><strong>中继与无 <code>ForceIP</code> 约束</strong>：启用 root 中继（<code>relay != nil</code>）时，<code>SplitExitPlan</code> 必须剥离 <code>direct</code> 出站的 <code>ForceIP</code> 和 <code>happyEyeballs</code>（保留 <code>AsIs</code> 把原始域名直接交给 <code>127.0.0.1:10808</code> 的 <code>qingzhou-relay</code>），而 <code>RelayDNS</code> 目前只解析 IPv4 <code>A</code> 记录。若在 <code>direct</code> 保留 <code>ForceIP</code>，xray 会拿到 FakeDNS 假 IP 再交给中继拨号，在物理网卡上形成死循环。</li>
+<li><strong>静态住宅出口能力边界</strong>：分流模式海外唯一出口是静态住宅 SOCKS5（且默认 <code>rejectOverseasUDP = true</code>），多数住宅代理节点无可用 IPv6 出口；若返回 <code>AAAA</code> 假地址，在无 Happy Eyeballs 回退的 SOCKS5/中继链路上会导致连接卡死。</li>
+<li><strong>DNS 上游协议差异</strong>：<code>relay != nil</code> 时，国内 DNS 解析器会改写成 <code>tcp://&lt;ip&gt;</code>（走 TCP <code>CONNECT</code> 过中继），而 <code>PacketTunnelProvider</code> 仍在 TUN 层捕获 IPv6 默认路由（<code>fd00:c0de::1</code>，处于 <code>fc00::/18</code> 之外），防止启用分流时 IPv6 流量泄漏到物理网卡（断网开关的 <code>pf</code> 规则亦仅放行 <code>fe80::/10</code> 与 <code>ff00::/8</code>，故意不放行 <code>fc00::/7</code>）。</li>
+</ol>
+<blockquote>
+<p>结论：未来不要把 <code>SplitExitPlan</code> 盲目改成 <code>UseIP</code>（除非先在 <code>RelayDNS</code> 与住宅出口侧完整打通 IPv6），也不要把 <code>XrayConfigComposer</code> 的双栈配置误当成已真机终验通过。</p>
+</blockquote>
+<h2 id="4-调研依据2026-07-06多源对抗验证">4. 调研依据（2026-07-06，多源对抗验证）</h2>
+<p>核实论断「仅 IPv6 的公众网站极少、IPv4-only 仍占相当比例」：</p>
+<ul>
+<li><strong>Alexa Top 100 万</strong>（PAM 2023, Streibelt et al.）：主动测量仅 <strong>16 个域（≤0.01%）</strong> 只能经 IPv6 解析；对照 IPv4-only 占 ~32-33%。<a href="https://arxiv.org/pdf/2302.11393" target="_blank" rel="noopener noreferrer">https://arxiv.org/pdf/2302.11393</a></li>
+<li><strong>全球 Verisign .com/.net</strong>（Cui et al. 2022，联通流量研究）：IPv6-only 仅 <strong>0.11%</strong>；中国 IPv6 加速部署流量内也只有 2.44%。<a href="https://arxiv.org/pdf/2204.09539" target="_blank" rel="noopener noreferrer">https://arxiv.org/pdf/2204.09539</a></li>
+<li><strong>Tranco top-100k 全域名爬取</strong>（USC/ISI 2025.04）：最宽口径 IPv6-only 上限 <strong>1.7%</strong>；站点级分类没有 IPv6-only 桶。<a href="https://arxiv.org/html/2507.11678v1" target="_blank" rel="noopener noreferrer">https://arxiv.org/html/2507.11678v1</a></li>
+<li><strong>常见混淆</strong>：「IPv6 支持率」29-43%（W3Techs / Cloudflare）全部是<strong>双栈</strong>，不是 IPv6-only。<a href="https://blog.cloudflare.com/ipv6-from-dns-pov/" target="_blank" rel="noopener noreferrer">https://blog.cloudflare.com/ipv6-from-dns-pov/</a></li>
+<li><strong>中国国家 IPv6 战略明确是双栈</strong>：网信办案例，阿里云 CDN（国内第一）改造 = 在 A 记录之上加 AAAA，不提供纯 IPv6 模式。<a href="https://www.cac.gov.cn/2022-01/14/c_1643762443915417.htm" target="_blank" rel="noopener noreferrer">https://www.cac.gov.cn/2022-01/14/c_1643762443915417.htm</a></li>
+</ul>
+<h2 id="5-仅-ipv6检测与标注已实现">5. 「仅 IPv6」检测与标注（已实现）</h2>
+<ul>
+<li><code>QingzhouCore/IPv6OnlyClassifier</code>：DoH（dns-json）应答 → <code>hasIPv4 / ipv6Only / unresolvable</code>，纯逻辑有单测；</li>
+<li><code>QingzhouApp/IPv6OnlyProber</code>：<strong>经 DoH</strong>（阿里 223.5.5.5 优先、Google 8.8.8.8 兜底，均为既有 DNS 名单成员）查真实 A/AAAA —— 必须走 DoH：主 App 的 53 端口查询会被隧道 fakedns 拦成假 IP；</li>
+<li>调度：access log 轮询每 2 秒喂最多 3 个新域名，每域名会话内只查一次，会话上限 500，裸 IP 跳过；</li>
+<li>呈现：连接页该域名行打橙色「仅 IPv6」徽标（hover 有解释），日志页记一条 warn（含&quot;走代理或可用&quot;的说明与本文档指引）。</li>
+</ul>
+<h2 id="6-节点服务器地址探测2026-10-27">6. 节点服务器地址探测（2026-10-27）</h2>
+<p>上文约束的是 TUN/FakeDNS 及出站的目标地址策略，不代表代理服务器自身只能是 IPv4。 实测两条仅有 AAAA 记录的 Trojan 节点，真实代理请求成功，旧 TCP 探针因只查 A 误报 DNS 失败。 节点探针现先查 A，最多 200 毫秒后并发尝试同一总预算内的 AAAA（避免无 A 记录的系统查询耗尽整个预算），两种地址族必须完成 TCP 握手才采认成功（仅 DNS 快不能排除另一族），仍绑定同一物理接口、显式忽略系统代理。</p>
+      </article>
+      <nav class="doc-pager" aria-label="同组文档导航"><a href="DNS.html"><span data-zh="← 上一篇" data-en="← Previous">← 上一篇</span><strong>DNS 与防污染设计</strong></a><a class="is-next" href="QUIC.html"><span data-zh="下一篇 →" data-en="Next →">下一篇 →</span><strong>智能 QUIC 策略</strong></a></nav>
+    </div>
+<aside class="doc-toc-rail" aria-label="章节目录">
+  <p class="doc-toc-title" data-zh="本页目录" data-en="Contents">本页目录</p>
+  <ul class="doc-toc-list" data-doc-markdown="true">
+<li class="toc-h2"><a href="#1-历史背景回顾cctv-案与全链路-ipv4-阶段">1. 历史背景回顾（cctv 案与全链路 IPv4 阶段）</a></li>
+<li class="toc-h2"><a href="#2-普通模式双栈实现build-38-8bbe74c9待真机实网验收">2. 普通模式双栈实现（build 38 8bbe74c9，待真机实网验收）</a></li>
+<li class="toc-h2"><a href="#3-分流模式splitexitplan-swift为什么刻意保持-useipv4">3. 分流模式（SplitExitPlan.swift）为什么刻意保持 UseIPv4</a></li>
+<li class="toc-h2"><a href="#4-调研依据2026-07-06多源对抗验证">4. 调研依据（2026-07-06，多源对抗验证）</a></li>
+<li class="toc-h2"><a href="#5-仅-ipv6检测与标注已实现">5. 「仅 IPv6」检测与标注（已实现）</a></li>
+<li class="toc-h2"><a href="#6-节点服务器地址探测2026-10-27">6. 节点服务器地址探测（2026-10-27）</a></li>
+  </ul>
+</aside>
+  </div>
+</main>
+<footer class="qz-footer">
+  <div class="wrap">
+    <div class="qz-footer-row">
+      <div><span class="qz-footer-brand">轻舟 · Qingzhou</span> <span data-zh="原生 iOS 与 macOS 网络代理客户端" data-en="Native iOS &amp; macOS Proxy Client">原生 iOS 与 macOS 网络代理客户端</span></div>
+      <div class="qz-footer-links">
+        <a href="docs.html" data-zh="文档中心" data-en="Docs">文档中心</a>
+        <a href="ARCHITECTURE.html" data-zh="架构" data-en="Architecture">架构</a>
+        <a href="BUILD.html" data-zh="编译指南" data-en="Build">编译指南</a>
+        <a href="PRIVACY.html" data-zh="隐私政策" data-en="Privacy">隐私政策</a>
+        <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/qingzhou-app/qingzhou/issues" target="_blank" rel="noopener noreferrer" data-zh="问题反馈" data-en="Issues">问题反馈</a>
+      </div>
+    </div>
+    <p class="qz-footer-legal" data-zh="MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。" data-en="MIT Open Source · Powered by xray-core (MPL-2.0), libXray &amp; Yams · Client-only open source; no proxy servers provided.">MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。</p>
+  </div>
+</footer>
+<script src="site/menu.js" defer></script>
+<script src="site/site.js" defer></script>
+</body>
+</html>

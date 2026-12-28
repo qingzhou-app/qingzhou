@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>经代理延迟：为什么直连测速在骗你 — 轻舟 Qingzhou</title>
+  <meta name="description" content="直连延迟测不出出口绕路，更测不出密码错误的假活节点——轻舟的双维度测速是怎么做的">
+  <meta name="color-scheme" content="dark light">
+  <link rel="icon" type="image/svg+xml" href="icon/qingzhou-jinghai-blue.svg">
+  <link rel="stylesheet" href="site/font.css">
+  <link rel="stylesheet" href="site/menu.css">
+  <link rel="stylesheet" href="site/site.css">
+</head>
+<body>
+<header class="qz-header">
+  <div class="qz-header-inner">
+    <a class="qz-brand" href="index.html" aria-label="轻舟 Qingzhou 首页">
+      <img src="icon/qingzhou-jinghai-blue.svg" alt="" width="30" height="30">
+      <span>轻舟 <span class="qz-brand-en">Qingzhou</span></span>
+    </a>
+    <nav class="qz-nav" data-ts-menu="导航" aria-label="站点导航">
+      <a href="index.html#showcase" data-zh="实机演示" data-en="Demo">实机演示</a>
+      <a href="index.html#selection" data-zh="测速选路" data-en="Selection">测速选路</a>
+      <a href="index.html#build" data-zh="源码构建" data-en="Build">源码构建</a>
+      <a href="docs.html" aria-current="page" data-zh="文档" data-en="Docs">文档</a>
+      <a href="PRIVACY.html" data-zh="隐私" data-en="Privacy">隐私</a>
+      <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </nav>
+    <div class="qz-tools">
+      <button id="langToggle" class="qz-tool-btn" type="button" aria-label="Switch to English">EN</button>
+      <button id="themeToggle" class="qz-tool-btn" type="button" aria-label="切换到浅色主题" aria-pressed="false">
+        <svg id="themeIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main class="doc-shell">
+  <nav class="doc-breadcrumb" aria-label="路径">
+    <a href="index.html" data-zh="首页" data-en="Home">首页</a>
+    <span aria-hidden="true">/</span>
+    <a href="docs.html" data-zh="文档" data-en="Docs">文档</a>
+    <span aria-hidden="true">/</span>
+    <a href="docs.html#selection" data-zh="测速与择优" data-en="Latency &amp; Selection">测速与择优</a>
+  </nav>
+  <div class="doc-grid">
+    <div class="doc-main">
+      <header class="doc-page-header">
+        <h1 class="doc-page-title" data-zh="经代理延迟：为什么直连测速在骗你" data-en="Proxied Latency: Why TCP Ping Lies">经代理延迟：为什么直连测速在骗你</h1>
+        <p class="doc-page-desc" data-zh="对比 TCP 握手延迟与隧道内端到端实测，识别绕路出口与假活节点。" data-en="Why direct TCP pings miss detours and dead credentials inside the tunnel.">对比 TCP 握手延迟与隧道内端到端实测，识别绕路出口与假活节点。</p>
+        <div class="doc-page-meta">
+          <span class="mono">docs/proxied-latency.md</span>
+          <a href="https://github.com/qingzhou-app/qingzhou/blob/main/docs/proxied-latency.md" target="_blank" rel="noopener noreferrer" data-zh="GitHub 源文件" data-en="Source on GitHub">GitHub 源文件</a>
+        </div>
+      </header>
+<details class="doc-toc-mobile">
+  <summary data-zh="章节目录" data-en="On this page">章节目录</summary>
+  <ul class="doc-toc-list" data-doc-markdown="true">
+<li class="toc-h2"><a href="#常见的测速测的其实不是上网速度">常见的测速，测的其实不是&quot;上网速度&quot;</a></li>
+<li class="toc-h2"><a href="#轻舟的做法真实走一遍">轻舟的做法：真实走一遍</a></li>
+<li class="toc-h2"><a href="#自动择优用体感数字做最终裁决">自动择优：用体感数字做最终裁决</a></li>
+<li class="toc-h2"><a href="#连接了却没网哨兵会告诉你">连接了却没网？哨兵会告诉你</a></li>
+  </ul>
+</details>
+      <article class="doc-prose" data-doc-markdown="true">
+<h1 id="经代理延迟为什么你的测速数字可能在骗你">经代理延迟：为什么你的测速数字可能在骗你</h1>
+<blockquote>
+<p>轻舟技术札记 · 2026-07 太长不看：<strong>直连延迟 = 节点离你多远；经代理延迟 = 你用它上网到底多快。</strong> 前者测不出出口绕路，更测不出密码错误的&quot;假活节点&quot;。轻舟两个都给你， 并默认用后者做自动择优的最终裁决。</p>
+</blockquote>
+<h2 id="常见的测速测的其实不是上网速度">常见的测速，测的其实不是&quot;上网速度&quot;</h2>
+<p>市面上绝大多数客户端的&quot;延迟测试&quot;，做的是这么一件事：</p>
+<div class="code-wrap"><pre><code>你的设备 ──── TCP 握手 ────▶ 节点服务器
+              ⏱ 32 ms</code></pre></div>
+<p>设备直接对节点的 IP/端口发一次 TCP 握手，量出往返时间。这个数字<strong>只回答一个问题</strong>： &quot;节点服务器离我近不近、这台机器活着没&quot;。</p>
+<p>但你真正关心的链路是这样的：</p>
+<div class="code-wrap"><pre><code>你的设备 ──协议握手──▶ 节点服务器 ──节点的出口线路──▶ 目标网站
+         （TLS/trojan/vmess…）      （可能绕地球半圈）</code></pre></div>
+<p>于是直连延迟有两个致命盲区：</p>
+<p><strong>盲区一：出口绕路。</strong> 节点在香港、离你 30ms，但它的出口线路绕美国——你访问东京的服务， 流量走了 香港→洛杉矶→东京。直连延迟 30ms 光鲜亮丽，实际打开网页比隔壁 80ms 的直连节点慢一倍。</p>
+<p><strong>盲区二：假活节点。</strong> 订阅里密码已过期 / 配置早失效的节点，它的服务器还开着、端口还监听着 ——TCP 握手照样成功，直连延迟照样漂亮。trojan 这类协议的服务端出于抗探测设计， <strong>不会回&quot;认证失败&quot;</strong>，只是把你的流量静默丢弃。你切过去：显示已连接，然后……全网没有响应。 对着一排绿色的延迟数字，你根本猜不到哪个是坑。</p>
+<h2 id="轻舟的做法真实走一遍">轻舟的做法：真实走一遍</h2>
+<p>「经代理延迟」在 VPN 运行时可用：轻舟让隧道扩展里的 xray 为目标节点起一个<strong>临时实例</strong>， 携带完整协议（TLS 握手、trojan/vmess/vless/ss/hysteria2 认证）<strong>真实通过这个节点</strong> 访问一次轻量探测端点（默认 Cloudflare 的 <code>generate_204</code>，可在设置里改），量出全链路耗时：</p>
+<div class="code-wrap"><pre><code>你的设备 ═══ 完整协议 ═══▶ 节点 ═══ 出口线路 ═══▶ google.com
+                    ⏱ 全链路 412 ms</code></pre></div>
+<p>这个数字包含协议握手、节点转发、出口线路质量的全部真相。它天然比直连大（多了协议开销）， 所以不要拿两者比大小——要<strong>分别看、对照看</strong>：</p>
+<div class="table-scroll"><table><thead><tr><th>直连</th><th>经代理</th><th>结论</th></tr></thead><tbody><tr><td>30 ms</td><td>350 ms</td><td>正常，好节点（全链路含协议开销，数百 ms 属正常区间）</td></tr><tr><td>30 ms</td><td>1800 ms</td><td>出口绕路 / 节点过载——换</td></tr><tr><td>30 ms</td><td>测试失败</td><td><strong>假活节点</strong>（凭据错误 / 已下线）——直连数字再好看也别用</td></tr><tr><td>200 ms</td><td>500 ms</td><td>节点远，但出口干净——跨国场景常见，能用</td></tr></tbody></table></div>
+<p>在轻舟里，节点列表右侧上下两枚延迟徽章：上面是直连（无图标），下面带 ⋱ 图标的就是经代理。 长按节点可单测，节点页「⋯」菜单可批量测。</p>
+<h2 id="自动择优用体感数字做最终裁决">自动择优：用体感数字做最终裁决</h2>
+<p>光展示还不够。轻舟的自动择优默认分两步：</p>
+<ol>
+<li><strong>海选</strong>：全量节点并发直连测速（快，几秒出结果）；</li>
+<li><strong>决赛</strong>：VPN 运行中，<strong>所有直连结果为绿色的节点</strong>逐个真实走一遍代理， 用经代理延迟选出真冠军——<strong>测不通的候选当场淘汰</strong>。假活节点从此永远进不了 你的&quot;当前节点&quot;。（绿色 = 到节点的线路健康，值得花时间实测出口； 黄/红直连本身已说明线路差，不浪费实测名额。）</li>
+</ol>
+<p>为什么决赛是串行、不并发？因为它跑在 iOS 的 Network Extension 里——苹果给这个进程 只有 <strong>50MB 内存</strong>的死限额，超了直接杀进程（= 你的 VPN 断流）。每个临时 xray 实例 都吃内存，所以我们一个测完再测下一个、测完即焚——这是在&quot;选得准&quot;和&quot;扩展别爆&quot; 之间踩出来的平衡点。</p>
+<h2 id="连接了却没网哨兵会告诉你">连接了却没网？哨兵会告诉你</h2>
+<p>同样的思路也用在连接本身：节点配置合法 ≠ 节点可用。轻舟在每次连接 / 切换成功后， 自动经隧道探测一次连通性——如果&quot;已连接&quot;但探测两次都失败，你会收到明确的警告 （&quot;节点可能已失效或凭据错误&quot;），而不是对着绿色开关排查半天路由器。</p>
+<hr>
+<p>这些设计都开源可查：<a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">github.com/qingzhou-app/qingzhou</a>。 轻舟不运营任何节点、不收集任何数据——它只负责把&quot;你自己的节点&quot;用得明明白白。</p>
+<p><a href="index.html">← 返回首页</a></p>
+      </article>
+      <nav class="doc-pager" aria-label="同组文档导航"><a href="why-qingzhou.html"><span data-zh="← 上一篇" data-en="← Previous">← 上一篇</span><strong>省流量、稳、顺手：轻舟做了什么</strong></a><a class="is-next" href="NODE-SCORING.html"><span data-zh="下一篇 →" data-en="Next →">下一篇 →</span><strong>四维节点打分与预算设计</strong></a></nav>
+    </div>
+<aside class="doc-toc-rail" aria-label="章节目录">
+  <p class="doc-toc-title" data-zh="本页目录" data-en="Contents">本页目录</p>
+  <ul class="doc-toc-list" data-doc-markdown="true">
+<li class="toc-h2"><a href="#常见的测速测的其实不是上网速度">常见的测速，测的其实不是&quot;上网速度&quot;</a></li>
+<li class="toc-h2"><a href="#轻舟的做法真实走一遍">轻舟的做法：真实走一遍</a></li>
+<li class="toc-h2"><a href="#自动择优用体感数字做最终裁决">自动择优：用体感数字做最终裁决</a></li>
+<li class="toc-h2"><a href="#连接了却没网哨兵会告诉你">连接了却没网？哨兵会告诉你</a></li>
+  </ul>
+</aside>
+  </div>
+</main>
+<footer class="qz-footer">
+  <div class="wrap">
+    <div class="qz-footer-row">
+      <div><span class="qz-footer-brand">轻舟 · Qingzhou</span> <span data-zh="原生 iOS 与 macOS 网络代理客户端" data-en="Native iOS &amp; macOS Proxy Client">原生 iOS 与 macOS 网络代理客户端</span></div>
+      <div class="qz-footer-links">
+        <a href="docs.html" data-zh="文档中心" data-en="Docs">文档中心</a>
+        <a href="ARCHITECTURE.html" data-zh="架构" data-en="Architecture">架构</a>
+        <a href="BUILD.html" data-zh="编译指南" data-en="Build">编译指南</a>
+        <a href="PRIVACY.html" data-zh="隐私政策" data-en="Privacy">隐私政策</a>
+        <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/qingzhou-app/qingzhou/issues" target="_blank" rel="noopener noreferrer" data-zh="问题反馈" data-en="Issues">问题反馈</a>
+      </div>
+    </div>
+    <p class="qz-footer-legal" data-zh="MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。" data-en="MIT Open Source · Powered by xray-core (MPL-2.0), libXray &amp; Yams · Client-only open source; no proxy servers provided.">MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。</p>
+  </div>
+</footer>
+<script src="site/menu.js" defer></script>
+<script src="site/site.js" defer></script>
+</body>
+</html>

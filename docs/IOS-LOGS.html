@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>iOS 真机调试日志抓取 — 轻舟 Qingzhou</title>
+  <meta name="description" content="开发版验收快照与真机 syslog 诊断日志获取流程。">
+  <meta name="color-scheme" content="dark light">
+  <link rel="icon" type="image/svg+xml" href="icon/qingzhou-jinghai-blue.svg">
+  <link rel="stylesheet" href="site/font.css">
+  <link rel="stylesheet" href="site/menu.css">
+  <link rel="stylesheet" href="site/site.css">
+</head>
+<body>
+<header class="qz-header">
+  <div class="qz-header-inner">
+    <a class="qz-brand" href="index.html" aria-label="轻舟 Qingzhou 首页">
+      <img src="icon/qingzhou-jinghai-blue.svg" alt="" width="30" height="30">
+      <span>轻舟 <span class="qz-brand-en">Qingzhou</span></span>
+    </a>
+    <nav class="qz-nav" data-ts-menu="导航" aria-label="站点导航">
+      <a href="index.html#showcase" data-zh="实机演示" data-en="Demo">实机演示</a>
+      <a href="index.html#selection" data-zh="测速选路" data-en="Selection">测速选路</a>
+      <a href="index.html#build" data-zh="源码构建" data-en="Build">源码构建</a>
+      <a href="docs.html" aria-current="page" data-zh="文档" data-en="Docs">文档</a>
+      <a href="PRIVACY.html" data-zh="隐私" data-en="Privacy">隐私</a>
+      <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </nav>
+    <div class="qz-tools">
+      <button id="langToggle" class="qz-tool-btn" type="button" aria-label="Switch to English">EN</button>
+      <button id="themeToggle" class="qz-tool-btn" type="button" aria-label="切换到浅色主题" aria-pressed="false">
+        <svg id="themeIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main class="doc-shell">
+  <nav class="doc-breadcrumb" aria-label="路径">
+    <a href="index.html" data-zh="首页" data-en="Home">首页</a>
+    <span aria-hidden="true">/</span>
+    <a href="docs.html" data-zh="文档" data-en="Docs">文档</a>
+    <span aria-hidden="true">/</span>
+    <a href="docs.html#ops" data-zh="排障与隐私" data-en="Diagnostics &amp; Privacy">排障与隐私</a>
+  </nav>
+  <div class="doc-grid">
+    <div class="doc-main">
+      <header class="doc-page-header">
+        <h1 class="doc-page-title" data-zh="iOS 真机调试日志抓取" data-en="iOS Device Log Capture">iOS 真机调试日志抓取</h1>
+        <p class="doc-page-desc" data-zh="开发版验收快照与真机 syslog 诊断日志获取流程。" data-en="Debug acceptance snapshots and real-device syslog collection steps.">开发版验收快照与真机 syslog 诊断日志获取流程。</p>
+        <div class="doc-page-meta">
+          <span class="mono">docs/IOS-LOGS.md</span>
+          <a href="https://github.com/qingzhou-app/qingzhou/blob/main/docs/IOS-LOGS.md" target="_blank" rel="noopener noreferrer" data-zh="GitHub 源文件" data-en="Source on GitHub">GitHub 源文件</a>
+        </div>
+      </header>
+<details class="doc-toc-mobile">
+  <summary data-zh="章节目录" data-en="On this page">章节目录</summary>
+  <ul class="doc-toc-list" data-doc-markdown="true">
+<li class="toc-h2"><a href="#开发版验收快照build23起">开发版验收快照（build23起）</a></li>
+<li class="toc-h2"><a href="#方法-1推荐mac-上的-console-app">方法 1（推荐）：Mac 上的 Console.app</a></li>
+<li class="toc-h2"><a href="#方法-2xcode-设备日志">方法 2：Xcode 设备日志</a></li>
+<li class="toc-h2"><a href="#方法-3抓-extension-的-crash-log">方法 3：抓 Extension 的 crash log</a></li>
+<li class="toc-h2"><a href="#方法-4导出-xray-配置-dump">方法 4：导出 xray 配置 dump</a></li>
+<li class="toc-h2"><a href="#把日志贴给我的格式">把日志贴给我的格式</a></li>
+  </ul>
+</details>
+      <article class="doc-prose" data-doc-markdown="true">
+<h1 id="ios-真机调试日志抓取">iOS 真机调试日志抓取</h1>
+<h2 id="开发版验收快照build23起">开发版验收快照（build23起）</h2>
+<p>当syslog无法提供主App编排日志时，可在DEBUG开发版启动时带<code>--qz-acceptance-record</code>：</p>
+<div class="code-wrap"><div class="code-bar"><span>bash</span><button class="qz-copy-btn" type="button" data-copy-target="code-1">复制</button></div><pre id="code-1"><code class="language-bash">xcrun devicectl device process launch --device &lt;设备ID&gt; --terminate-existing \
+  com.sbraveyoung.qingzhou.ios --qz-acceptance-record</code></pre></div>
+<p>等待16秒后，使用CoreDevice的appDataContainer文件传输读取<code>Documents/Diagnostics/acceptance.json</code>。 每次启动生成独立runID、16份状态采样和有界事件。记录包括系统VPN状态（NEVPNStatus rawValue）、 实际激活/节点ID、选中节点ID与匹配结果、会话起点、规则计数和分类后的采认/重配事件。 不含节点凭据、URL、域名、原始日志；独立事件通道不受用户日志级别过滤。 记录仅在显式参数下运行15秒，Release不包含此入口，也不改变VPN/云同步配置。 可与<code>--qz-start-vpn</code>或<code>--qz-stop-vpn</code>组合使用；launch成功不等于VPN验收通过，必须核对快照。</p>
+<blockquote>
+<p>用来诊断 #3 类问题：「打开 VPN 开关 → 系统设置看 VPN toggle 自动关闭」。 这种症状是 <code>saveToPreferences</code> 成功但 Extension（<code>Qingzhou-Tunnel-iOS.appex</code>）启动失败 → 系统标 connection failed → toggle 显示为 off。要看到具体错在哪，必须抓 Extension 那个进程的日志。</p>
+</blockquote>
+<h2 id="方法-1推荐mac-上的-console-app">方法 1（推荐）：Mac 上的 Console.app</h2>
+<ol>
+<li>iPhone 用数据线连 Mac（<strong>保持插着</strong>，否则日志流断）</li>
+<li>Mac 打开 <code>应用程序 → 实用工具 → 控制台</code>（或 Spotlight 搜 <code>Console.app</code>）</li>
+<li>左边设备栏选你的 iPhone</li>
+<li>顶部搜索框输入 <code>com.sbraveyoung.qingzhou</code> —— 把 app 和 Extension 的日志都过滤出来</li>
+<li>顶部点 <strong>开始流式传输</strong></li>
+<li><strong>回到 iPhone</strong>，按下 VPN 开关</li>
+<li>等 5–10 秒，回到 Mac，<strong>按 ⌘C 停止流</strong>，把日志全选 ⌘A 复制</li>
+</ol>
+<p>把这段日志贴给我（最近的 50–100 行，含 <code>PacketTunnel</code> 关键字就够）。重点看：</p>
+<div class="table-scroll"><table><thead><tr><th>关键字</th><th>含义</th></tr></thead><tbody><tr><td><code>startTunnel begin</code></td><td>Extension 进程被系统拉起，进入 PacketTunnelProvider</td></tr><tr><td><code>missing xrayJSON in providerConfiguration</code></td><td>主 App 没成功传配置（重新选节点 / 重启 app）</td></tr><tr><td><code>setTunnelNetworkSettings failed</code></td><td>iOS 拒绝我们的 IP / DNS 配置（罕见）</td></tr><tr><td><code>packetFlow fd = -1</code></td><td>iOS 26 改了内部结构，KVC 拿不到 fd → 需要换 API</td></tr><tr><td><code>got tun fd: &lt;数字&gt;</code></td><td>TUN 设备就绪</td></tr><tr><td><code>geoDir=... geoip=MISSING</code></td><td>xcframework 里 geo 文件没打进去</td></tr><tr><td><code>XrayCore.run failed: &lt;消息&gt;</code></td><td>xray-core 启动失败（多半是配置不对）</td></tr><tr><td><code>xray-core started OK</code></td><td>成功！这时还失败说明是 xray-core 跑起来后处理流量出问题</td></tr></tbody></table></div>
+<h2 id="方法-2xcode-设备日志">方法 2：Xcode 设备日志</h2>
+<p>Xcode → <code>Window</code> → <code>Devices and Simulators</code> → 选 iPhone → 右下点 <code>Open Console</code> —— 和方法 1 等效，但 UI 稍微差点。</p>
+<h2 id="方法-3抓-extension-的-crash-log">方法 3：抓 Extension 的 crash log</h2>
+<p>如果是内存超限（NetworkExtension iOS 上有 50 MB 软限），Extension 会被 jetsam 杀掉，crash 日志写在 iPhone 上：</p>
+<p><code>设置 → 隐私与安全性 → 分析与改进 → 分析数据</code></p>
+<p>找文件名含 <code>Qingzhou-Tunnel-iOS</code> 的，点开看。注意 <code>Termination Reason: PER-PROCESS-LIMIT</code> 就是 OOM。</p>
+<h2 id="方法-4导出-xray-配置-dump">方法 4：导出 xray 配置 dump</h2>
+<p>Extension 启动失败时会把生成的 xray JSON 写到 Caches <code>xray-config-dump.json</code>。 这个目录在 Extension 沙箱里，正常情况下没办法直接拿出来。但如果在 Mac 上跑：</p>
+<div class="code-wrap"><div class="code-bar"><span>bash</span><button class="qz-copy-btn" type="button" data-copy-target="code-2">复制</button></div><pre id="code-2"><code class="language-bash">log show --predicate &#x27;subsystem CONTAINS &quot;com.sbraveyoung.qingzhou&quot;&#x27; --info --last 5m \
+  | grep &quot;dumped failing config&quot;</code></pre></div>
+<p>能看到具体路径（虽然取不出来）。</p>
+<p>未来要让用户能取出 dump，加 file sharing 即可（Info.plist 加 <code>UIFileSharingEnabled</code> + <code>LSSupportsOpeningDocumentsInPlace</code>）—— S4 上架前会做。</p>
+<h2 id="把日志贴给我的格式">把日志贴给我的格式</h2>
+<div class="code-wrap"><div class="code-bar"><span>code</span><button class="qz-copy-btn" type="button" data-copy-target="code-3">复制</button></div><pre id="code-3"><code>== Console.app 日志 ==
+&lt;粘贴 30-50 行带 com.sbraveyoung.qingzhou 的日志&gt;
+
+== 系统设置 → 网络 → VPN 看到的状态 ==
+&lt;截图或描述&gt;
+
+== 节点信息（脱敏后） ==
+协议：trojan
+host:port：example.com:443
+有 SNI 吗：是 / 否
+TLS 服务器证书是否合法（非自签）：是 / 否</code></pre></div>
+<p>我看完就能定位是配置错、内存超限、还是 iOS 26 KVC 失效。</p>
+      </article>
+      <nav class="doc-pager" aria-label="同组文档导航"><a class="is-next" href="PRIVACY.html"><span data-zh="下一篇 →" data-en="Next →">下一篇 →</span><strong>隐私政策（中英双语）</strong></a></nav>
+    </div>
+<aside class="doc-toc-rail" aria-label="章节目录">
+  <p class="doc-toc-title" data-zh="本页目录" data-en="Contents">本页目录</p>
+  <ul class="doc-toc-list" data-doc-markdown="true">
+<li class="toc-h2"><a href="#开发版验收快照build23起">开发版验收快照（build23起）</a></li>
+<li class="toc-h2"><a href="#方法-1推荐mac-上的-console-app">方法 1（推荐）：Mac 上的 Console.app</a></li>
+<li class="toc-h2"><a href="#方法-2xcode-设备日志">方法 2：Xcode 设备日志</a></li>
+<li class="toc-h2"><a href="#方法-3抓-extension-的-crash-log">方法 3：抓 Extension 的 crash log</a></li>
+<li class="toc-h2"><a href="#方法-4导出-xray-配置-dump">方法 4：导出 xray 配置 dump</a></li>
+<li class="toc-h2"><a href="#把日志贴给我的格式">把日志贴给我的格式</a></li>
+  </ul>
+</aside>
+  </div>
+</main>
+<footer class="qz-footer">
+  <div class="wrap">
+    <div class="qz-footer-row">
+      <div><span class="qz-footer-brand">轻舟 · Qingzhou</span> <span data-zh="原生 iOS 与 macOS 网络代理客户端" data-en="Native iOS &amp; macOS Proxy Client">原生 iOS 与 macOS 网络代理客户端</span></div>
+      <div class="qz-footer-links">
+        <a href="docs.html" data-zh="文档中心" data-en="Docs">文档中心</a>
+        <a href="ARCHITECTURE.html" data-zh="架构" data-en="Architecture">架构</a>
+        <a href="BUILD.html" data-zh="编译指南" data-en="Build">编译指南</a>
+        <a href="PRIVACY.html" data-zh="隐私政策" data-en="Privacy">隐私政策</a>
+        <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/qingzhou-app/qingzhou/issues" target="_blank" rel="noopener noreferrer" data-zh="问题反馈" data-en="Issues">问题反馈</a>
+      </div>
+    </div>
+    <p class="qz-footer-legal" data-zh="MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。" data-en="MIT Open Source · Powered by xray-core (MPL-2.0), libXray &amp; Yams · Client-only open source; no proxy servers provided.">MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。</p>
+  </div>
+</footer>
+<script src="site/menu.js" defer></script>
+<script src="site/site.js" defer></script>
+</body>
+</html>

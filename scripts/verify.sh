@@ -22,6 +22,8 @@ run_check() {
   echo "$name passed ($VERIFY_OUTPUT_DIR/$name.log)"
 }
 
+run_check ui-copy python3 scripts/check-ui-copy.py
+run_check site-build python3 scripts/build-site.py --check
 run_check generate xcodegen generate --spec Apps/project.yml
 run_check swift-tests swift test
 run_check ios xcodebuild -project Apps/Qingzhou.xcodeproj -scheme Qingzhou-iOS \

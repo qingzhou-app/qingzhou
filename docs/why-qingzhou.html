@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>省流量、稳、顺手：轻舟做了什么 — 轻舟 Qingzhou</title>
+  <meta name="description" content="一款代理客户端的价值不在功能多，而在&quot;帮你把节点用明白、不糟蹋你的流量、不给你添乱&quot;。轻舟的工程取舍">
+  <meta name="color-scheme" content="dark light">
+  <link rel="icon" type="image/svg+xml" href="icon/qingzhou-jinghai-blue.svg">
+  <link rel="stylesheet" href="site/font.css">
+  <link rel="stylesheet" href="site/menu.css">
+  <link rel="stylesheet" href="site/site.css">
+</head>
+<body>
+<header class="qz-header">
+  <div class="qz-header-inner">
+    <a class="qz-brand" href="index.html" aria-label="轻舟 Qingzhou 首页">
+      <img src="icon/qingzhou-jinghai-blue.svg" alt="" width="30" height="30">
+      <span>轻舟 <span class="qz-brand-en">Qingzhou</span></span>
+    </a>
+    <nav class="qz-nav" data-ts-menu="导航" aria-label="站点导航">
+      <a href="index.html#showcase" data-zh="实机演示" data-en="Demo">实机演示</a>
+      <a href="index.html#selection" data-zh="测速选路" data-en="Selection">测速选路</a>
+      <a href="index.html#build" data-zh="源码构建" data-en="Build">源码构建</a>
+      <a href="docs.html" aria-current="page" data-zh="文档" data-en="Docs">文档</a>
+      <a href="PRIVACY.html" data-zh="隐私" data-en="Privacy">隐私</a>
+      <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </nav>
+    <div class="qz-tools">
+      <button id="langToggle" class="qz-tool-btn" type="button" aria-label="Switch to English">EN</button>
+      <button id="themeToggle" class="qz-tool-btn" type="button" aria-label="切换到浅色主题" aria-pressed="false">
+        <svg id="themeIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main class="doc-shell">
+  <nav class="doc-breadcrumb" aria-label="路径">
+    <a href="index.html" data-zh="首页" data-en="Home">首页</a>
+    <span aria-hidden="true">/</span>
+    <a href="docs.html" data-zh="文档" data-en="Docs">文档</a>
+    <span aria-hidden="true">/</span>
+    <a href="docs.html#selection" data-zh="测速与择优" data-en="Latency &amp; Selection">测速与择优</a>
+  </nav>
+  <div class="doc-grid">
+    <div class="doc-main">
+      <header class="doc-page-header">
+        <h1 class="doc-page-title" data-zh="省流量、稳、顺手：轻舟做了什么" data-en="Save Data, Stay Stable, Feel Effortless">省流量、稳、顺手：轻舟做了什么</h1>
+        <p class="doc-page-desc" data-zh="倍率成本感知、被动带宽观测与扩展级定时断连背后的工程取舍。" data-en="Multiplier-aware scoring, passive bandwidth tracking, and extension timers.">倍率成本感知、被动带宽观测与扩展级定时断连背后的工程取舍。</p>
+        <div class="doc-page-meta">
+          <span class="mono">docs/why-qingzhou.md</span>
+          <a href="https://github.com/qingzhou-app/qingzhou/blob/main/docs/why-qingzhou.md" target="_blank" rel="noopener noreferrer" data-zh="GitHub 源文件" data-en="Source on GitHub">GitHub 源文件</a>
+        </div>
+      </header>
+<details class="doc-toc-mobile">
+  <summary data-zh="章节目录" data-en="On this page">章节目录</summary>
+  <ul class="doc-toc-list" data-doc-markdown="true">
+<li class="toc-h2"><a href="#一省流量">一、省流量</a></li>
+<li class="toc-h3"><a href="#延迟接近时自动帮你选便宜的节点">延迟接近时，自动帮你选便宜的节点</a></li>
+<li class="toc-h3"><a href="#测速不花你的流量带宽靠顺手观测">测速不花你的流量，带宽靠&quot;顺手观测&quot;</a></li>
+<li class="toc-h3"><a href="#用完即走不留尾巴">用完即走，不留尾巴</a></li>
+<li class="toc-h2"><a href="#二稳定性">二、稳定性</a></li>
+<li class="toc-h3"><a href="#延迟数字会骗你我们测真的">延迟数字会骗你，我们测真的</a></li>
+<li class="toc-h3"><a href="#连上了却没网哨兵会告诉你">连上了却没网？哨兵会告诉你</a></li>
+<li class="toc-h3"><a href="#ios-上不掉链子的两件苦功">iOS 上不掉链子的两件苦功</a></li>
+<li class="toc-h3"><a href="#切换不断网的预检">切换不断网的预检</a></li>
+<li class="toc-h2"><a href="#三便捷性">三、便捷性</a></li>
+<li class="toc-h3"><a href="#不打开-app-也能用">不打开 App 也能用</a></li>
+<li class="toc-h3"><a href="#数据只属于你">数据只属于你</a></li>
+<li class="toc-h3"><a href="#越用越懂你">越用越懂你</a></li>
+<li class="toc-h2"><a href="#为什么这些值得做">为什么这些值得做</a></li>
+  </ul>
+</details>
+      <article class="doc-prose" data-doc-markdown="true">
+<h1 id="省流量稳顺手轻舟在这三件事上做了什么">省流量、稳、顺手——轻舟在这三件事上做了什么</h1>
+<blockquote>
+<p>轻舟技术札记 · 2026-07 代理客户端满大街都是，功能列表都差不多。轻舟想做的不是&quot;更多功能&quot;，而是三件难而琐碎的事： <strong>不糟蹋你的流量、别在关键时刻掉链子、不给你添乱</strong>。这篇讲我们为这三件事做的工程取舍。</p>
+</blockquote>
+<p>上游节点流量按配额计费，不少专线还按倍率扣减（高倍率线路用 1GB 扣 2GB）。一个客户端如果为了&quot;看起来智能&quot; 而偷偷跑测速、反复重连、把流量记在贵节点上，用户是要真金白银买单的。所以轻舟的第一原则是： <strong>能不花你流量的地方，一分都不花。</strong></p>
+<hr>
+<h2 id="一省流量">一、省流量</h2>
+<h3 id="延迟接近时自动帮你选便宜的节点">延迟接近时，自动帮你选便宜的节点</h3>
+<p>代理节点常带倍率——高倍率走的是优质专线（贵、稳），低倍率是普通线路（便宜、可能拥挤）。 只挑&quot;最快&quot;的自动择优，常常把你切到又快又贵的 2x 专线，流量哗哗掉。</p>
+<p>轻舟自动识别每个节点的倍率（优先订阅元数据，无则从节点名智能解析，兼容各类上游订阅服务商的命名格式）， <strong>延迟接近时优先选低倍率</strong>——0.5x 和 2x 延迟差不多时，自动帮你走省钱那个。节点上直接标出倍率 （0.5x 绿、2x 橙），一眼看清哪些贵。你要稳定时也能手动挑专线，主动权在你。</p>
+<h3 id="测速不花你的流量带宽靠顺手观测">测速不花你的流量，带宽靠&quot;顺手观测&quot;</h3>
+<p>想知道节点快不快，最直接是下个大文件测吞吐——但那要真烧几 MB 流量。轻舟不这么干：</p>
+<ul>
+<li><strong>延迟测速</strong>用的是 generate_204 这种空响应端点（KB 级），几乎不耗流量；</li>
+<li><strong>带宽</strong>则是<strong>被动观测</strong>——你正常刷视频、下东西时，轻舟顺手记录当前节点跑出的峰值下行速率。 零额外流量，还比合成测试更真实（是这个节点在你手上实际的速度）。</li>
+</ul>
+<p>一句话：<strong>我们测得明白，但不拿你的流量当测试耗材。</strong></p>
+<h3 id="用完即走不留尾巴">用完即走，不留尾巴</h3>
+<p>临时开代理下个更新，忘了关——流量在节点上白跑一整晚。轻舟的<strong>定时关闭</strong>让你开的时候顺手设个 时长，到点自动断，只对本次连接生效。倒计时跑在系统扩展进程里，就算 App 被系统回收也照样准时关。</p>
+<hr>
+<h2 id="二稳定性">二、稳定性</h2>
+<h3 id="延迟数字会骗你我们测真的">延迟数字会骗你，我们测真的</h3>
+<p>普通测速只量&quot;设备到节点&quot;的 TCP 握手——它测不出出口绕路，更测不出<strong>密码错、已下线的&quot;假活节点&quot;</strong> （这种节点握手照样很快）。轻舟额外提供<strong>经代理延迟</strong>：VPN 运行时让 xray 携带完整协议真实走一遍 节点，测你实际上网的端到端耗时。自动择优默认用它在&quot;直连绿色&quot;的候选里精选真冠军，<strong>测不通的当场淘汰</strong>， 假节点永远进不了你的&quot;当前节点&quot;。</p>
+<h3 id="连上了却没网哨兵会告诉你">连上了却没网？哨兵会告诉你</h3>
+<p>配置合法 ≠ 节点可用。轻舟在每次连接/切换成功后，自动经隧道探测连通性——如果&quot;已连接&quot;却打不开网， 十几秒内明确警告，而不是让你对着绿开关排查半天路由器。而且探测是<strong>多目标</strong>的（Cloudflare / Apple / Google 任一通即算联网），避免&quot;某节点出口把 Google reset 了、其实好好的&quot;被误判。</p>
+<h3 id="ios-上不掉链子的两件苦功">iOS 上不掉链子的两件苦功</h3>
+<ul>
+<li><strong>50MB 内存红线</strong>：Apple 给 VPN 扩展的内存只有 50MB，超了直接杀进程=断流。轻舟把 xray、geo 匹配、 统计全塞进这个预算里精打细算——批量测速串行跑、按需加载、测完即焚，绝不为了炫技把扩展撑爆。</li>
+<li><strong>全栈接管 IPv6</strong>：很多客户端只接管 IPv4，在 IPv6 优先的蜂窝网络上就&quot;连上但打不开网页&quot;。轻舟 IPv4/IPv6 双栈默认全接管，不漏流量、不留死角。</li>
+</ul>
+<h3 id="切换不断网的预检">切换不断网的预检</h3>
+<p>切节点/模式前，轻舟先让扩展用同款流程校验新配置——坏配置<strong>不拆你正在跑的隧道</strong>，避免&quot;切一下就全网断&quot;。</p>
+<hr>
+<h2 id="三便捷性">三、便捷性</h2>
+<h3 id="不打开-app-也能用">不打开 App 也能用</h3>
+<ul>
+<li><strong>小组件</strong>：主屏（小/中/大三尺寸，带一键开关）、锁屏、iOS 18 控制中心、macOS 通知中心——从任何界面 一键启停、看状态。</li>
+<li><strong>快捷指令 / Siri</strong>：开、关、切换、&quot;是否已连接&quot;四个动作零配置出现在快捷指令 App，对 Siri 说 &quot;开启轻舟&quot;就连。</li>
+<li><strong>接入自动化</strong>：iPhone 上用&quot;打开某 App 自动连接&quot;（快捷指令自动化）、macOS 上原生支持&quot;打开指定 App 自动连、全退自动断&quot;。让代理成为你工作流的一部分，而不是每次手动开关的负担。</li>
+</ul>
+<h3 id="数据只属于你">数据只属于你</h3>
+<p>节点、订阅、规则、设置全部只存在你的设备上，可选加密镜像到你自己的 iCloud（换设备、重装能恢复， 还能找回历史版本）。不上传任何服务器、无第三方 SDK、无追踪、无广告。想同步就用你自己的 iCloud， 不想同步一键关掉。</p>
+<h3 id="越用越懂你">越用越懂你</h3>
+<p>连接页标注每条流量走了代理还是直连、命中哪条规则；域名分析给出分流建议。用得越久，你对自己的网络 越有掌控感。（更进一步的设想：等端侧 AI 成熟，让它根据你的真实访问情况动态维护分流决策表——数据底座 已经在了。）</p>
+<hr>
+<h2 id="为什么这些值得做">为什么这些值得做</h2>
+<p>因为它们都很&quot;不性感&quot;——省 50MB 内存、少烧几 MB 测速流量、把倍率识别做全、把一个 IPv6 死角补上， 这些都上不了功能列表的头条。但它们是你每天真实体感的来源：<strong>流量掉得慢一点、关键时刻不断、开关顺手。</strong></p>
+<p>轻舟 MIT 开源、可审计、不运营任何节点——你自备节点，它只负责把你的流量用得又省又稳又顺手。</p>
+<p>源码与进展：<a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">github.com/qingzhou-app/qingzhou</a> · 姊妹篇：<a href="proxied-latency.html">经代理延迟：为什么你的测速数字可能在骗你</a></p>
+<p><a href="index.html">← 返回首页</a></p>
+      </article>
+      <nav class="doc-pager" aria-label="同组文档导航"><a class="is-next" href="proxied-latency.html"><span data-zh="下一篇 →" data-en="Next →">下一篇 →</span><strong>经代理延迟：为什么直连测速在骗你</strong></a></nav>
+    </div>
+<aside class="doc-toc-rail" aria-label="章节目录">
+  <p class="doc-toc-title" data-zh="本页目录" data-en="Contents">本页目录</p>
+  <ul class="doc-toc-list" data-doc-markdown="true">
+<li class="toc-h2"><a href="#一省流量">一、省流量</a></li>
+<li class="toc-h3"><a href="#延迟接近时自动帮你选便宜的节点">延迟接近时，自动帮你选便宜的节点</a></li>
+<li class="toc-h3"><a href="#测速不花你的流量带宽靠顺手观测">测速不花你的流量，带宽靠&quot;顺手观测&quot;</a></li>
+<li class="toc-h3"><a href="#用完即走不留尾巴">用完即走，不留尾巴</a></li>
+<li class="toc-h2"><a href="#二稳定性">二、稳定性</a></li>
+<li class="toc-h3"><a href="#延迟数字会骗你我们测真的">延迟数字会骗你，我们测真的</a></li>
+<li class="toc-h3"><a href="#连上了却没网哨兵会告诉你">连上了却没网？哨兵会告诉你</a></li>
+<li class="toc-h3"><a href="#ios-上不掉链子的两件苦功">iOS 上不掉链子的两件苦功</a></li>
+<li class="toc-h3"><a href="#切换不断网的预检">切换不断网的预检</a></li>
+<li class="toc-h2"><a href="#三便捷性">三、便捷性</a></li>
+<li class="toc-h3"><a href="#不打开-app-也能用">不打开 App 也能用</a></li>
+<li class="toc-h3"><a href="#数据只属于你">数据只属于你</a></li>
+<li class="toc-h3"><a href="#越用越懂你">越用越懂你</a></li>
+<li class="toc-h2"><a href="#为什么这些值得做">为什么这些值得做</a></li>
+  </ul>
+</aside>
+  </div>
+</main>
+<footer class="qz-footer">
+  <div class="wrap">
+    <div class="qz-footer-row">
+      <div><span class="qz-footer-brand">轻舟 · Qingzhou</span> <span data-zh="原生 iOS 与 macOS 网络代理客户端" data-en="Native iOS &amp; macOS Proxy Client">原生 iOS 与 macOS 网络代理客户端</span></div>
+      <div class="qz-footer-links">
+        <a href="docs.html" data-zh="文档中心" data-en="Docs">文档中心</a>
+        <a href="ARCHITECTURE.html" data-zh="架构" data-en="Architecture">架构</a>
+        <a href="BUILD.html" data-zh="编译指南" data-en="Build">编译指南</a>
+        <a href="PRIVACY.html" data-zh="隐私政策" data-en="Privacy">隐私政策</a>
+        <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/qingzhou-app/qingzhou/issues" target="_blank" rel="noopener noreferrer" data-zh="问题反馈" data-en="Issues">问题反馈</a>
+      </div>
+    </div>
+    <p class="qz-footer-legal" data-zh="MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。" data-en="MIT Open Source · Powered by xray-core (MPL-2.0), libXray &amp; Yams · Client-only open source; no proxy servers provided.">MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。</p>
+  </div>
+</footer>
+<script src="site/menu.js" defer></script>
+<script src="site/site.js" defer></script>
+</body>
+</html>

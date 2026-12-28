@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DNS 与防污染设计 — 轻舟 Qingzhou</title>
+  <meta name="description" content="双栈 FakeDNS 分层、按域名分流与公共上游强制直连机制。">
+  <meta name="color-scheme" content="dark light">
+  <link rel="icon" type="image/svg+xml" href="icon/qingzhou-jinghai-blue.svg">
+  <link rel="stylesheet" href="site/font.css">
+  <link rel="stylesheet" href="site/menu.css">
+  <link rel="stylesheet" href="site/site.css">
+</head>
+<body>
+<header class="qz-header">
+  <div class="qz-header-inner">
+    <a class="qz-brand" href="index.html" aria-label="轻舟 Qingzhou 首页">
+      <img src="icon/qingzhou-jinghai-blue.svg" alt="" width="30" height="30">
+      <span>轻舟 <span class="qz-brand-en">Qingzhou</span></span>
+    </a>
+    <nav class="qz-nav" data-ts-menu="导航" aria-label="站点导航">
+      <a href="index.html#showcase" data-zh="实机演示" data-en="Demo">实机演示</a>
+      <a href="index.html#selection" data-zh="测速选路" data-en="Selection">测速选路</a>
+      <a href="index.html#build" data-zh="源码构建" data-en="Build">源码构建</a>
+      <a href="docs.html" aria-current="page" data-zh="文档" data-en="Docs">文档</a>
+      <a href="PRIVACY.html" data-zh="隐私" data-en="Privacy">隐私</a>
+      <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </nav>
+    <div class="qz-tools">
+      <button id="langToggle" class="qz-tool-btn" type="button" aria-label="Switch to English">EN</button>
+      <button id="themeToggle" class="qz-tool-btn" type="button" aria-label="切换到浅色主题" aria-pressed="false">
+        <svg id="themeIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main class="doc-shell">
+  <nav class="doc-breadcrumb" aria-label="路径">
+    <a href="index.html" data-zh="首页" data-en="Home">首页</a>
+    <span aria-hidden="true">/</span>
+    <a href="docs.html" data-zh="文档" data-en="Docs">文档</a>
+    <span aria-hidden="true">/</span>
+    <a href="docs.html#routing" data-zh="架构、路由与分流" data-en="Architecture &amp; Routing">架构、路由与分流</a>
+  </nav>
+  <div class="doc-grid">
+    <div class="doc-main">
+      <header class="doc-page-header">
+        <h1 class="doc-page-title" data-zh="DNS 与防污染设计" data-en="DNS &amp; Leak Prevention">DNS 与防污染设计</h1>
+        <p class="doc-page-desc" data-zh="双栈 FakeDNS 分层、按域名分流与公共上游强制直连机制。" data-en="Dual-stack FakeDNS layering, domain-split DNS, and direct upstream queries.">双栈 FakeDNS 分层、按域名分流与公共上游强制直连机制。</p>
+        <div class="doc-page-meta">
+          <span class="mono">docs/DNS.md</span>
+          <a href="https://github.com/qingzhou-app/qingzhou/blob/main/docs/DNS.md" target="_blank" rel="noopener noreferrer" data-zh="GitHub 源文件" data-en="Source on GitHub">GitHub 源文件</a>
+        </div>
+      </header>
+<details class="doc-toc-mobile">
+  <summary data-zh="章节目录" data-en="On this page">章节目录</summary>
+  <ul class="doc-toc-list" data-doc-markdown="true">
+<li class="toc-h2"><a href="#为什么需要-fakedns分层查号">为什么需要 fakedns（分层查号）</a></li>
+<li class="toc-h2"><a href="#头号坑dns-上游查询绕代理东方甄选案2026-07-12-真机定位">头号坑：DNS 上游查询绕代理（东方甄选案，2026-07-12 真机定位）</a></li>
+<li class="toc-h2"><a href="#解法dns-第-3-档防污染-强制直连build-19-定案build-38-精确入站拦截">解法：DNS 第 3 档（防污染 + 强制直连，build 19 定案；build 38 精确入站拦截）</a></li>
+<li class="toc-h2"><a href="#刻意不做geoip-回退校验expectips-会踩-cctv-坑">刻意不做：GeoIP 回退校验（expectIPs）—— 会踩 cctv 坑</a></li>
+<li class="toc-h2"><a href="#xray-core-的-dns-能力边界换内核才能补的">xray-core 的 DNS 能力边界（换内核才能补的）</a></li>
+<li class="toc-h2"><a href="#验证纪律">验证纪律</a></li>
+  </ul>
+</details>
+      <article class="doc-prose" data-doc-markdown="true">
+<h1 id="dns-与防污染-设计与踩坑改-dns-fakedns-前必读">DNS 与防污染 —— 设计与踩坑（改 DNS/fakedns 前必读）</h1>
+<blockquote>
+<p>轻舟的 DNS 是「fakedns 分层 + 按域名分流 + 公共 DNS 上游强制直连」。改这里前先读本文 + <code>docs/IPV6.md</code>。 核心配置分别在 <code>Sources/XrayConfig/XrayConfigComposer.swift</code>（普通模式，build 38 起双栈）与 <code>Sources/XrayConfig/SplitExitPlan.swift</code>（分流模式，刻意保持 <code>UseIPv4</code> + 单一 IPv4 FakeDNS 池）。</p>
+</blockquote>
+<h2 id="为什么需要-fakedns分层查号">为什么需要 fakedns（分层查号）</h2>
+<p>规则模式要按<strong>域名</strong>分流（国内直连 / 国外代理），但连接建立时用的是 IP，路由只看到 IP 就 不知道是哪个域名了。fakedns 的巧计：app 查域名 → fakedns 发一个假 IP → app 连假 IP → TUN 靠 sniffing 的 fakedns 反查回真域名 → 于是路由/access log 都拿到域名。</p>
+<ul>
+<li><strong>普通模式（<code>XrayConfigComposer.swift</code>，build 38 <code>8bbe74c9</code>）</strong>：<ul>
+<li>fakedns <strong>同时配置双池</strong>：<code>198.18.0.0/15</code>（IPv4）+ <code>fc00::/18</code>（IPv6），<code>poolSize: 65535</code>；</li>
+<li><code>dns.queryStrategy: &quot;UseIP&quot;</code>（放开 A + AAAA）；</li>
+<li><code>direct</code> freedom 出站改为 <code>settings.domainStrategy: &quot;AsIs&quot;</code> + <code>sockopt.domainStrategy: &quot;ForceIP&quot;</code> + <code>happyEyeballs</code>（<code>prioritizeIPv6: true, tryDelayMs: 250, interleave: 1, maxConcurrentTry: 4</code>），使拨号层与入站假地址族解耦，避免仅 A 域名因假 IPv6 走死路（<strong>代码与单测已合入，待真机实网终验</strong>，见 <code>docs/IPV6.md</code> 与 <code>docs/ACCEPTANCE-CHECKLIST-teamwork.md</code>）。</li>
+</ul></li>
+<li><strong>分流模式（<code>SplitExitPlan.swift</code>，刻意区别于普通模式）</strong>：<ul>
+<li><strong>仅配 IPv4 FakeDNS 池 <code>198.18.0.0/15</code></strong>（不配 <code>fc00::/18</code>）+ <code>queryStrategy: &quot;UseIPv4&quot;</code>；</li>
+<li>启用 root 中继（<code>relay != nil</code>）时，<code>direct</code> 去掉 <code>ForceIP</code>/<code>happyEyeballs</code>（保持 <code>AsIs</code> 将域名原样发往 <code>127.0.0.1:10808</code> 的 <code>RelayDNS</code>，后者仅解析 A 记录），且住宅 SOCKS5 出口多无 IPv6 并拒绝 UDP；</li>
+<li>启用 <code>relay != nil</code> 时，国内 DNS 解析器自动改写为 <strong><code>tcp://&lt;ip&gt;</code></strong>（如 <code>tcp://223.5.5.5</code>），避免 UDP 无法穿过仅支持 TCP <code>CONNECT</code> 的中继；</li>
+<li>启用的 <code>.direct</code> 自定义策略组（<code>SplitExitPolicyGroup</code>）域名也会注入国内解析器 <code>domains</code> 匹配列表。</li>
+</ul></li>
+<li><strong>海外域名的查询被 fakedns 接管</strong> → 域名甩给海外出口解析（出口在干净环境，天然避污染）。所以海外域名不需要在本地查真实 DNS。</li>
+</ul>
+<h2 id="头号坑dns-上游查询绕代理东方甄选案2026-07-12-真机定位">头号坑：DNS 上游查询绕代理（东方甄选案，2026-07-12 真机定位）</h2>
+<p><strong>症状</strong>：规则模式下「东方甄选」等国内 app 首屏/直播/下单页必先慢或失败；切「直连」模式立刻全好。</p>
+<p><strong>根因（铁证）</strong>：fakedns 接不住的查询或漏网请求会 <strong>fallthrough 到真实上游</strong> <code>8.8.8.8</code> / <code>1.1.1.1</code>。 而这些上游查询<strong>本身经过路由</strong>：<code>8.8.8.8</code> 非国内 IP、不命中 <code>geoip:cn</code> → 落到 catch-all <code>tcp,udp→proxy</code> → <strong>被当海外流量踹去代理节点（英国）</strong>。于是： ①DNS 绕地球半圈，几百 ms/超时；②从海外出口查国内域名，拿到「服务海外用户」的边缘 IP → 国内连它被风控/超时。app 每个请求前都要查号，DNS 一卡就全盘卡。</p>
+<p><strong>判别实验</strong>：切直连模式——还慢=非轻舟锅；立刻好=轻舟 DNS 环节。东方甄选=后者。</p>
+<h2 id="解法dns-第-3-档防污染-强制直连build-19-定案build-38-精确入站拦截">解法：DNS 第 3 档（防污染 + 强制直连，build 19 定案；build 38 精确入站拦截）</h2>
+<p>以 mihomo/sing-box 的成熟范式为参照，在 xray-core 上落地：</p>
+<ol>
+<li><strong>DNS 模块上游查询用 <code>inboundTag</code> 捞出来直连，并把 <code>dns-out</code> 规则限定到 <code>inboundTag: [&quot;tun-in&quot;]</code>（<code>buildRouting</code> 首两条规则）</strong>：<ul>
+<li><code>buildDNS</code> 给 dns 段打 <code>&quot;tag&quot;: &quot;dns-module&quot;</code>；</li>
+<li><code>buildRouting</code> <code>.rule</code> 模式<strong>第一条</strong>：<code>{&quot;type&quot;: &quot;field&quot;, &quot;inboundTag&quot;: [&quot;dns-module&quot;], &quot;outboundTag&quot;: &quot;direct&quot;}</code>（在 <code>SplitExitPlan</code> 中则拆成「国内解析器 IP → <code>direct</code>，其余 <code>dns-module</code> → <code>exit</code>」）；</li>
+<li><strong>第二条（build 38 <code>8bbe74c9</code> 加固）</strong>：<code>{&quot;type&quot;: &quot;field&quot;, &quot;inboundTag&quot;: [&quot;tun-in&quot;], &quot;port&quot;: 53, &quot;network&quot;: &quot;tcp,udp&quot;, &quot;outboundTag&quot;: &quot;dns-out&quot;}</code>（三个模式及 <code>SplitExitPlan</code> 统一如此）。</li>
+<li><strong>为什么要同时加 <code>inboundTag: [&quot;tun-in&quot;]</code> 并扩展到 <code>network: &quot;tcp,udp&quot;</code></strong>：<ul>
+<li>限定 <code>inboundTag: [&quot;tun-in&quot;]</code> 确保仅 App 经 TUN 发来的 53 端口查询进入 <code>dns-out</code> / fakedns，彻底杜绝 <code>dns-module</code> 自己的 TCP/UDP 上游查询被误劫持重入；</li>
+<li>将 <code>&quot;udp&quot;</code> 扩展为 <code>&quot;tcp,udp&quot;</code> 覆盖大包截断或原生使用 TCP 53 的 DNS 查询，防止其绕过 <code>dns-out</code>。</li>
+</ul></li>
+<li>⚠️ <strong>为什么必须 <code>inboundTag</code>、且 <code>dns-module</code> 规则必须在 <code>dns-out</code> 之前</strong>（build 16~18 三次踩坑教训）：DNS 上游查询也是 <code>53</code> 端口，若排在 <code>port:53→dns-out</code> 之后会先撞上 <code>dns-out</code> 重入 dns 模块形成环，被踢去默认代理。纯 IP 规则（<code>8.8.8.8/1.1.1.1/223.5.5.5... → direct</code>）保留作<strong>双保险</strong>，位置在 <code>dns-out</code> 与 <code>blockQUIC</code> 之后。</li>
+</ul></li>
+<li><strong>海外/漏网查询走 DoH 加密直连</strong>（普通模式 <code>buildDNS</code>）：<code>https+local://dns.google/dns-query</code> + <code>https+local://cloudflare-dns.com/dns-query</code> 兜底。<code>https+local://</code> = DoH 加密（防止中间链路窥探或篡改 DNS 响应）+ <code>+local</code> 绕过路由直接 Freedom 直连。明文 <code>8.8.8.8/1.1.1.1</code> 作 DoH 被干扰时的兜底，由上面的 direct 规则保证也走直连。（注：在 <code>SplitExitPlan</code> 中，海外 DoH <code>https://1.1.1.1/dns-query</code> / <code>https://8.8.8.8/dns-query</code> 故意不带 <code>+local</code>，使其经 <code>dns-module</code> 走 <code>exit</code> 出口。）</li>
+<li><strong>国内域名走阿里直连</strong>：普通模式 <code>{223.5.5.5, domains:[geosite:cn]}</code>；分流模式则同时注入节点自身域名、<code>SplitExitLists</code> 与 <code>.direct</code> 策略组域名（启用中继时地址用 <code>tcp://&lt;ip&gt;</code>）。</li>
+</ol>
+<h2 id="刻意不做geoip-回退校验expectips-会踩-cctv-坑">刻意不做：GeoIP 回退校验（<code>expectIPs</code>）—— 会踩 cctv 坑</h2>
+<p>mihomo 的 <code>fallback-filter</code> 用 GeoIP 校验国内 DNS 的答案、非 CN IP 视为污染重查。xray 的对应物 是 <code>expectIPs: [geoip:cn]</code>。<strong>但我们不用</strong>：<code>buildDNS</code> 注释里记的央视案证明——国内 CDN （<code>p.data.cctv.com</code> 等）的合法边缘 IP 常在<strong>非 CN 注册段</strong>（港澳/国际 CDN/IPv6），<code>geoip:cn</code> 校验会把它当污染丢弃 → fallthrough 到海外查 → 拿海外边缘 → 国内连它超时。<strong>海外域名靠 fakedns+节点已经天然防污染，不需要这层校验。</strong></p>
+<h2 id="xray-core-的-dns-能力边界换内核才能补的">xray-core 的 DNS 能力边界（换内核才能补的）</h2>
+<ul>
+<li>✅ 有：DoH（<code>https://</code>/<code>https+local://</code>）、DoQ（<code>quic+local://</code>）、per-server <code>domains</code>/ <code>queryStrategy</code>/<code>skipFallback</code>、<code>expectIPs</code> GeoIP 过滤、DNS 定向出站（DNS tag + <code>inboundTag</code> 路由 + <code>sendThrough</code>，维护者在 XTLS/Xray-core#6151 亲证）。</li>
+<li>❌ 内核级限制：xray 内部 resolver <strong>丢掉发起连接的 inboundTag</strong> → DNS 无法按「哪个连接触发」 路由（#6151、#4987 都 closed not planned）。轻舟不需要 per-connection DNS，不受影响。</li>
+</ul>
+<h2 id="验证纪律">验证纪律</h2>
+<ul>
+<li>改 <code>buildDNS</code>/<code>buildRouting</code> 或 <code>SplitExitPlan</code> 后跑 <code>DNSAntiPollutionPrecheckTests</code>、<code>SplitExitPolicyGroupPrecheckTests</code>（<code>XrayCore.testConfig</code> 真构建，datDir 指向 <code>Apps/Tunnel-Shared/Resources</code>）及 <code>XrayConfigComposerTests</code> —— <strong>防「配置语法 xray 不认→真机隧道起不来→用户断网」</strong>。</li>
+<li>⚠️ <strong>JSON 序列化把 <code>/</code> 转义成 <code>\/</code></strong>：断言 config 字符串时别用带 <code>/</code> 的整串（如 <code>https+local://dns.google/dns-query</code>），用不含 <code>/</code> 的片段（<code>dns.google</code> + <code>https+local</code>）。</li>
+<li><strong>必须真机三方回归</strong>（此环境测不了真拨号）：①东方甄选类国内 app 恢复 ②央视/CN CDN（<code>cbs-u.sports.cctv.com</code>）在 build 38 双栈下不回归 ③<code>thiswebsiteisipv6only.com</code> / <code>order.yizhihongxing.club</code> / YouTube 等站点正常（详见 <code>docs/ACCEPTANCE-CHECKLIST-teamwork.md</code>）。</li>
+</ul>
+      </article>
+      <nav class="doc-pager" aria-label="同组文档导航"><a href="SPLIT-EXIT.html"><span data-zh="← 上一篇" data-en="← Previous">← 上一篇</span><strong>macOS 双出口多跳分流</strong></a><a class="is-next" href="IPV6.html"><span data-zh="下一篇 →" data-en="Next →">下一篇 →</span><strong>IPv6 双栈与纯 v6 边界</strong></a></nav>
+    </div>
+<aside class="doc-toc-rail" aria-label="章节目录">
+  <p class="doc-toc-title" data-zh="本页目录" data-en="Contents">本页目录</p>
+  <ul class="doc-toc-list" data-doc-markdown="true">
+<li class="toc-h2"><a href="#为什么需要-fakedns分层查号">为什么需要 fakedns（分层查号）</a></li>
+<li class="toc-h2"><a href="#头号坑dns-上游查询绕代理东方甄选案2026-07-12-真机定位">头号坑：DNS 上游查询绕代理（东方甄选案，2026-07-12 真机定位）</a></li>
+<li class="toc-h2"><a href="#解法dns-第-3-档防污染-强制直连build-19-定案build-38-精确入站拦截">解法：DNS 第 3 档（防污染 + 强制直连，build 19 定案；build 38 精确入站拦截）</a></li>
+<li class="toc-h2"><a href="#刻意不做geoip-回退校验expectips-会踩-cctv-坑">刻意不做：GeoIP 回退校验（expectIPs）—— 会踩 cctv 坑</a></li>
+<li class="toc-h2"><a href="#xray-core-的-dns-能力边界换内核才能补的">xray-core 的 DNS 能力边界（换内核才能补的）</a></li>
+<li class="toc-h2"><a href="#验证纪律">验证纪律</a></li>
+  </ul>
+</aside>
+  </div>
+</main>
+<footer class="qz-footer">
+  <div class="wrap">
+    <div class="qz-footer-row">
+      <div><span class="qz-footer-brand">轻舟 · Qingzhou</span> <span data-zh="原生 iOS 与 macOS 网络代理客户端" data-en="Native iOS &amp; macOS Proxy Client">原生 iOS 与 macOS 网络代理客户端</span></div>
+      <div class="qz-footer-links">
+        <a href="docs.html" data-zh="文档中心" data-en="Docs">文档中心</a>
+        <a href="ARCHITECTURE.html" data-zh="架构" data-en="Architecture">架构</a>
+        <a href="BUILD.html" data-zh="编译指南" data-en="Build">编译指南</a>
+        <a href="PRIVACY.html" data-zh="隐私政策" data-en="Privacy">隐私政策</a>
+        <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/qingzhou-app/qingzhou/issues" target="_blank" rel="noopener noreferrer" data-zh="问题反馈" data-en="Issues">问题反馈</a>
+      </div>
+    </div>
+    <p class="qz-footer-legal" data-zh="MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。" data-en="MIT Open Source · Powered by xray-core (MPL-2.0), libXray &amp; Yams · Client-only open source; no proxy servers provided.">MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。</p>
+  </div>
+</footer>
+<script src="site/menu.js" defer></script>
+<script src="site/site.js" defer></script>
+</body>
+</html>

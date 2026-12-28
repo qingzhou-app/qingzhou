@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>域名流量账本 — 轻舟 Qingzhou</title>
+  <meta name="description" content="会话、日度与月度域名流量统计存储结构与裁剪边界。">
+  <meta name="color-scheme" content="dark light">
+  <link rel="icon" type="image/svg+xml" href="icon/qingzhou-jinghai-blue.svg">
+  <link rel="stylesheet" href="site/font.css">
+  <link rel="stylesheet" href="site/menu.css">
+  <link rel="stylesheet" href="site/site.css">
+</head>
+<body>
+<header class="qz-header">
+  <div class="qz-header-inner">
+    <a class="qz-brand" href="index.html" aria-label="轻舟 Qingzhou 首页">
+      <img src="icon/qingzhou-jinghai-blue.svg" alt="" width="30" height="30">
+      <span>轻舟 <span class="qz-brand-en">Qingzhou</span></span>
+    </a>
+    <nav class="qz-nav" data-ts-menu="导航" aria-label="站点导航">
+      <a href="index.html#showcase" data-zh="实机演示" data-en="Demo">实机演示</a>
+      <a href="index.html#selection" data-zh="测速选路" data-en="Selection">测速选路</a>
+      <a href="index.html#build" data-zh="源码构建" data-en="Build">源码构建</a>
+      <a href="docs.html" aria-current="page" data-zh="文档" data-en="Docs">文档</a>
+      <a href="PRIVACY.html" data-zh="隐私" data-en="Privacy">隐私</a>
+      <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </nav>
+    <div class="qz-tools">
+      <button id="langToggle" class="qz-tool-btn" type="button" aria-label="Switch to English">EN</button>
+      <button id="themeToggle" class="qz-tool-btn" type="button" aria-label="切换到浅色主题" aria-pressed="false">
+        <svg id="themeIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main class="doc-shell">
+  <nav class="doc-breadcrumb" aria-label="路径">
+    <a href="index.html" data-zh="首页" data-en="Home">首页</a>
+    <span aria-hidden="true">/</span>
+    <a href="docs.html" data-zh="文档" data-en="Docs">文档</a>
+    <span aria-hidden="true">/</span>
+    <a href="docs.html#routing" data-zh="架构、路由与分流" data-en="Architecture &amp; Routing">架构、路由与分流</a>
+  </nav>
+  <div class="doc-grid">
+    <div class="doc-main">
+      <header class="doc-page-header">
+        <h1 class="doc-page-title" data-zh="域名流量账本" data-en="Domain Traffic Ledger">域名流量账本</h1>
+        <p class="doc-page-desc" data-zh="会话、日度与月度域名流量统计存储结构与裁剪边界。" data-en="Session, daily, and monthly domain traffic accounting and pruning.">会话、日度与月度域名流量统计存储结构与裁剪边界。</p>
+        <div class="doc-page-meta">
+          <span class="mono">docs/DOMAIN-TRAFFIC.md</span>
+          <a href="https://github.com/qingzhou-app/qingzhou/blob/main/docs/DOMAIN-TRAFFIC.md" target="_blank" rel="noopener noreferrer" data-zh="GitHub 源文件" data-en="Source on GitHub">GitHub 源文件</a>
+        </div>
+      </header>
+<details class="doc-toc-mobile">
+  <summary data-zh="章节目录" data-en="On this page">章节目录</summary>
+  <ul class="doc-toc-list" data-doc-markdown="true">
+<li class="toc-h2"><a href="#统计来源与边界">统计来源与边界</a></li>
+<li class="toc-h2"><a href="#容量与隐私">容量与隐私</a></li>
+<li class="toc-h2"><a href="#开发验证">开发验证</a></li>
+  </ul>
+</details>
+      <article class="doc-prose" data-doc-markdown="true">
+<h1 id="域名流量分析本次-日度-月度">域名流量分析：本次 / 日度 / 月度</h1>
+<p>build37 的首页「流量统计 → 域名流量分析」和连接页工具栏统一提供本次、日度、月度。默认本次会话全部流量，可筛选代理/直连/全部，按总量、上传或下载排序，搜索主域名。旧域名分析的每日连接次数保留，不当作字节数。</p>
+<ul>
+<li>本次以 VPN 隧道会话为准：主 App 重开不清零；关闭后显示最近一次会话，再开启开始新一轮。模式/规则变更导致全量隧道重启时也会重置；原地换节点和修改定时不重置。启动后新账本尚未写入时不会显示上次会话数字。</li>
+<li>日度保留 31 个本地自然日；月度保留 6 个月。每个周期最多 512 个主域名及未知/其他桶。</li>
+<li>升级保留旧月度历史及去重基线；新的日度、会话账本从新版采样开始，无法按月总量回填历史日期。</li>
+<li><code>trafficSessionID</code> 随隧道会话标记发布，与内核计数的 session 分开；去重基线、三种周期增量一次原子提交。读取失败不覆盖旧文件，写失败不推进基线。</li>
+</ul>
+<p>直连模式可无节点启动 TUN，流量仍经隧道统计后直接出站；没有代理出口。规则/全局模式仍需要节点。</p>
+<h2 id="统计来源与边界">统计来源与边界</h2>
+<p>xray dispatcher 完成嗅探和路由后，为 <code>tun-in → proxy/direct</code> 用户链路包装 reader/writer。读取上传载荷、成功写回下载载荷；排除内部 DNS、探针及拒绝出口。没有经过轻舟的流量不计入。未知域名归「未识别域名」，超过容量归「其他域名」，保留其上下行和路由总量。</p>
+<p>此处是应用载荷观测，不是订阅计费账单。订阅倍率、协议封装、加密、TCP 重传、其他设备，以及部分写入失败的字节，都会造成差异。连接到 CDN 域名不一定能归因到具体 App；无法从这一榜单精确推断哪个 App 的全部用量。</p>
+<p>内核按进程累计，通过已有本地 metrics 接口采样。隧道扩展约每 10 秒把累计值增量和去重基线原子保存，主 App 只读；退出主 App 不影响记录。重复读取、主 App 重开和扩展进程重启不重复累计。停止或异常退出可能漏最后数秒，磁盘写失败会在后续样本重试；已有文件无法解码时保留原文件并停止覆盖。</p>
+<p>每次增量按采样时本地自然月归档，临近月界最多有一个采样间隔的偏移；长时间无法落盘再恢复时，未保存增量会归到恢复时的月份。页面展示开始记录、最后更新和归档时区。新版本安装后需重启 VPN 才会加载新扩展，旧月份无记录不代表当时没有消费。</p>
+<h2 id="容量与隐私">容量与隐私</h2>
+<ul>
+<li>内核整个进程最多 512 个域名/路由组合，再加未知/其他桶；达到上限后新域名归其他，旧域名继续更新。长期隧道不会无限增长。</li>
+<li>本地账本保留最近 6 个自然月，每月最多 512 个主域名，再加未知/其他桶。基线只保留主域名聚合。</li>
+<li>App Group 的 <code>domain-traffic-history.json</code> 是单独的本机文件，不进入配置快照或 iCloud vault；标记排除系统备份。iOS 首次解锁后可在锁屏继续写入。</li>
+<li>不记录路径、查询参数、源地址、凭据或连接明细，不自动上传任何流量报告。</li>
+</ul>
+<h2 id="开发验证">开发验证</h2>
+<p>生成源是 <code>scripts/patches/xray-core/qingzhou_domain_traffic*.go</code> 和 <code>scripts/apply-domain-traffic-patch.py</code>。<code>build-libxray.sh</code> 应用补丁、运行行为测试，再构建 xcframework；请勿直接修改生成的 framework。可通过 <code>LIBXRAY_DIR</code> 使用隔离 checkout、<code>LIBXRAY_OUTPUT_DIR</code> 指定临时产物。</p>
+<p>Swift 回归：<code>swift test --filter &#x27;DomainTrafficLedgerTests|DomainTrafficRecorderTests&#x27;</code>。覆盖累计去重、进程重启、跨月、本地时区、回退/旧样本、容量守恒、六个月保留、坏文件保护、落盘失败重试。Go 测试覆盖方向、生命周期转发、探针排除、失败写入、容量/未知和并发快照；<code>go test -race ./app/dispatcher -run TestQingzhouDomain -count=1</code> 在已打补丁的隔离 core 中运行。</p>
+<p>真机需核对：代理/直连分流的域名字节增长，主 App 退出后继续保存，重开不重复计数；查看未知/其他及无记录月份状态；检查最新记录时间。工程测试和编译通过不能代替真机验收。</p>
+      </article>
+      <nav class="doc-pager" aria-label="同组文档导航"><a href="QUIC.html"><span data-zh="← 上一篇" data-en="← Previous">← 上一篇</span><strong>智能 QUIC 策略</strong></a></nav>
+    </div>
+<aside class="doc-toc-rail" aria-label="章节目录">
+  <p class="doc-toc-title" data-zh="本页目录" data-en="Contents">本页目录</p>
+  <ul class="doc-toc-list" data-doc-markdown="true">
+<li class="toc-h2"><a href="#统计来源与边界">统计来源与边界</a></li>
+<li class="toc-h2"><a href="#容量与隐私">容量与隐私</a></li>
+<li class="toc-h2"><a href="#开发验证">开发验证</a></li>
+  </ul>
+</aside>
+  </div>
+</main>
+<footer class="qz-footer">
+  <div class="wrap">
+    <div class="qz-footer-row">
+      <div><span class="qz-footer-brand">轻舟 · Qingzhou</span> <span data-zh="原生 iOS 与 macOS 网络代理客户端" data-en="Native iOS &amp; macOS Proxy Client">原生 iOS 与 macOS 网络代理客户端</span></div>
+      <div class="qz-footer-links">
+        <a href="docs.html" data-zh="文档中心" data-en="Docs">文档中心</a>
+        <a href="ARCHITECTURE.html" data-zh="架构" data-en="Architecture">架构</a>
+        <a href="BUILD.html" data-zh="编译指南" data-en="Build">编译指南</a>
+        <a href="PRIVACY.html" data-zh="隐私政策" data-en="Privacy">隐私政策</a>
+        <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/qingzhou-app/qingzhou/issues" target="_blank" rel="noopener noreferrer" data-zh="问题反馈" data-en="Issues">问题反馈</a>
+      </div>
+    </div>
+    <p class="qz-footer-legal" data-zh="MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。" data-en="MIT Open Source · Powered by xray-core (MPL-2.0), libXray &amp; Yams · Client-only open source; no proxy servers provided.">MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。</p>
+  </div>
+</footer>
+<script src="site/menu.js" defer></script>
+<script src="site/site.js" defer></script>
+</body>
+</html>

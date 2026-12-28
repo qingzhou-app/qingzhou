@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>智能 QUIC 策略 — 轻舟 Qingzhou</title>
+  <meta name="description" content="UDP 443 阻断、Hysteria2 HTTP/3 兼容与三档切换策略。">
+  <meta name="color-scheme" content="dark light">
+  <link rel="icon" type="image/svg+xml" href="icon/qingzhou-jinghai-blue.svg">
+  <link rel="stylesheet" href="site/font.css">
+  <link rel="stylesheet" href="site/menu.css">
+  <link rel="stylesheet" href="site/site.css">
+</head>
+<body>
+<header class="qz-header">
+  <div class="qz-header-inner">
+    <a class="qz-brand" href="index.html" aria-label="轻舟 Qingzhou 首页">
+      <img src="icon/qingzhou-jinghai-blue.svg" alt="" width="30" height="30">
+      <span>轻舟 <span class="qz-brand-en">Qingzhou</span></span>
+    </a>
+    <nav class="qz-nav" data-ts-menu="导航" aria-label="站点导航">
+      <a href="index.html#showcase" data-zh="实机演示" data-en="Demo">实机演示</a>
+      <a href="index.html#selection" data-zh="测速选路" data-en="Selection">测速选路</a>
+      <a href="index.html#build" data-zh="源码构建" data-en="Build">源码构建</a>
+      <a href="docs.html" aria-current="page" data-zh="文档" data-en="Docs">文档</a>
+      <a href="PRIVACY.html" data-zh="隐私" data-en="Privacy">隐私</a>
+      <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </nav>
+    <div class="qz-tools">
+      <button id="langToggle" class="qz-tool-btn" type="button" aria-label="Switch to English">EN</button>
+      <button id="themeToggle" class="qz-tool-btn" type="button" aria-label="切换到浅色主题" aria-pressed="false">
+        <svg id="themeIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main class="doc-shell">
+  <nav class="doc-breadcrumb" aria-label="路径">
+    <a href="index.html" data-zh="首页" data-en="Home">首页</a>
+    <span aria-hidden="true">/</span>
+    <a href="docs.html" data-zh="文档" data-en="Docs">文档</a>
+    <span aria-hidden="true">/</span>
+    <a href="docs.html#routing" data-zh="架构、路由与分流" data-en="Architecture &amp; Routing">架构、路由与分流</a>
+  </nav>
+  <div class="doc-grid">
+    <div class="doc-main">
+      <header class="doc-page-header">
+        <h1 class="doc-page-title" data-zh="智能 QUIC 策略" data-en="Smart QUIC Policy">智能 QUIC 策略</h1>
+        <p class="doc-page-desc" data-zh="UDP 443 阻断、Hysteria2 HTTP/3 兼容与三档切换策略。" data-en="UDP 443 handling, Hysteria2 HTTP/3 compatibility, and three-tier policy.">UDP 443 阻断、Hysteria2 HTTP/3 兼容与三档切换策略。</p>
+        <div class="doc-page-meta">
+          <span class="mono">docs/QUIC.md</span>
+          <a href="https://github.com/qingzhou-app/qingzhou/blob/main/docs/QUIC.md" target="_blank" rel="noopener noreferrer" data-zh="GitHub 源文件" data-en="Source on GitHub">GitHub 源文件</a>
+        </div>
+      </header>
+<details class="doc-toc-mobile">
+  <summary data-zh="章节目录" data-en="On this page">章节目录</summary>
+  <ul class="doc-toc-list" data-doc-markdown="true">
+<li class="toc-h2"><a href="#1-症状">1. 症状</a></li>
+<li class="toc-h2"><a href="#2-根因quic-over-代理不通">2. 根因：QUIC over 代理不通</a></li>
+<li class="toc-h2"><a href="#3-解法reject-udp-443强制回退-tcp">3. 解法：reject UDP 443，强制回退 TCP</a></li>
+<li class="toc-h2"><a href="#4-为什么安全不误伤节点连接本身">4. 为什么安全（不误伤节点连接本身）</a></li>
+<li class="toc-h2"><a href="#5-代价">5. 代价</a></li>
+<li class="toc-h2"><a href="#6-类似问题另一类不由本开关兜底">6. 类似问题（另一类，不由本开关兜底）</a></li>
+<li class="toc-h2"><a href="#7-实现落点">7. 实现落点</a></li>
+<li class="toc-h2"><a href="#8-智能策略-auto-实测探测-build-11">8. 智能策略（.auto + 实测探测）—— build 11</a></li>
+<li class="toc-h3"><a href="#三档语义">三档语义</a></li>
+<li class="toc-h3"><a href="#非对称探测hysteria2-放行-实测tcp-基节点直接挡">非对称探测（hysteria2 放行 + 实测；TCP 基节点直接挡）</a></li>
+<li class="toc-h3"><a href="#reconfigure-on-fail-的一次性代价">reconfigure-on-fail 的一次性代价</a></li>
+<li class="toc-h3"><a href="#per-node-内存缓存quicknownbrokennodes">per-node 内存缓存（quicKnownBrokenNodes）</a></li>
+<li class="toc-h3"><a href="#原地换出口的-routing-一致性runningblockquic">原地换出口的 routing 一致性（runningBlockQUIC）</a></li>
+<li class="toc-h2"><a href="#9-状态可视化-设置页当前-quic-运行态">9. 状态可视化 —— 设置页「当前 QUIC 运行态」</a></li>
+  </ul>
+</details>
+      <article class="doc-prose" data-doc-markdown="true">
+<h1 id="阻断-quic症状根因解法与安全边界">阻断 QUIC：症状、根因、解法与安全边界</h1>
+<blockquote>
+<p>2026-07-09 定稿。结论：<strong>规则 / 全局代理模式下默认阻断 QUIC（reject UDP 443）</strong>， 强制浏览器回退 TCP 443 走代理。这是刻意取舍而非疏漏 —— QUIC 经代理节点普遍走不通 （真机确认），阻断后 YouTube 等 QUIC 重度站点恢复正常。</p>
+<p><strong>build 11 起：从单 bool 升级为智能三档 <code>Settings.quicPolicy</code>（<code>.auto</code> / <code>.alwaysBlock</code> / <code>.neverBlock</code>，默认 <code>.auto</code>）</strong>。<code>.auto</code> 做<strong>非对称</strong>处理：hysteria2（QUIC 原生协议）节点先 放行并连接后实测 h3，走不通再挡；其余 TCP 基协议直接挡。见下方「§8 智能策略」。</p>
+</blockquote>
+<h2 id="1-症状">1. 症状</h2>
+<p>规则 / 全局模式下：</p>
+<ul>
+<li><strong>YouTube 打不开 / 转圈 / 视频卡死</strong>，同一时刻 <code>x.com</code>（Twitter）等非 QUIC 站点正常；</li>
+<li>浏览器里<strong>手动关掉 QUIC / 实验性 HTTP/3</strong> 后 YouTube 立刻恢复 —— 已真机确认；</li>
+<li>现象只在开了代理（rule / global）时出现，直连模式无此问题。</li>
+</ul>
+<p>典型是「部分站点（恰好是 QUIC 重度站点：Google 系、YouTube、部分 CDN）整体不可用， 其余正常」。容易被误判成节点本身坏了或某地区被墙，实则是传输层协议问题。</p>
+<h2 id="2-根因quic-over-代理不通">2. 根因：QUIC over 代理不通</h2>
+<p>QUIC = HTTP/3 over <strong>UDP 443</strong>。浏览器对支持 HTTP/3 的站点（Google 系全量）会优先用 QUIC。</p>
+<p>轻舟整机流量走 TUN → xray 路由。UDP 443 的 QUIC 包被路由到代理 outbound 后：</p>
+<ul>
+<li>很多节点协议 / 出口对 <strong>UDP 转发支持很差或根本不转发</strong>（尤其只优化了 TCP 的节点）；</li>
+<li>即便节点转发 UDP，中间链路对 UDP 443 的丢包 / 限速 / QoS 也远比 TCP 443 差；</li>
+<li>于是 QUIC 握手超时 / 大量丢包，而浏览器<strong>不会自动降级到 TCP</strong>（它以为 QUIC 可用、 只是网络差），页面就一直挂着。</li>
+</ul>
+<p>对照：TCP 443（HTTP/2 over TLS）经同一节点稳定可达 —— 所以只要能逼浏览器走 TCP 就正常。</p>
+<h2 id="3-解法reject-udp-443强制回退-tcp">3. 解法：reject UDP 443，强制回退 TCP</h2>
+<p>在 <code>XrayConfigComposer.buildRouting</code> 的 <strong>rule / global</strong> 模式路由里，<strong>紧跟在 DNS(udp 53→dns-out)规则之后</strong>插入一条：</p>
+<div class="code-wrap"><div class="code-bar"><span>json</span><button class="qz-copy-btn" type="button" data-copy-target="code-1">复制</button></div><pre id="code-1"><code class="language-json">{ &quot;type&quot;: &quot;field&quot;, &quot;network&quot;: &quot;udp&quot;, &quot;port&quot;: 443, &quot;outboundTag&quot;: &quot;reject&quot; }</code></pre></div>
+<p><code>reject</code> = blackhole outbound。UDP 443 被直接拒 → 浏览器发现 QUIC 不可用 → <strong>自动回退 TCP 443（HTTP/2）</strong> → 走代理正常。</p>
+<p>位置要点（first-match）：</p>
+<ul>
+<li>必须在 catch-all「tcp,udp→proxy」/ 用户规则<strong>之前</strong>，否则 UDP 443 先被吞去代理；</li>
+<li>必须在 DNS 拦截规则<strong>之后</strong>，不能影响 <code>udp 53 → dns-out</code>（fakedns 的命脉）。</li>
+</ul>
+<p><strong><code>.direct</code> 模式不加</strong>：直连无代理，QUIC 直连本就正常，加了反而改变直连行为（无意义且有害）。</p>
+<p>默认阻断（<code>.auto</code> 对绝大多数 TCP 基节点 = 挡）：绝大多数用户用的节点 UDP 能力一般， 默认阻断才是「开箱即通」的正确缺省。迁移：旧 <code>blockQUIC</code> bool 字段解码忽略（build 10 仅内测机、 无正式用户），<code>quicPolicy</code> 缺字段 / 未知档位 <code>(try? decode) ?? .auto</code>。</p>
+<h2 id="4-为什么安全不误伤节点连接本身">4. 为什么安全（不误伤节点连接本身）</h2>
+<p><strong>关键：阻断 UDP 443 只作用于 TUN 进来、经路由规则决策的「用户流量」， 不影响节点自身的出网连接。</strong></p>
+<ul>
+<li><strong>hysteria2（QUIC 协议节点）不受影响</strong>：hysteria2 跑在 UDP 上，但节点的 dial 是 <strong>outbound handler 自身的出网</strong>（xray 直接向节点服务器发包），<strong>不经 TUN、不吃 routing 规则</strong>。routing 的 UDP 443 reject 规则只对「从 tun-in 进来、要决定去哪个 outbound」的 流量生效；节点握手不在这条链路上。所以开着阻断，hysteria2 / 任何 QUIC 型节点照常连。</li>
+<li><strong>DoQ（DNS over QUIC，UDP 853）不受影响</strong>：规则限定 <code>port: 443</code>，853 不匹配。</li>
+<li><strong>DNS（udp 53）不受影响</strong>：reject 规则排在 <code>udp 53 → dns-out</code> 之后，fakedns 照常触发。</li>
+</ul>
+<h2 id="5-代价">5. 代价</h2>
+<ul>
+<li><strong>失去 QUIC 传输优化</strong>（0-RTT、连接迁移、更好的多路复用抗丢包）—— 但这些优化在 「经代理」场景本就基本无意义（额外一跳 + 节点侧 UDP 劣化早已吃掉 QUIC 的收益）， 回退 TCP 443 的实际体验反而更稳。</li>
+<li>对 UDP 转发能力<strong>很好</strong>的节点，阻断会让本可用的 QUIC 白白降级到 TCP。这类用户可在 「设置 → 代理 → 阻断 QUIC」选 <strong>强制关闭</strong> 放行 QUIC（或用默认 <code>.auto</code> 让 hysteria2 节点自动实测放行）。</li>
+</ul>
+<h2 id="6-类似问题另一类不由本开关兜底">6. 类似问题（另一类，不由本开关兜底）</h2>
+<p>依赖 UDP 的应用（在线游戏、WebRTC 音视频、VoIP、部分 VPN-in-VPN）在<strong>不支持 UDP 转发 的节点</strong>上仍可能不通 —— 那是节点 UDP 转发能力的问题，与本开关是两码事：</p>
+<ul>
+<li>本开关只处理 <strong>UDP 443（QUIC/HTTP/3）</strong>，且做法是「拒掉逼其回退 TCP」—— 游戏 / WebRTC 没有 TCP 回退路径，拒了就是断，所以不在本开关覆盖范围；</li>
+<li>若用户的节点 UDP 能力好、又需要 QUIC / UDP 应用，把策略选 <strong>强制关闭</strong> 即可放行 UDP 443 给代理；</li>
+<li>根治 UDP 应用要靠「选支持全量 UDP 转发的节点」，属于节点能力范畴，非路由配置能解决。</li>
+</ul>
+<h2 id="7-实现落点">7. 实现落点</h2>
+<ul>
+<li><code>Sources/QingzhouCore/QUICPolicy.swift</code> — <code>QUICPolicy</code> 枚举 + <code>QUICPolicyResolver.shouldBlock</code> （三档 → 有效阻断值纯逻辑）+ <code>QUICProbeDecision.shouldMarkBroken</code>（h3 探测结果 → 是否判坏）</li>
+<li><code>Sources/QingzhouCore/Settings.swift</code> — <code>quicPolicy: QUICPolicy</code>（默认 <code>.auto</code>，Codable 迁移 <code>(try? decode) ?? .auto</code>，旧 <code>blockQUIC</code> bool 忽略）</li>
+<li><code>Sources/XrayConfig/XrayConfigComposer.swift</code> — <code>buildRouting</code> / <code>compose</code> 的 <code>blockQUIC: Bool</code> 参数<strong>签名不变</strong>（build 10 起）；由调用方传入 resolver 算好的有效值</li>
+<li><code>Sources/QingzhouApp/VPNTunnelManager.swift</code> — <code>configure</code> 写 <code>providerConfig[&quot;blockQUIC&quot;]</code> （键名不变，值 = 有效阻断）</li>
+<li><code>Sources/QingzhouApp/AppState.swift</code> — <code>effectiveBlockQUIC(for:)</code> 算有效值；3 处 compose 调用点 （startTunnel / 全量重配 / 原地换出口）改传有效值；<code>runningBlockQUIC</code> 记录在跑 routing 的有效值 用于原地换出口的 routing 一致性判断；<code>probeQUICForCurrentNodeIfNeeded</code> / <code>probeHTTP3NegotiatedProtocol</code> HTTP/3 实测；<code>quicPolicyBinding</code> / <code>setQUICPolicy</code> 改档热生效</li>
+<li><code>Apps/Tunnel-Shared/PacketTunnelProvider.swift</code> — <strong>不改</strong>：仍读 <code>providerConfig[&quot;blockQUIC&quot;] as? Bool</code> 存实例属性，startTunnel / reconfigure / performTest 三个 compose 调用点复用（三档语义全在主 App 收敛）</li>
+<li><code>Sources/QingzhouApp/SettingsView.swift</code> — 代理段 Picker「阻断 QUIC：自动 / 强制开启 / 强制关闭」</li>
+</ul>
+<h2 id="8-智能策略-auto-实测探测-build-11">8. 智能策略（<code>.auto</code> + 实测探测）—— build 11</h2>
+<p>单 bool「一刀切阻断」对 hysteria2 这类 <strong>QUIC 原生协议</strong>节点是误伤：它们的出口本就以 UDP/QUIC 转发为强项，挡掉 UDP 443 反而把它们最擅长的传输降级。于是 <code>.auto</code> 做<strong>非对称</strong>处理：</p>
+<h3 id="三档语义">三档语义</h3>
+<div class="table-scroll"><table><thead><tr><th>档位</th><th>语义</th></tr></thead><tbody><tr><td><code>.auto</code>（默认）</td><td>hysteria2 节点<strong>先放行</strong> + 连接后实测 h3，走不通再挡；其余协议直接挡</td></tr><tr><td><code>.alwaysBlock</code>（强制开启）</td><td>所有节点、所有情况恒挡 UDP 443 → 强制回退 TCP</td></tr><tr><td><code>.neverBlock</code>（强制关闭）</td><td>所有节点恒放行 QUIC（UDP 转发能力好的自建节点用）</td></tr></tbody></table></div>
+<p>有效阻断值 = <code>QUICPolicyResolver.shouldBlock(policy:protocolType:knownBrokenOnThisNode:)</code>， 在<strong>主 App</strong>每个 compose 调用点算出后经 <code>providerConfiguration[&quot;blockQUIC&quot;]</code>（bool，键名不变） 下发。扩展侧 routing 仍只吃一个 bool —— 三档 + 探测的复杂度全部收敛在主 App，数据面零改动。</p>
+<h3 id="非对称探测hysteria2-放行-实测tcp-基节点直接挡">非对称探测（hysteria2 放行 + 实测；TCP 基节点直接挡）</h3>
+<ul>
+<li><strong>TCP 基协议</strong>（trojan / vmess / vless / shadowsocks）：<code>.auto</code> 下<strong>直接挡</strong>，不探测 —— 它们 UDP 转发普遍差，探测只是徒增一跳成本和一次可能的重配。</li>
+<li><strong>hysteria2</strong>：<code>.auto</code> 下<strong>先放行</strong>，隧道连上 / 换到该节点后，主 App 用 <code>URLSession</code> 对已知 HTTP/3 端点（<code>cloudflare-quic.com</code>，备 <code>google/generate_204</code>）发一个轻请求：<ul>
+<li><code>URLRequest.assumesHTTP3Capable = true</code>（iOS15+/macOS12+，目标系统均可用）允许<strong>首个请求</strong> 就尝试 h3，无需先收 Alt-Svc 先验；</li>
+<li>从 <code>URLSessionTaskMetrics.transactionMetrics.last?.networkProtocolName</code> 读回<strong>实际协商到</strong> 的协议：<code>&quot;h3&quot;</code> = QUIC 真能跑（该节点确实转发 UDP）→ 保持放行，什么都不做；</li>
+<li>非 h3（回退 <code>&quot;h2&quot;</code>/<code>&quot;http/1.1&quot;</code> 或整体失败 → nil）= 该 hysteria2 节点没转发 UDP → 标记该节点（by <code>identityFingerprint</code>）QUIC 实测坏 + 触发<strong>一次</strong> <code>reapplyRunningTunnel(.full)</code>， 让 routing 带上 <code>blockQUIC=true</code>。</li>
+<li>决策阈值抽成纯函数 <code>QUICProbeDecision.shouldMarkBroken</code>（TDD）；URLSession 调用本身靠编译 + 真机。</li>
+</ul></li>
+</ul>
+<h3 id="reconfigure-on-fail-的一次性代价">reconfigure-on-fail 的一次性代价</h3>
+<p>判坏后的整实例重配是一次 stop→start，会有<strong>短暂断流</strong>（同热切换）。这是<strong>一次性</strong>代价： 标记落进内存 Set 后，同会话内该节点不再探测（守卫 <code>!knownBroken</code> 直接跳过），也不会反复重配。</p>
+<h3 id="per-node-内存缓存quicknownbrokennodes">per-node 内存缓存（<code>quicKnownBrokenNodes</code>）</h3>
+<ul>
+<li>key 用 <code>Node.identityFingerprint</code>（订阅刷新后 UUID 可能变、指纹稳定）；</li>
+<li><strong>仅本会话内存</strong>：不落盘、不上 iCloud —— 换会话重探一次可接受，避免一次网络抖动把节点永久钉死。</li>
+</ul>
+<h3 id="原地换出口的-routing-一致性runningblockquic">原地换出口的 routing 一致性（<code>runningBlockQUIC</code>）</h3>
+<p>原地换出口（<code>nodeOnly</code> / libXray <code>SwitchOutbound</code>）<strong>只换 outbound、不重建 routing</strong>。而有效阻断 值现在随节点协议 / 实测坏标记变化（trojan 挡 ↔ hysteria2 放行）。若新节点有效值与当前 routing 所用的 <code>runningBlockQUIC</code> 不一致，原地换会留下<strong>过期的 QUIC 路由</strong>（放行档位下 trojan 漏 UDP443，或阻断 档位下 hysteria2 的 h3 被自家路由挡死→被误判坏）。故：<strong>不一致时把 <code>nodeOnly</code> 升级为全量重启</strong>重建 routing，一致时才走零断流快路径。用现有 routing-rule + reconfigure 机制，<strong>不碰 socketpair 桥热路径</strong>。</p>
+<h2 id="9-状态可视化-设置页当前-quic-运行态">9. 状态可视化 —— 设置页「当前 QUIC 运行态」</h2>
+<p><code>.auto</code> 的「放行 → 实测 → 通过 / 改挡」全在后台发生，用户（和真机验收）完全看不见。 于是设置页 QUIC 策略选择器下方加一行<strong>当前运行态</strong>说明（footer 轻量形态，<strong>隧道开着才显示</strong>）：</p>
+<div class="table-scroll"><table><thead><tr><th>运行态（<code>QUICRuntimeStatus</code>）</th><th>状态行</th></tr></thead><tbody><tr><td><code>.forcedBlock</code></td><td>当前：已阻断 QUIC（策略强制开启）</td></tr><tr><td><code>.forcedAllow</code></td><td>当前：放行 QUIC（策略强制关闭）</td></tr><tr><td><code>.autoBlockedTCPBased</code></td><td>当前：已阻断 QUIC（TCP 系协议节点）</td></tr><tr><td><code>.autoProbing</code></td><td>当前：暂放行 QUIC，HTTP/3 实测中…</td></tr><tr><td><code>.autoProbePassed</code></td><td>当前：放行 QUIC（HTTP/3 实测通过）</td></tr><tr><td><code>.autoBrokenBlocked</code></td><td>当前：已阻断 QUIC（实测不通，已自动改挡）</td></tr></tbody></table></div>
+<p>实现要点（<strong>纯观测，探测 / 阻断语义零改动</strong>）：</p>
+<ul>
+<li>状态推导是<strong>纯函数</strong> <code>QUICRuntimeStatusResolver.status(policy:protocolType:knownBrokenOnThisNode:probePassedOnThisNode:)</code> （<code>Sources/QingzhouCore/QUICPolicy.swift</code>，全输入空间单测覆盖）；<code>QUICRuntimeStatus.isBlocking</code> 与 <code>QUICPolicyResolver.shouldBlock</code> 的逐点一致性有不变量测试钉死 —— 状态行绝不能骗人。</li>
+<li>「实测通过」来自新增的观测集合 <code>AppState.quicProbePassedNodes</code>（探测 OK 且仍是同一节点在跑时记录； 每轮探测开始时移除该节点回到「实测中」）。它<strong>不参与</strong>阻断决策 —— 决策仍只认 <code>quicKnownBrokenNodes</code> / <code>QUICPolicyResolver</code>。</li>
+<li>UI 入口 <code>AppState.quicRuntimeStatus</code>（隧道没开 / 无当前节点时 nil = 不显示）+ <code>SettingsView.quicStatusText</code>（文案映射），四语在 <code>Apps/App-Shared/Localizable.xcstrings</code>。</li>
+</ul>
+      </article>
+      <nav class="doc-pager" aria-label="同组文档导航"><a href="IPV6.html"><span data-zh="← 上一篇" data-en="← Previous">← 上一篇</span><strong>IPv6 双栈与纯 v6 边界</strong></a><a class="is-next" href="DOMAIN-TRAFFIC.html"><span data-zh="下一篇 →" data-en="Next →">下一篇 →</span><strong>域名流量账本</strong></a></nav>
+    </div>
+<aside class="doc-toc-rail" aria-label="章节目录">
+  <p class="doc-toc-title" data-zh="本页目录" data-en="Contents">本页目录</p>
+  <ul class="doc-toc-list" data-doc-markdown="true">
+<li class="toc-h2"><a href="#1-症状">1. 症状</a></li>
+<li class="toc-h2"><a href="#2-根因quic-over-代理不通">2. 根因：QUIC over 代理不通</a></li>
+<li class="toc-h2"><a href="#3-解法reject-udp-443强制回退-tcp">3. 解法：reject UDP 443，强制回退 TCP</a></li>
+<li class="toc-h2"><a href="#4-为什么安全不误伤节点连接本身">4. 为什么安全（不误伤节点连接本身）</a></li>
+<li class="toc-h2"><a href="#5-代价">5. 代价</a></li>
+<li class="toc-h2"><a href="#6-类似问题另一类不由本开关兜底">6. 类似问题（另一类，不由本开关兜底）</a></li>
+<li class="toc-h2"><a href="#7-实现落点">7. 实现落点</a></li>
+<li class="toc-h2"><a href="#8-智能策略-auto-实测探测-build-11">8. 智能策略（.auto + 实测探测）—— build 11</a></li>
+<li class="toc-h3"><a href="#三档语义">三档语义</a></li>
+<li class="toc-h3"><a href="#非对称探测hysteria2-放行-实测tcp-基节点直接挡">非对称探测（hysteria2 放行 + 实测；TCP 基节点直接挡）</a></li>
+<li class="toc-h3"><a href="#reconfigure-on-fail-的一次性代价">reconfigure-on-fail 的一次性代价</a></li>
+<li class="toc-h3"><a href="#per-node-内存缓存quicknownbrokennodes">per-node 内存缓存（quicKnownBrokenNodes）</a></li>
+<li class="toc-h3"><a href="#原地换出口的-routing-一致性runningblockquic">原地换出口的 routing 一致性（runningBlockQUIC）</a></li>
+<li class="toc-h2"><a href="#9-状态可视化-设置页当前-quic-运行态">9. 状态可视化 —— 设置页「当前 QUIC 运行态」</a></li>
+  </ul>
+</aside>
+  </div>
+</main>
+<footer class="qz-footer">
+  <div class="wrap">
+    <div class="qz-footer-row">
+      <div><span class="qz-footer-brand">轻舟 · Qingzhou</span> <span data-zh="原生 iOS 与 macOS 网络代理客户端" data-en="Native iOS &amp; macOS Proxy Client">原生 iOS 与 macOS 网络代理客户端</span></div>
+      <div class="qz-footer-links">
+        <a href="docs.html" data-zh="文档中心" data-en="Docs">文档中心</a>
+        <a href="ARCHITECTURE.html" data-zh="架构" data-en="Architecture">架构</a>
+        <a href="BUILD.html" data-zh="编译指南" data-en="Build">编译指南</a>
+        <a href="PRIVACY.html" data-zh="隐私政策" data-en="Privacy">隐私政策</a>
+        <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/qingzhou-app/qingzhou/issues" target="_blank" rel="noopener noreferrer" data-zh="问题反馈" data-en="Issues">问题反馈</a>
+      </div>
+    </div>
+    <p class="qz-footer-legal" data-zh="MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。" data-en="MIT Open Source · Powered by xray-core (MPL-2.0), libXray &amp; Yams · Client-only open source; no proxy servers provided.">MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。</p>
+  </div>
+</footer>
+<script src="site/menu.js" defer></script>
+<script src="site/site.js" defer></script>
+</body>
+</html>

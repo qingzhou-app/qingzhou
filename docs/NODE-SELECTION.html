@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>节点选择策略 — 轻舟 Qingzhou</title>
+  <meta name="description" content="三档择优预设、黏性防抖与运行中热切决策说明。">
+  <meta name="color-scheme" content="dark light">
+  <link rel="icon" type="image/svg+xml" href="icon/qingzhou-jinghai-blue.svg">
+  <link rel="stylesheet" href="site/font.css">
+  <link rel="stylesheet" href="site/menu.css">
+  <link rel="stylesheet" href="site/site.css">
+</head>
+<body>
+<header class="qz-header">
+  <div class="qz-header-inner">
+    <a class="qz-brand" href="index.html" aria-label="轻舟 Qingzhou 首页">
+      <img src="icon/qingzhou-jinghai-blue.svg" alt="" width="30" height="30">
+      <span>轻舟 <span class="qz-brand-en">Qingzhou</span></span>
+    </a>
+    <nav class="qz-nav" data-ts-menu="导航" aria-label="站点导航">
+      <a href="index.html#showcase" data-zh="实机演示" data-en="Demo">实机演示</a>
+      <a href="index.html#selection" data-zh="测速选路" data-en="Selection">测速选路</a>
+      <a href="index.html#build" data-zh="源码构建" data-en="Build">源码构建</a>
+      <a href="docs.html" aria-current="page" data-zh="文档" data-en="Docs">文档</a>
+      <a href="PRIVACY.html" data-zh="隐私" data-en="Privacy">隐私</a>
+      <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </nav>
+    <div class="qz-tools">
+      <button id="langToggle" class="qz-tool-btn" type="button" aria-label="Switch to English">EN</button>
+      <button id="themeToggle" class="qz-tool-btn" type="button" aria-label="切换到浅色主题" aria-pressed="false">
+        <svg id="themeIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main class="doc-shell">
+  <nav class="doc-breadcrumb" aria-label="路径">
+    <a href="index.html" data-zh="首页" data-en="Home">首页</a>
+    <span aria-hidden="true">/</span>
+    <a href="docs.html" data-zh="文档" data-en="Docs">文档</a>
+    <span aria-hidden="true">/</span>
+    <a href="docs.html#selection" data-zh="测速与择优" data-en="Latency &amp; Selection">测速与择优</a>
+  </nav>
+  <div class="doc-grid">
+    <div class="doc-main">
+      <header class="doc-page-header">
+        <h1 class="doc-page-title" data-zh="节点选择策略" data-en="Node Selection Strategy">节点选择策略</h1>
+        <p class="doc-page-desc" data-zh="三档择优预设、黏性防抖与运行中热切决策说明。" data-en="Three scoring presets, hysteresis, and live hot-switching logic.">三档择优预设、黏性防抖与运行中热切决策说明。</p>
+        <div class="doc-page-meta">
+          <span class="mono">docs/NODE-SELECTION.md</span>
+          <a href="https://github.com/qingzhou-app/qingzhou/blob/main/docs/NODE-SELECTION.md" target="_blank" rel="noopener noreferrer" data-zh="GitHub 源文件" data-en="Source on GitHub">GitHub 源文件</a>
+        </div>
+      </header>
+<details class="doc-toc-mobile">
+  <summary data-zh="章节目录" data-en="On this page">章节目录</summary>
+  <ul class="doc-toc-list" data-doc-markdown="true">
+<li class="toc-h2"><a href="#沿革五代算法各治一种病">沿革：五代算法，各治一种病</a></li>
+<li class="toc-h3"><a href="#第-1-代纯直连-tcp-握手延迟">第 1 代：纯直连 TCP 握手延迟</a></li>
+<li class="toc-h3"><a href="#第-2-代经代理延迟精选11b2026-07-03">第 2 代：经代理延迟精选（#11B，2026-07-03）</a></li>
+<li class="toc-h3"><a href="#第-3-代倍率-tiebreaker2026-07-05-机场兼容性批次">第 3 代：倍率 tiebreaker（2026-07-05 机场兼容性批次）</a></li>
+<li class="toc-h3"><a href="#第-4-代黏性滞后-无感热切换2026-07-06de2c894-f6c0e27">第 4 代：黏性滞后 + 无感热切换（2026-07-06，de2c894 + f6c0e27）</a></li>
+<li class="toc-h3"><a href="#第-5-代多维打分2026-07-07-拍板p1-开发中">第 5 代：多维打分（2026-07-07 拍板，P1 开发中）</a></li>
+<li class="toc-h2"><a href="#不变的外层约束每代都保留">不变的外层约束（每代都保留）</a></li>
+<li class="toc-h2"><a href="#关键代码索引2026-07-07">关键代码索引（2026-07-07）</a></li>
+  </ul>
+</details>
+      <article class="doc-prose" data-doc-markdown="true">
+<h1 id="节点自动择优-算法沿革与现状">节点自动择优 — 算法沿革与现状</h1>
+<blockquote>
+<p>为什么留这份文档：择优算法迭代了五代，每一代都是被真实问题逼出来的。 后来者（包括未来的我们）改这块前，先看清楚每层解决什么、别把治过的病again。</p>
+</blockquote>
+<h2 id="沿革五代算法各治一种病">沿革：五代算法，各治一种病</h2>
+<h3 id="第-1-代纯直连-tcp-握手延迟">第 1 代：纯直连 TCP 握手延迟</h3>
+<p>全量节点测直连 TCP 三次握手 RTT（<code>TCPConnectLatencyProber</code>，NWConnection 到 host:port， <code>.ready</code> 即记时；VPN 运行时绑物理接口绕开 utun），最低者当选。 <strong>治</strong>：有自动选节点这回事。 <strong>病</strong>：直连握手快 ≠ 走它上网快——出口绕路、超售、已被墙的&quot;假快&quot;节点频出。</p>
+<h3 id="第-2-代经代理延迟精选11b2026-07-03">第 2 代：经代理延迟精选（#11B，2026-07-03）</h3>
+<p>VPN 运行中，把直连结果为绿的候选<strong>真实走一遍代理</strong>（扩展起临时 xray 实例发 HTTP， <code>pingNode</code>，串行 + 38MB 内存护栏），按端到端延迟精选。 <strong>治</strong>：第 1 代的&quot;假快&quot;节点。 <strong>成本</strong>：串行慢、只在 VPN 运行中可用，所以是&quot;直连初筛 + 经代理精选&quot;两段式。</p>
+<h3 id="第-3-代倍率-tiebreaker2026-07-05-机场兼容性批次">第 3 代：倍率 tiebreaker（2026-07-05 机场兼容性批次）</h3>
+<p><code>NodeRateParser</code> 从订阅元数据（<code>rate</code>/<code>倍率</code>/<code>multiplier</code>/<code>ratio</code>）或节点名 （<code>2x</code>/<code>0.5倍</code>/<code>日本-OS-1-:0.6</code>…）识别倍率；延迟&quot;相当&quot;（直连 ±30ms / 经代理 ±200ms tieBand）时优先低倍率，识别不出按 1.0。 <strong>治</strong>：同样快的节点里白白烧高倍率流量。 <strong>边界</strong>：倍率只在 tieBand 内有话语权——41ms 的 0.5x 永远赢不了 32ms 的 2x。</p>
+<h3 id="第-4-代黏性滞后-无感热切换2026-07-06de2c894-f6c0e27">第 4 代：黏性滞后 + 无感热切换（2026-07-06，de2c894 + f6c0e27）</h3>
+<p>换当前节点必须 <code>currentMs − bestMs ≥ max(50ms, currentMs×30%)</code> （<code>autoSwitchWorthRestart</code>；当前节点本轮测速失败则无条件放行）。同批上了 libXray <code>SwitchOutbound</code> 热插拔，换节点走 nodeOnly 快路径不再全量重启隧道。 <strong>治</strong>：延迟抖动让最优者每轮易主 → 频繁切换 → 图标闪 + 断流几秒（用户两次投诉）。</p>
+<h3 id="第-5-代多维打分2026-07-07-拍板p1-开发中">第 5 代：多维打分（2026-07-07 拍板，P1 开发中）</h3>
+<p><code>score = 0.45×延迟 + 0.30×稳定性 + 0.15×带宽 + 0.10×成本</code>，锚点归一； 新增每节点测量历史（环形 20 条）支撑稳定性维；切换要&quot;分数领先 ≥8 且连续 2 轮&quot;。 同批增强（向 Surge Smart Group 的采集维度靠拢）：直连测速升级为每节点 burst 3 次 （延迟取中位数、丢包率进稳定性维），经代理延迟按 0.7/0.3 与直连混合进延迟维 （各自先锚点归一，&gt;24h 的陈旧经代理值不参与）—— 只比较总分，不再区分直连/经代理两套口径。 P2 接用户 Top 域名画像做测量目标 + 三档预设。完整设计见 <a href="NODE-SCORING.html">NODE-SCORING.md</a>。 <strong>治</strong>：纯延迟维看不见的&quot;延迟低但抖动大/失败率高&quot;节点；倍率无法连续参与决策； 测量目标（Cloudflare）不代表用户真实访问。</p>
+<h2 id="不变的外层约束每代都保留">不变的外层约束（每代都保留）</h2>
+<ul>
+<li><strong>地区硬约束</strong>：<code>preferredRegion</code> 优先圈定、<code>excludedRegions</code> 剔除（先过滤后选优）；</li>
+<li><strong>手动排除</strong>：<code>isExcluded</code> 节点不进候选；</li>
+<li><strong>触发时机</strong>：开 App / 定时（默认 30 分钟）/ 手动，<code>schedulerLoop</code> 统一调度；</li>
+<li><strong>黏性闸</strong>：<code>autoSwitchWorthRestart</code>（第 4 代引入，第 5 代之上仍然叠加）。</li>
+</ul>
+<h2 id="关键代码索引2026-07-07">关键代码索引（2026-07-07）</h2>
+<div class="table-scroll"><table><thead><tr><th>部件</th><th>位置</th></tr></thead><tbody><tr><td>择优主流程</td><td><code>AppState.autoSelectBestNode</code>（AppState.swift ~1299）</td></tr><tr><td>地区约束</td><td><code>pickBestRespectingRegions</code>（~1448）</td></tr><tr><td>选优内核</td><td>第 4 代 <code>bestPreferringLowRate</code>（~1431）→ 第 5 代 NodeScorer</td></tr><tr><td>黏性闸</td><td><code>autoSwitchWorthRestart</code>（~1423）</td></tr><tr><td>直连测速</td><td><code>Sources/QingzhouSpeedTest/LatencyProber.swift</code></td></tr><tr><td>经代理测速</td><td><code>VPNTunnelManager.pingNode</code> → libXray Ping</td></tr><tr><td>倍率解析</td><td><code>Sources/QingzhouCore/NodeRateParser.swift</code>、<code>Node.effectiveRate</code></td></tr></tbody></table></div>
+      </article>
+      <nav class="doc-pager" aria-label="同组文档导航"><a href="NODE-SCORING.html"><span data-zh="← 上一篇" data-en="← Previous">← 上一篇</span><strong>四维节点打分与预算设计</strong></a><a class="is-next" href="SELECTION-REPLAY.html"><span data-zh="下一篇 →" data-en="Next →">下一篇 →</span><strong>完整决策场景回放</strong></a></nav>
+    </div>
+<aside class="doc-toc-rail" aria-label="章节目录">
+  <p class="doc-toc-title" data-zh="本页目录" data-en="Contents">本页目录</p>
+  <ul class="doc-toc-list" data-doc-markdown="true">
+<li class="toc-h2"><a href="#沿革五代算法各治一种病">沿革：五代算法，各治一种病</a></li>
+<li class="toc-h3"><a href="#第-1-代纯直连-tcp-握手延迟">第 1 代：纯直连 TCP 握手延迟</a></li>
+<li class="toc-h3"><a href="#第-2-代经代理延迟精选11b2026-07-03">第 2 代：经代理延迟精选（#11B，2026-07-03）</a></li>
+<li class="toc-h3"><a href="#第-3-代倍率-tiebreaker2026-07-05-机场兼容性批次">第 3 代：倍率 tiebreaker（2026-07-05 机场兼容性批次）</a></li>
+<li class="toc-h3"><a href="#第-4-代黏性滞后-无感热切换2026-07-06de2c894-f6c0e27">第 4 代：黏性滞后 + 无感热切换（2026-07-06，de2c894 + f6c0e27）</a></li>
+<li class="toc-h3"><a href="#第-5-代多维打分2026-07-07-拍板p1-开发中">第 5 代：多维打分（2026-07-07 拍板，P1 开发中）</a></li>
+<li class="toc-h2"><a href="#不变的外层约束每代都保留">不变的外层约束（每代都保留）</a></li>
+<li class="toc-h2"><a href="#关键代码索引2026-07-07">关键代码索引（2026-07-07）</a></li>
+  </ul>
+</aside>
+  </div>
+</main>
+<footer class="qz-footer">
+  <div class="wrap">
+    <div class="qz-footer-row">
+      <div><span class="qz-footer-brand">轻舟 · Qingzhou</span> <span data-zh="原生 iOS 与 macOS 网络代理客户端" data-en="Native iOS &amp; macOS Proxy Client">原生 iOS 与 macOS 网络代理客户端</span></div>
+      <div class="qz-footer-links">
+        <a href="docs.html" data-zh="文档中心" data-en="Docs">文档中心</a>
+        <a href="ARCHITECTURE.html" data-zh="架构" data-en="Architecture">架构</a>
+        <a href="BUILD.html" data-zh="编译指南" data-en="Build">编译指南</a>
+        <a href="PRIVACY.html" data-zh="隐私政策" data-en="Privacy">隐私政策</a>
+        <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/qingzhou-app/qingzhou/issues" target="_blank" rel="noopener noreferrer" data-zh="问题反馈" data-en="Issues">问题反馈</a>
+      </div>
+    </div>
+    <p class="qz-footer-legal" data-zh="MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。" data-en="MIT Open Source · Powered by xray-core (MPL-2.0), libXray &amp; Yams · Client-only open source; no proxy servers provided.">MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。</p>
+  </div>
+</footer>
+<script src="site/menu.js" defer></script>
+<script src="site/site.js" defer></script>
+</body>
+</html>

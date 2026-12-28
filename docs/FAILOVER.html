@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>断线感知与故障切换 — 轻舟 Qingzhou</title>
+  <meta name="description" content="心跳探测、冷却退避与自动切线告警的行为边界。">
+  <meta name="color-scheme" content="dark light">
+  <link rel="icon" type="image/svg+xml" href="icon/qingzhou-jinghai-blue.svg">
+  <link rel="stylesheet" href="site/font.css">
+  <link rel="stylesheet" href="site/menu.css">
+  <link rel="stylesheet" href="site/site.css">
+</head>
+<body>
+<header class="qz-header">
+  <div class="qz-header-inner">
+    <a class="qz-brand" href="index.html" aria-label="轻舟 Qingzhou 首页">
+      <img src="icon/qingzhou-jinghai-blue.svg" alt="" width="30" height="30">
+      <span>轻舟 <span class="qz-brand-en">Qingzhou</span></span>
+    </a>
+    <nav class="qz-nav" data-ts-menu="导航" aria-label="站点导航">
+      <a href="index.html#showcase" data-zh="实机演示" data-en="Demo">实机演示</a>
+      <a href="index.html#selection" data-zh="测速选路" data-en="Selection">测速选路</a>
+      <a href="index.html#build" data-zh="源码构建" data-en="Build">源码构建</a>
+      <a href="docs.html" aria-current="page" data-zh="文档" data-en="Docs">文档</a>
+      <a href="PRIVACY.html" data-zh="隐私" data-en="Privacy">隐私</a>
+      <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </nav>
+    <div class="qz-tools">
+      <button id="langToggle" class="qz-tool-btn" type="button" aria-label="Switch to English">EN</button>
+      <button id="themeToggle" class="qz-tool-btn" type="button" aria-label="切换到浅色主题" aria-pressed="false">
+        <svg id="themeIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main class="doc-shell">
+  <nav class="doc-breadcrumb" aria-label="路径">
+    <a href="index.html" data-zh="首页" data-en="Home">首页</a>
+    <span aria-hidden="true">/</span>
+    <a href="docs.html" data-zh="文档" data-en="Docs">文档</a>
+    <span aria-hidden="true">/</span>
+    <a href="docs.html#selection" data-zh="测速与择优" data-en="Latency &amp; Selection">测速与择优</a>
+  </nav>
+  <div class="doc-grid">
+    <div class="doc-main">
+      <header class="doc-page-header">
+        <h1 class="doc-page-title" data-zh="断线感知与故障切换" data-en="Failover &amp; Recovery">断线感知与故障切换</h1>
+        <p class="doc-page-desc" data-zh="心跳探测、冷却退避与自动切线告警的行为边界。" data-en="Heartbeat probing, cooldown backoff, and failover alert behavior.">心跳探测、冷却退避与自动切线告警的行为边界。</p>
+        <div class="doc-page-meta">
+          <span class="mono">docs/FAILOVER.md</span>
+          <a href="https://github.com/qingzhou-app/qingzhou/blob/main/docs/FAILOVER.md" target="_blank" rel="noopener noreferrer" data-zh="GitHub 源文件" data-en="Source on GitHub">GitHub 源文件</a>
+        </div>
+      </header>
+<details class="doc-toc-mobile">
+  <summary data-zh="章节目录" data-en="On this page">章节目录</summary>
+  <ul class="doc-toc-list" data-doc-markdown="true">
+<li class="toc-h2"><a href="#问题">问题</a></li>
+<li class="toc-h2"><a href="#核心事实">核心事实</a></li>
+<li class="toc-h2"><a href="#首版范围保守-mvp">首版范围（保守 MVP）</a></li>
+<li class="toc-h2"><a href="#分层与放置">分层与放置</a></li>
+<li class="toc-h2"><a href="#nodehealthdetector-纯逻辑规格tdd-重点">NodeHealthDetector 纯逻辑规格（TDD 重点）</a></li>
+<li class="toc-h2"><a href="#扩展侧集成约束">扩展侧集成约束</a></li>
+<li class="toc-h2"><a href="#一键切换主-app">一键切换（主 App）</a></li>
+<li class="toc-h2"><a href="#与现有机制协同">与现有机制协同</a></li>
+<li class="toc-h2"><a href="#回滚">回滚</a></li>
+<li class="toc-h2"><a href="#红队失败模式全表f1f25来自-2026-07-08-workflow-对抗性评审">红队失败模式全表（F1–F25,来自 2026-07-08 workflow 对抗性评审）</a></li>
+<li class="toc-h2"><a href="#实现状态保守-mvp-首版2026-07-08-落地">实现状态（保守 MVP 首版，2026-07-08 落地）</a></li>
+  </ul>
+</details>
+      <article class="doc-prose" data-doc-markdown="true">
+<h1 id="健康触发的无感故障切换health-triggered-failover-设计">健康触发的无感故障切换（Health-triggered Failover）— 设计</h1>
+<blockquote>
+<p>2026-07-08 立项。用户拍板:<strong>扩展版</strong>（app-dead 也有效）+ <strong>保守</strong>（检测+告警+一键切, 首版不做静默自动切）。回滚锚点 tag <code>checkpoint/pre-failover-build8</code>。 本文是设计存档 + 实现规格。红队失败模式全表见文末。</p>
+</blockquote>
+<h2 id="问题">问题</h2>
+<p>节点在使用中挂掉（服务器死/被墙/账号到期），但还没到定时择优的采样点，网络就断了。 更糟:默认 <code>autoSelectTrigger == .onAppLaunch</code>,定时择优根本没开,不改设置的话节点挂了 <strong>永不自动恢复</strong>。而 App 被杀/切后台时,主 App 的任何监控都停摆——所以检测必须在<strong>扩展</strong>里。</p>
+<h2 id="核心事实">核心事实</h2>
+<ul>
+<li><strong>切换动作现成</strong>:<code>SwitchOutbound</code> 热插拔 &quot;proxy&quot; outbound handler,毫秒级、零断流。缺的只是<strong>检测</strong>。</li>
+<li><strong>检测信号只能用 xray proxy per-outbound 计数</strong>（<code>reportXrayOutboundStats</code>,每 2s）: 判据 =「<strong>proxy 上行还在涨、下行却持平</strong>,持续 N 秒」。<ul>
+<li>❌ 不用 TUN 层字节:FakeDNS 合成的假 IP 下行会污染它。</li>
+<li>❌ 不用 access log:它在「路由派发那刻」写 <code>accepted</code>,<strong>死节点照样写</strong>,dial 失败根本不进日志。</li>
+<li>❌ 不用「下行=0」单条件:空闲也是 0,必须「上行在涨」配对成立。</li>
+</ul></li>
+</ul>
+<h2 id="首版范围保守-mvp">首版范围（保守 MVP）</h2>
+<p><strong>检测在扩展、告警到用户、切换由用户一键触发（不自动切数据面）。</strong> 默认关（opt-in）。</p>
+<div class="code-wrap"><div class="code-bar"><span>code</span><button class="qz-copy-btn" type="button" data-copy-target="code-1">复制</button></div><pre id="code-1"><code>扩展(每 2s):喂 NodeHealthDetector(proxy up/down 增量) 
+  → 确认 .suspect(去抖 N 秒 + 各种门) 
+  → 写 App Group node-health.json + 发一条本地通知(带冷却)「当前节点疑似故障,点此切换」
+主 App(特性开 + 读到 suspect):
+  → 连接页红色横幅 + 一键「切换到最优节点」(排除疑似死的那个,复用打分+switchNode)
+  → 通知的动作按钮 → 同一切换</code></pre></div>
+<p>soak 证明误报率够低后,再单独评估「放开静默自动切」（届时补主动探测二次确认 + 熔断器）。</p>
+<h2 id="分层与放置">分层与放置</h2>
+<div class="table-scroll"><table><thead><tr><th>部件</th><th>放哪</th><th>理由</th></tr></thead><tbody><tr><td>判死纯逻辑 <code>NodeHealthDetector</code></td><td>QingzhouCore</td><td>纯函数、可 TDD,扩展/主App 都能用</td></tr><tr><td>喂样本 + 发通知 + 写信号</td><td>扩展 PacketTunnelProvider</td><td>app-dead 才有效;字节本就在进程内数,被动信号零额外内存</td></tr><tr><td>候选列表(排好序)</td><td>主 App 打分 → App Group</td><td>打分/健康史在主 App;扩展只需「下一个候选」</td></tr><tr><td>告警 UI + 一键切</td><td>主 App</td><td>用户发起、走现有 switchNode</td></tr><tr><td>开关(默认关)</td><td>Settings + FeatureFlags</td><td>opt-in + 运行时 kill-switch</td></tr></tbody></table></div>
+<h2 id="nodehealthdetector-纯逻辑规格tdd-重点">NodeHealthDetector 纯逻辑规格（TDD 重点）</h2>
+<p>输入:一串 <code>(proxyUplinkTotal, proxyDownlinkTotal, at)</code> 样本 + 事件(switch/restart → resetBaseline)。 输出:<code>.healthy</code> / <code>.suspect</code>。</p>
+<p>必须满足（每条对应一个红队失败模式,见文末）:</p>
+<ul>
+<li><strong>配对判据</strong>:仅当「上行增量 &gt; 阈值 且 下行增量 ≈ 0」持续 ≥ <code>suspectSustainSeconds</code>(建议 8~12s)才 suspect。（F4/F19）</li>
+<li><strong>空闲不判</strong>:上行也≈0 → healthy（是空闲不是死）。（F19）</li>
+<li><strong>去抖/迟滞</strong>:单个采样窗失败不算;恢复侧也要迟滞,别抖动。（F3）</li>
+<li><strong>baseline 重置</strong>:每次 switch/restart 后作废旧 baseline,设「判定空窗」直到新 baseline 就绪。（F5）</li>
+<li><strong>起手宽限</strong>:connect/switch 后 <code>graceSeconds</code> 内不判定。（F7）</li>
+<li><strong>睡眠跳变</strong>:样本间隔异常大（&gt;阈值,=挂起）→ 丢弃该窗、重建 baseline,用单调时钟。（F8）</li>
+<li><strong>模式感知</strong>:proxy 无上行（direct/规则全直连）→ no-op。（F19 规则变体）</li>
+</ul>
+<h2 id="扩展侧集成约束">扩展侧集成约束</h2>
+<ul>
+<li>硬 <code>guard</code> 非切换中（mid-switch stop→start 会让所有信号虚假触发）。（F24）</li>
+<li>switchNode/reconfigure 后 resetBaseline + 宽限。（F5/F7）</li>
+<li>通知带冷却（同一节点每 M 分钟最多一条），别刷屏。</li>
+<li>长驻循环每迭代套 <code>autoreleasepool</code>,扩展<strong>不留 history</strong>（只吐瞬时结果,历史在主 App）。（F17）</li>
+<li>被动信号零成本;首版<strong>不在扩展做主动探测</strong>（临时 xray 实例吃内存,撞 38MB 护栏/50MB jetsam）。（F16）</li>
+</ul>
+<h2 id="一键切换主-app">一键切换（主 App）</h2>
+<ul>
+<li>排除刚判死的节点(短时冷却),从打分候选里选最优健康替代,走 <code>reapplyRunningTunnel(.nodeOnly)</code>。（F13）</li>
+<li>若替代也立即失败 → 不无限切,提示「机场疑似整体不可用」。（F10/F12 的保守版:首版是用户手动,天然限速）</li>
+<li>尊重用户手动 pin 的节点:更高告警门槛,只提示不强推。（F25）</li>
+</ul>
+<h2 id="与现有机制协同">与现有机制协同</h2>
+<ul>
+<li>所有节点变更唯一入口仍是 <code>reapplyRunningTunnel</code>(串行 + <code>isSwitchingTunnel</code> + <code>pendingReapplyScope</code> 合并)。（F21/F23/F24）</li>
+<li>failover 是「死了→切」的独立意图,<strong>绕开分数黏性/幅度闸</strong>（那些是「也许更好→别折腾」,方向相反）。首版因为是用户一键,天然不与定时择优静默抢跑。（F22）</li>
+<li>全量重启回退必须复用 <code>关On-Demand→stop→轮询disconnected→start</code> 序列。（F23）</li>
+</ul>
+<h2 id="回滚">回滚</h2>
+<ul>
+<li>代码:<code>git reset --hard checkpoint/pre-failover-build8</code>。</li>
+<li>二进制:重装 Organizer 里的 1.0(8) 归档。</li>
+<li>运行时:设置里关掉 failover 开关(默认就是关的)。</li>
+</ul>
+<hr>
+<h2 id="红队失败模式全表f1f25来自-2026-07-08-workflow-对抗性评审">红队失败模式全表（F1–F25,来自 2026-07-08 workflow 对抗性评审）</h2>
+<p><strong>① Flapping</strong>:F1 本地断网/漫游被当节点死(→本地网络前置门)、F2 目标站抖动(→多目标任一通)、 F3 单轮瞬时抖动(→连续 K 轮去抖)、F4 上行重/慢源站 TTFB 期误报(→持续+配对条件)、 F5 计数跨切换未重置(→显式重建 baseline)、F6 TUN 被 FakeDNS 污染(→只用 proxy 计数)、 F7 建链/切换过渡误报(→起手宽限)、F8 睡眠跳变(→单调时钟丢弃)、F9 探测自污染(→排除探测字节)。 <strong>② 误切到同样坏的</strong>:F10 整机场挂→切换风暴(→熔断+退避)、F11 本地无网切换(→本地前置门)、 F12 直连绿出口黑洞假快节点(→换后经代理验证)、F13 切回刚判死的(→冷却黑名单)、F14 同 IP 段(→按 ASN/region 多样化)。 <strong>③ 开销/误报</strong>:F15 主动探测烧流量(→被动优先)、F16 pingNode 吃内存撞护栏(→不做周期主信号)、 F17 长驻循环内存泄漏(→autoreleasepool)、F18 access log accepted 陷阱(→不用它)、 F19 downlink==0 二义(→配对条件)、F20 分辨率~2-3s 别过拟合。 <strong>④ 与现有机制打架</strong>:F21 与定时择优抢跑(→唯一串行入口)、F22 黏性/幅度闸方向相反(→独立快路径)、 F23 On-Demand 竞态(→复用关闭序列)、F24 isSwitchingTunnel 窗口自触发(→硬 guard)、F25 强切用户 pin 节点(→高门槛/只告警)。</p>
+<hr>
+<h2 id="实现状态保守-mvp-首版2026-07-08-落地">实现状态（保守 MVP 首版，2026-07-08 落地）</h2>
+<p><strong>已落地</strong>（分支 worktree-agent-a486d24e143e8fdc5，未 merge）：</p>
+<div class="table-scroll"><table><thead><tr><th>部件</th><th>文件</th><th>说明</th></tr></thead><tbody><tr><td>判死纯逻辑 <code>NodeHealthDetector</code></td><td><code>Sources/QingzhouCore/NodeHealthDetector.swift</code></td><td>TDD 10 用例全绿。阈值：<code>suspectSustainSeconds=10</code>、<code>graceSeconds=6</code>、<code>uplinkActiveBytesPerSec=256</code>、<code>downlinkFlatBytesPerSec=128</code>、<code>maxSampleGapSeconds=8</code>（全为带注释常量，soak 后再收紧）。判据=上行速率≥活跃门 且 下行速率&lt;持平门，连续≥sustain 才 suspect</td></tr><tr><td>健康信号模型</td><td><code>Sources/QingzhouCore/NodeHealthSignal.swift</code></td><td>App Group <code>node-health.json</code> 的 <code>{state,nodeName,at}</code></td></tr><tr><td>App Group 写口</td><td><code>Sources/XrayCore/TunnelAppGroup.swift</code></td><td><code>writeNodeHealth</code></td></tr><tr><td>扩展检测 + 告警</td><td><code>Apps/Tunnel-Shared/PacketTunnelProvider.swift</code></td><td><code>reportXrayOutboundStats</code> 每 2s 喂 proxy 计数；suspect→写信号+本地通知（同节点 5 分钟冷却）；<code>switchNode</code>/<code>reconfigure</code> 硬 guard 非切换中（F24）+ 完成后 <code>needsBaselineReset</code>（F5/F7）；<code>feedNodeHealth</code> 套 autoreleasepool（F17）；<strong>不留 history</strong>；<strong>绝不自动切数据面</strong></td></tr><tr><td>开关（编译期 kill-switch）</td><td><code>Sources/QingzhouApp/FeatureFlags.swift</code></td><td><code>autoFailoverAlert</code>（true=功能存在于本 build）</td></tr><tr><td>开关（opt-in，默认关）</td><td><code>Sources/QingzhouCore/Settings.swift</code></td><td><code>autoFailoverAlert=false</code>；Settings「节点故障提醒」开关，开时才请求通知权限</td></tr><tr><td>告警 UI + 一键切</td><td><code>Sources/QingzhouApp/FailoverBanner.swift</code>、<code>AppState+Failover.swift</code>、<code>HomeView.swift</code></td><td>首页红色横幅；<code>failoverToBestNode</code> 排除疑似节点→现有打分选最优→<code>reapplyRunningTunnel(.nodeOnly)</code>（绕开黏性/幅度闸 F22；无健康替代时提示机场整体不可用 F10/F12）；通知点击 delegate → 同一切换</td></tr><tr><td>四语</td><td><code>Apps/App-Shared/Localizable.xcstrings</code>、<code>Apps/Tunnel-Shared/Localizable.xcstrings</code></td><td>横幅/开关/toast 的 zh-Hans/zh-Hant/en/ja；扩展侧通知（标题/正文）也已四语 —— appex 自带 strings catalog（<code>project.yml</code> 里 Tunnel 两 target 的 <code>*.xcstrings</code> 走 Copy Resources phase），<code>String(localized:)</code> 查 appex bundle。<strong>已知边界（不解决，记录即可）：扩展进程按系统语言解析</strong> —— 用户在 App 内改语言而系统语言不同时，通知语言 = 系统语言（appex 是独立进程，感知不到主 App 的 <code>AppLanguage</code> 设置；主 App 的 L10n bundle override 不跨进程）</td></tr></tbody></table></div>
+<p>验证：<code>swift test</code> 781 全绿（含 10 条 NodeHealthDetector 红队用例）+ iOS/macOS 双端 <code>xcodebuild</code> BUILD SUCCEEDED（含隧道扩展）。</p>
+<p><strong>必须真机验收</strong>（此环境无法跑 NE/通知）：①真节点死时扩展是否如期 suspect + 发通知（含 App 被杀场景）； ②通知点击 / 横幅按钮是否触发一键切且零断流；③误报率 soak（重上传、弱网、睡眠唤醒、切换窗口）。</p>
+<p><strong>未做（文档标为「放开静默自动切时再补」）</strong>：静默自动切数据面、主动探测二次确认、熔断器 / 退避、 本地网络前置门（F1/F11）、ASN/region 多样化（F14）。首版是用户一键，天然限速、不与定时择优抢跑。</p>
+      </article>
+      <nav class="doc-pager" aria-label="同组文档导航"><a href="SELECTION-REPLAY.html"><span data-zh="← 上一篇" data-en="← Previous">← 上一篇</span><strong>完整决策场景回放</strong></a></nav>
+    </div>
+<aside class="doc-toc-rail" aria-label="章节目录">
+  <p class="doc-toc-title" data-zh="本页目录" data-en="Contents">本页目录</p>
+  <ul class="doc-toc-list" data-doc-markdown="true">
+<li class="toc-h2"><a href="#问题">问题</a></li>
+<li class="toc-h2"><a href="#核心事实">核心事实</a></li>
+<li class="toc-h2"><a href="#首版范围保守-mvp">首版范围（保守 MVP）</a></li>
+<li class="toc-h2"><a href="#分层与放置">分层与放置</a></li>
+<li class="toc-h2"><a href="#nodehealthdetector-纯逻辑规格tdd-重点">NodeHealthDetector 纯逻辑规格（TDD 重点）</a></li>
+<li class="toc-h2"><a href="#扩展侧集成约束">扩展侧集成约束</a></li>
+<li class="toc-h2"><a href="#一键切换主-app">一键切换（主 App）</a></li>
+<li class="toc-h2"><a href="#与现有机制协同">与现有机制协同</a></li>
+<li class="toc-h2"><a href="#回滚">回滚</a></li>
+<li class="toc-h2"><a href="#红队失败模式全表f1f25来自-2026-07-08-workflow-对抗性评审">红队失败模式全表（F1–F25,来自 2026-07-08 workflow 对抗性评审）</a></li>
+<li class="toc-h2"><a href="#实现状态保守-mvp-首版2026-07-08-落地">实现状态（保守 MVP 首版，2026-07-08 落地）</a></li>
+  </ul>
+</aside>
+  </div>
+</main>
+<footer class="qz-footer">
+  <div class="wrap">
+    <div class="qz-footer-row">
+      <div><span class="qz-footer-brand">轻舟 · Qingzhou</span> <span data-zh="原生 iOS 与 macOS 网络代理客户端" data-en="Native iOS &amp; macOS Proxy Client">原生 iOS 与 macOS 网络代理客户端</span></div>
+      <div class="qz-footer-links">
+        <a href="docs.html" data-zh="文档中心" data-en="Docs">文档中心</a>
+        <a href="ARCHITECTURE.html" data-zh="架构" data-en="Architecture">架构</a>
+        <a href="BUILD.html" data-zh="编译指南" data-en="Build">编译指南</a>
+        <a href="PRIVACY.html" data-zh="隐私政策" data-en="Privacy">隐私政策</a>
+        <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/qingzhou-app/qingzhou/issues" target="_blank" rel="noopener noreferrer" data-zh="问题反馈" data-en="Issues">问题反馈</a>
+      </div>
+    </div>
+    <p class="qz-footer-legal" data-zh="MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。" data-en="MIT Open Source · Powered by xray-core (MPL-2.0), libXray &amp; Yams · Client-only open source; no proxy servers provided.">MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。</p>
+  </div>
+</footer>
+<script src="site/menu.js" defer></script>
+<script src="site/site.js" defer></script>
+</body>
+</html>

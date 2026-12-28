@@ -9,10 +9,12 @@
 #   1. sh Tools/check-scripts.sh
 #   2. sh -n 语法检查（Tools/*.sh Tools/qingzhou-guard/*.sh）
 #   3. python3 scripts/extract-geosite-cn.py --check
-#   4. swift test
-#   5. sh Tools/qingzhou-guard/build-relay.sh <tmp>/qingzhou-relay
-#   6. xcodegen generate --spec Apps/project.yml + 校验 .entitlements / Info.plist 未被意外改动
-#   7. 无签名 xcodebuild（Qingzhou-iOS Simulator + Qingzhou-macOS，可通过 --skip-xcodebuild 跳过）
+#   4. python3 scripts/check-ui-copy.py
+#   5. python3 scripts/build-site.py --check
+#   6. swift test
+#   7. sh Tools/qingzhou-guard/build-relay.sh <tmp>/qingzhou-relay
+#   8. xcodegen generate --spec Apps/project.yml + 校验 .entitlements / Info.plist 未被意外改动
+#   9. 无签名 xcodebuild（Qingzhou-iOS Simulator + Qingzhou-macOS，可通过 --skip-xcodebuild 跳过）
 
 set -eu
 
@@ -30,10 +32,12 @@ Runs non-privileged local verification checks without touching VPN or sudo:
   1. sh Tools/check-scripts.sh
   2. sh -n Tools/*.sh Tools/qingzhou-guard/*.sh
   3. python3 scripts/extract-geosite-cn.py --check
-  4. swift test
-  5. sh Tools/qingzhou-guard/build-relay.sh <tmp>/qingzhou-relay
-  6. xcodegen generate --spec Apps/project.yml (+ entitlements/Info.plist diff check)
-  7. Unsigned xcodebuild (Qingzhou-iOS Simulator + Qingzhou-macOS), unless --skip-xcodebuild
+  4. python3 scripts/check-ui-copy.py
+  5. python3 scripts/build-site.py --check
+  6. swift test
+  7. sh Tools/qingzhou-guard/build-relay.sh <tmp>/qingzhou-relay
+  8. xcodegen generate --spec Apps/project.yml (+ entitlements/Info.plist diff check)
+  9. Unsigned xcodebuild (Qingzhou-iOS Simulator + Qingzhou-macOS), unless --skip-xcodebuild
 EOF
       exit 0
       ;;
@@ -58,26 +62,32 @@ step() {
   echo "==> $1"
 }
 
-step "1/7 脚本变量边界检查 (Tools/check-scripts.sh)"
+step "1/9 脚本变量边界检查 (Tools/check-scripts.sh)"
 sh Tools/check-scripts.sh
 
-step "2/7 POSIX sh 语法检查 (sh -n)"
+step "2/9 POSIX sh 语法检查 (sh -n)"
 for script in Tools/*.sh Tools/qingzhou-guard/*.sh; do
   [ -f "$script" ] || continue
   sh -n "$script"
   echo "  OK: ${script}"
 done
 
-step "3/7 校验 geosite-cn.txt 与 geosite.dat 一致性"
+step "3/9 校验 geosite-cn.txt 与 geosite.dat 一致性"
 python3 scripts/extract-geosite-cn.py --check
 
-step "4/7 运行 SPM 单元测试 (swift test)"
+step "4/9 校验产品界面零废话文案与 rulesync 规则源同步"
+python3 scripts/check-ui-copy.py
+
+step "5/9 校验 docs/ 静态站点与 Markdown 单一真源一致性"
+python3 scripts/build-site.py --check
+
+step "6/9 运行 SPM 单元测试 (swift test)"
 swift test
 
-step "5/7 编译 qingzhou-relay 到临时目录"
+step "7/9 编译 qingzhou-relay 到临时目录"
 sh Tools/qingzhou-guard/build-relay.sh "${TMP_DIR}/qingzhou-relay"
 
-step "6/7 校验 XcodeGen 生成与 entitlements/Info.plist 完整性"
+step "8/9 校验 XcodeGen 生成与 entitlements/Info.plist 完整性"
 if ! command -v xcodegen >/dev/null 2>&1; then
   echo "缺少 xcodegen，请先安装 (brew install xcodegen)" >&2
   exit 1
@@ -95,7 +105,7 @@ if [ -n "$TRACKED_APPLE_META" ]; then
 fi
 echo "  OK: .entitlements 与 Info.plist 与 git 基线一致"
 
-step "7/7 无签名 Xcode Target 构建 (Qingzhou-iOS Simulator & Qingzhou-macOS)"
+step "9/9 无签名 Xcode Target 构建 (Qingzhou-iOS Simulator & Qingzhou-macOS)"
 if [ "$SKIP_XCODEBUILD" -eq 1 ]; then
   echo "  SKIPPED: 已指定 --skip-xcodebuild"
 elif [ ! -d Frameworks/LibXray.xcframework ]; then

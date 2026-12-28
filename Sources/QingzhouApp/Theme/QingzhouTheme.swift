@@ -264,94 +264,145 @@ struct JinghaiSailboatEmblem: View {
     var size: CGFloat = 44
 
     var body: some View {
-        let corner = size * 0.24
+        let corner = size * 0.23
         Canvas { ctx, canvasSize in
             let s = min(canvasSize.width, canvasSize.height) / 1024.0
             let scaleTransform = CGAffineTransform(scaleX: s, y: s)
 
-            // Crescent moon (#F4E7C2) around (748, 290), outer r=92, inner rx=66 ry=92
+            // Crescent moon (#F4E7C2) optically balanced in upper-right negative space
             var moon = Path()
-            let cx: CGFloat = 748, cy: CGFloat = 290
-            let rxOuter: CGFloat = 92, rxInner: CGFloat = 66, ry: CGFloat = 92
-            let k: CGFloat = 0.55228475
-            moon.move(to: CGPoint(x: cx, y: cy - ry))
-            moon.addCurve(
-                to: CGPoint(x: cx - rxOuter, y: cy),
-                control1: CGPoint(x: cx - rxOuter * k, y: cy - ry),
-                control2: CGPoint(x: cx - rxOuter, y: cy - ry * k)
+            moon.addArc(
+                center: CGPoint(x: 730, y: 278),
+                radius: 74,
+                startAngle: .degrees(-76),
+                endAngle: .degrees(57),
+                clockwise: true
             )
             moon.addCurve(
-                to: CGPoint(x: cx, y: cy + ry),
-                control1: CGPoint(x: cx - rxOuter, y: cy + ry * k),
-                control2: CGPoint(x: cx - rxOuter * k, y: cy + ry)
-            )
-            moon.addCurve(
-                to: CGPoint(x: cx - rxInner, y: cy),
-                control1: CGPoint(x: cx - rxInner * k, y: cy + ry),
-                control2: CGPoint(x: cx - rxInner, y: cy + ry * k)
-            )
-            moon.addCurve(
-                to: CGPoint(x: cx, y: cy - ry),
-                control1: CGPoint(x: cx - rxInner, y: cy - ry * k),
-                control2: CGPoint(x: cx - rxInner * k, y: cy - ry)
+                to: CGPoint(x: 748, y: 206),
+                control1: CGPoint(x: 706, y: 318),
+                control2: CGPoint(x: 696, y: 244)
             )
             moon.closeSubpath()
             ctx.fill(moon.applying(scaleTransform), with: .color(Color(hex: 0xF4E7C2)))
 
-            // Mast
-            var mast = Path()
-            mast.move(to: CGPoint(x: 500, y: 398))
-            mast.addLine(to: CGPoint(x: 500, y: 655))
-            ctx.stroke(
-                mast.applying(scaleTransform),
-                with: .color(.white),
-                style: StrokeStyle(lineWidth: max(1.2, 17 * s), lineCap: .round)
-            )
-
-            // Main sail
-            var mainSail = Path()
-            mainSail.move(to: CGPoint(x: 500, y: 408))
-            mainSail.addLine(to: CGPoint(x: 500, y: 650))
-            mainSail.addLine(to: CGPoint(x: 668, y: 650))
-            mainSail.closeSubpath()
-            ctx.fill(mainSail.applying(scaleTransform), with: .color(.white))
-
-            // Secondary jib sail
+            // Foresail / jib (cool moonlight mist)
             var jibSail = Path()
-            jibSail.move(to: CGPoint(x: 500, y: 430))
-            jibSail.addLine(to: CGPoint(x: 500, y: 650))
-            jibSail.addLine(to: CGPoint(x: 392, y: 650))
-            jibSail.closeSubpath()
-            ctx.fill(jibSail.applying(scaleTransform), with: .color(.white.opacity(0.9)))
-
-            // Boat hull
-            var hull = Path()
-            hull.move(to: CGPoint(x: 348, y: 662))
-            hull.addQuadCurve(to: CGPoint(x: 676, y: 662), control: CGPoint(x: 512, y: 712))
-            hull.addLine(to: CGPoint(x: 620, y: 752))
-            hull.addQuadCurve(to: CGPoint(x: 404, y: 752), control: CGPoint(x: 512, y: 784))
-            hull.closeSubpath()
-            ctx.fill(hull.applying(scaleTransform), with: .color(.white))
-
-            // Primary sea ripple
-            var wave = Path()
-            wave.move(to: CGPoint(x: 150, y: 812))
-            wave.addQuadCurve(to: CGPoint(x: 374, y: 812), control: CGPoint(x: 262, y: 770))
-            wave.addQuadCurve(to: CGPoint(x: 598, y: 812), control: CGPoint(x: 486, y: 854))
-            wave.addQuadCurve(to: CGPoint(x: 822, y: 812), control: CGPoint(x: 710, y: 770))
-            wave.addQuadCurve(to: CGPoint(x: 1046, y: 812), control: CGPoint(x: 934, y: 854))
-            ctx.stroke(
-                wave.applying(scaleTransform),
-                with: .color(Color(hex: 0xCFE6F5, opacity: 0.5)),
-                style: StrokeStyle(lineWidth: max(1.0, 15 * s), lineCap: .round)
+            jibSail.move(to: CGPoint(x: 468, y: 308))
+            jibSail.addCurve(
+                to: CGPoint(x: 310, y: 612),
+                control1: CGPoint(x: 422, y: 410),
+                control2: CGPoint(x: 368, y: 518)
             )
+            jibSail.addCurve(
+                to: CGPoint(x: 464, y: 607),
+                control1: CGPoint(x: 368, y: 602),
+                control2: CGPoint(x: 422, y: 601)
+            )
+            jibSail.addCurve(
+                to: CGPoint(x: 468, y: 308),
+                control1: CGPoint(x: 464, y: 510),
+                control2: CGPoint(x: 466, y: 408)
+            )
+            jibSail.closeSubpath()
+            ctx.fill(
+                jibSail.applying(scaleTransform),
+                with: .linearGradient(
+                    Gradient(colors: [Color(hex: 0xC9E5FA), Color(hex: 0x91C4EB)]),
+                    startPoint: CGPoint(x: 330 * s, y: 320 * s),
+                    endPoint: CGPoint(x: 476 * s, y: 616 * s)
+                )
+            )
+
+            // Main billowing sail (separated by negative-space mast channel)
+            var mainSail = Path()
+            mainSail.move(to: CGPoint(x: 500, y: 226))
+            mainSail.addCurve(
+                to: CGPoint(x: 732, y: 600),
+                control1: CGPoint(x: 576, y: 300),
+                control2: CGPoint(x: 668, y: 442)
+            )
+            mainSail.addCurve(
+                to: CGPoint(x: 498, y: 607),
+                control1: CGPoint(x: 650, y: 595),
+                control2: CGPoint(x: 568, y: 597)
+            )
+            mainSail.addCurve(
+                to: CGPoint(x: 500, y: 226),
+                control1: CGPoint(x: 498, y: 480),
+                control2: CGPoint(x: 499, y: 354)
+            )
+            mainSail.closeSubpath()
+            ctx.fill(
+                mainSail.applying(scaleTransform),
+                with: .linearGradient(
+                    Gradient(colors: [Color.white, Color(hex: 0xE1F0FC)]),
+                    startPoint: CGPoint(x: 504 * s, y: 226 * s),
+                    endPoint: CGPoint(x: 700 * s, y: 616 * s)
+                )
+            )
+
+            // Swept hydro-streamlined skiff hull
+            var hull = Path()
+            hull.move(to: CGPoint(x: 254, y: 644))
+            hull.addCurve(
+                to: CGPoint(x: 774, y: 630),
+                control1: CGPoint(x: 394, y: 666),
+                control2: CGPoint(x: 568, y: 666)
+            )
+            hull.addCurve(
+                to: CGPoint(x: 634, y: 722),
+                control1: CGPoint(x: 744, y: 684),
+                control2: CGPoint(x: 700, y: 718)
+            )
+            hull.addLine(to: CGPoint(x: 346, y: 722))
+            hull.addCurve(
+                to: CGPoint(x: 254, y: 644),
+                control1: CGPoint(x: 298, y: 718),
+                control2: CGPoint(x: 268, y: 690)
+            )
+            hull.closeSubpath()
+            ctx.fill(
+                hull.applying(scaleTransform),
+                with: .linearGradient(
+                    Gradient(colors: [Color.white, Color(hex: 0xD4E8F8)]),
+                    startPoint: CGPoint(x: 268 * s, y: 642 * s),
+                    endPoint: CGPoint(x: 764 * s, y: 728 * s)
+                )
+            )
+
+            // Tapered waterline reflection
+            var wake = Path()
+            wake.move(to: CGPoint(x: 262, y: 762))
+            wake.addCurve(
+                to: CGPoint(x: 558, y: 758),
+                control1: CGPoint(x: 364, y: 748),
+                control2: CGPoint(x: 456, y: 769)
+            )
+            wake.addCurve(
+                to: CGPoint(x: 762, y: 762),
+                control1: CGPoint(x: 638, y: 749),
+                control2: CGPoint(x: 702, y: 754)
+            )
+            wake.addCurve(
+                to: CGPoint(x: 556, y: 774),
+                control1: CGPoint(x: 700, y: 770),
+                control2: CGPoint(x: 636, y: 765)
+            )
+            wake.addCurve(
+                to: CGPoint(x: 262, y: 762),
+                control1: CGPoint(x: 454, y: 785),
+                control2: CGPoint(x: 362, y: 764)
+            )
+            wake.closeSubpath()
+            ctx.fill(wake.applying(scaleTransform), with: .color(Color(hex: 0xCFE6F5, opacity: 0.56)))
         }
         .frame(width: size, height: size)
         .background(
             LinearGradient(
-                colors: [Color(hex: 0x0C3A63), Color(hex: 0x1C6CA8)],
-                startPoint: .top,
-                endPoint: .bottom
+                colors: [Color(hex: 0x05172A), Color(hex: 0x0C3A63), Color(hex: 0x17619A)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
             )
         )
         .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))

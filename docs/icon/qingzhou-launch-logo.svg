@@ -1,8 +1,26 @@
 <svg width="660" height="840" viewBox="0 0 660 840" xmlns="http://www.w3.org/2000/svg">
-  <line x1="330" y1="188" x2="330" y2="452" stroke="#FFFFFF" stroke-width="15" stroke-linecap="round"/>
-  <path d="M330 204 L330 448 L494 448 Z" fill="#FFFFFF"/>
-  <path d="M330 230 L330 448 L186 448 Z" fill="#FFFFFF" opacity="0.9"/>
-  <path d="M180 454 Q330 506 480 454 L442 532 Q330 560 218 532 Z" fill="#FFFFFF"/>
-  <path d="M196 582 Q268 562 340 582 T484 582" fill="none" stroke="#FFFFFF" stroke-width="9" opacity="0.5" stroke-linecap="round"/>
-  <text x="330" y="726" text-anchor="middle" fill="#FFFFFF" font-family="PingFang SC, Hiragino Sans GB, Helvetica, sans-serif" font-size="138" font-weight="500" letter-spacing="12">轻舟</text>
+  <defs>
+    <linearGradient id="qzLaunchMain" x1="330" y1="126" x2="470" y2="416" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E1F0FC"/>
+    </linearGradient>
+    <linearGradient id="qzLaunchJib" x1="196" y1="198" x2="306" y2="416" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#CBE6FB"/>
+      <stop offset="100%" stop-color="#9BC9EC"/>
+    </linearGradient>
+    <linearGradient id="qzLaunchWake" x1="150" y1="534" x2="510" y2="534" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#CFE6F5" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#CFE6F5" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#CFE6F5" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(0, 10)">
+    <path d="M512 114 A50 50 0 1 0 526 212 A31 39 0 1 1 512 114 Z" fill="#F4E7C2"/>
+    <path d="M300 186 C266 262 226 344 182 414 C226 406 266 405 298 410 C298 336 299 262 300 186 Z" fill="url(#qzLaunchJib)"/>
+    <path d="M324 124 C382 180 450 286 498 404 C436 400 374 402 322 410 C322 314 323 220 324 124 Z" fill="url(#qzLaunchMain)"/>
+    <path d="M140 438 C246 454 376 454 530 426 C508 468 474 494 424 496 L210 496 C174 494 150 472 140 438 Z" fill="#FFFFFF"/>
+    <path d="M150 532 C226 520 294 538 370 528 C428 520 472 524 510 532 C470 538 426 534 368 542 C292 552 224 534 150 532 Z" fill="url(#qzLaunchWake)"/>
+    <rect x="242" y="558" width="176" height="6" rx="3" fill="#F4E7C2" opacity="0.46"/>
+  </g>
+  <text x="330" y="724" text-anchor="middle" fill="#FFFFFF" font-family="PingFang SC, Hiragino Sans GB, Helvetica, sans-serif" font-size="136" font-weight="500" letter-spacing="14">轻舟</text>
 </svg>

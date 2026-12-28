@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>参与贡献 — 轻舟 Qingzhou</title>
+  <meta name="description" content="代码提交规范、测试要求与提交 Pull Request 前的检查清单。">
+  <meta name="color-scheme" content="dark light">
+  <link rel="icon" type="image/svg+xml" href="icon/qingzhou-jinghai-blue.svg">
+  <link rel="stylesheet" href="site/font.css">
+  <link rel="stylesheet" href="site/menu.css">
+  <link rel="stylesheet" href="site/site.css">
+</head>
+<body>
+<header class="qz-header">
+  <div class="qz-header-inner">
+    <a class="qz-brand" href="index.html" aria-label="轻舟 Qingzhou 首页">
+      <img src="icon/qingzhou-jinghai-blue.svg" alt="" width="30" height="30">
+      <span>轻舟 <span class="qz-brand-en">Qingzhou</span></span>
+    </a>
+    <nav class="qz-nav" data-ts-menu="导航" aria-label="站点导航">
+      <a href="index.html#showcase" data-zh="实机演示" data-en="Demo">实机演示</a>
+      <a href="index.html#selection" data-zh="测速选路" data-en="Selection">测速选路</a>
+      <a href="index.html#build" data-zh="源码构建" data-en="Build">源码构建</a>
+      <a href="docs.html" aria-current="page" data-zh="文档" data-en="Docs">文档</a>
+      <a href="PRIVACY.html" data-zh="隐私" data-en="Privacy">隐私</a>
+      <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </nav>
+    <div class="qz-tools">
+      <button id="langToggle" class="qz-tool-btn" type="button" aria-label="Switch to English">EN</button>
+      <button id="themeToggle" class="qz-tool-btn" type="button" aria-label="切换到浅色主题" aria-pressed="false">
+        <svg id="themeIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main class="doc-shell">
+  <nav class="doc-breadcrumb" aria-label="路径">
+    <a href="index.html" data-zh="首页" data-en="Home">首页</a>
+    <span aria-hidden="true">/</span>
+    <a href="docs.html" data-zh="文档" data-en="Docs">文档</a>
+    <span aria-hidden="true">/</span>
+    <a href="docs.html#start" data-zh="编译与上手" data-en="Build &amp; Start">编译与上手</a>
+  </nav>
+  <div class="doc-grid">
+    <div class="doc-main">
+      <header class="doc-page-header">
+        <h1 class="doc-page-title" data-zh="参与贡献" data-en="Contributing">参与贡献</h1>
+        <p class="doc-page-desc" data-zh="代码提交规范、测试要求与提交 Pull Request 前的检查清单。" data-en="Code conventions, test requirements, and pull request checklist.">代码提交规范、测试要求与提交 Pull Request 前的检查清单。</p>
+        <div class="doc-page-meta">
+          <span class="mono">docs/CONTRIBUTING.md</span>
+          <a href="https://github.com/qingzhou-app/qingzhou/blob/main/docs/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer" data-zh="GitHub 源文件" data-en="Source on GitHub">GitHub 源文件</a>
+        </div>
+      </header>
+<details class="doc-toc-mobile">
+  <summary data-zh="章节目录" data-en="On this page">章节目录</summary>
+  <ul class="doc-toc-list" data-doc-markdown="true">
+<li class="toc-h2"><a href="#提交前清单">提交前清单</a></li>
+<li class="toc-h2"><a href="#代码风格">代码风格</a></li>
+<li class="toc-h2"><a href="#模块边界">模块边界</a></li>
+<li class="toc-h2"><a href="#加新协议解析器">加新协议解析器</a></li>
+<li class="toc-h2"><a href="#加新规则类型">加新规则类型</a></li>
+<li class="toc-h2"><a href="#pr-模板建议">PR 模板（建议）</a></li>
+<li class="toc-h2"><a href="#issue-标签">Issue 标签</a></li>
+  </ul>
+</details>
+      <article class="doc-prose" data-doc-markdown="true">
+<h1 id="贡献指南">贡献指南</h1>
+<h2 id="提交前清单">提交前清单</h2>
+<div class="code-wrap"><div class="code-bar"><span>bash</span><button class="qz-copy-btn" type="button" data-copy-target="code-1">复制</button></div><pre id="code-1"><code class="language-bash">swift build              # 必须通过
+swift test               # 必须 73 项全过（新增功能要加新测试）
+xcodebuild -scheme Qingzhou-Package -destination &#x27;generic/platform=iOS&#x27; build  # iOS 也要过</code></pre></div>
+<h2 id="代码风格">代码风格</h2>
+<ul>
+<li>跟随 Swift API Design Guidelines。</li>
+<li>4 空格缩进；最大行宽 120。</li>
+<li>注释解释 <strong>为什么</strong>，不解释 <strong>是什么</strong>（命名好的代码不需要后者）。</li>
+<li>写 <code>// TODO</code> 时同时附上 issue 链接，不写「以后再说」。</li>
+</ul>
+<h2 id="模块边界">模块边界</h2>
+<p>加新功能前先确认放在哪个模块：</p>
+<div class="table-scroll"><table><thead><tr><th>类型</th><th>放在</th></tr></thead><tbody><tr><td>新协议（比如 ShadowTLS）</td><td><code>QingzhouProtocols</code></td></tr><tr><td>新规则类型</td><td><code>QingzhouRules</code> + <code>QingzhouCore.Rule</code></td></tr><tr><td>新测速目标</td><td><code>QingzhouSpeedTest.SpeedTestTarget</code></td></tr><tr><td>新 UI 视图</td><td><code>QingzhouApp</code></td></tr><tr><td>新模型字段</td><td><code>QingzhouCore</code>（其他模块都不应该有自己的领域模型）</td></tr></tbody></table></div>
+<p>底层模块（QingzhouCore）<strong>不能</strong>依赖上层。如果你发现需要这么做，多半是抽象错位 —— 先讨论。</p>
+<h2 id="加新协议解析器">加新协议解析器</h2>
+<ol>
+<li>在 <code>QingzhouCore/ProxyProtocol.swift</code> 注册新的 case + scheme。</li>
+<li>在 <code>QingzhouProtocols/</code> 新建 <code>&lt;Name&gt;Parser.swift</code>，实现 <code>static func parse(_:) throws -&gt; Node</code>。</li>
+<li>在 <code>QingzhouProtocols/ProxyURLParser.swift</code> 的 switch 里加分发。</li>
+<li>在 <code>Tests/QingzhouProtocolsTests/</code> 写至少 3 个测试：正常路径、缺字段错误、特殊字符 / URL-decode。</li>
+</ol>
+<h2 id="加新规则类型">加新规则类型</h2>
+<ol>
+<li><code>QingzhouCore/Rule.swift</code> 加 <code>RuleType</code> case。</li>
+<li><code>QingzhouRules/RuleEngine.swift</code> 在 <code>match</code> 的 switch 里加分支；如果需要预编译（像 CIDR）那样，加到 <code>init</code> 里。</li>
+<li><code>Tests/QingzhouRulesTests/</code> 加测试覆盖 hit / miss / 边界。</li>
+</ol>
+<h2 id="pr-模板建议">PR 模板（建议）</h2>
+<div class="code-wrap"><div class="code-bar"><span>code</span><button class="qz-copy-btn" type="button" data-copy-target="code-2">复制</button></div><pre id="code-2"><code>## Why
+&lt;这个变更解决了什么问题&gt;
+
+## What
+&lt;改了哪些文件、增加了哪些 API&gt;
+
+## Test
+- [ ] swift build
+- [ ] swift test（X 项通过，新增 Y 项）
+- [ ] xcodebuild iOS
+- [ ] 手动验证（如适用）</code></pre></div>
+<h2 id="issue-标签">Issue 标签</h2>
+<ul>
+<li><code>bug</code>：行为偏离预期。</li>
+<li><code>enhancement</code>：新功能。</li>
+<li><code>protocol:&lt;名字&gt;</code>：协议解析相关。</li>
+<li><code>phase:2</code>：阶段 2 才会处理（涉及 NetworkExtension / xray-core / libXray）。</li>
+<li><code>good first issue</code>：欢迎新人。</li>
+</ul>
+      </article>
+      <nav class="doc-pager" aria-label="同组文档导航"><a href="USAGE.html"><span data-zh="← 上一篇" data-en="← Previous">← 上一篇</span><strong>使用指南与库接入</strong></a></nav>
+    </div>
+<aside class="doc-toc-rail" aria-label="章节目录">
+  <p class="doc-toc-title" data-zh="本页目录" data-en="Contents">本页目录</p>
+  <ul class="doc-toc-list" data-doc-markdown="true">
+<li class="toc-h2"><a href="#提交前清单">提交前清单</a></li>
+<li class="toc-h2"><a href="#代码风格">代码风格</a></li>
+<li class="toc-h2"><a href="#模块边界">模块边界</a></li>
+<li class="toc-h2"><a href="#加新协议解析器">加新协议解析器</a></li>
+<li class="toc-h2"><a href="#加新规则类型">加新规则类型</a></li>
+<li class="toc-h2"><a href="#pr-模板建议">PR 模板（建议）</a></li>
+<li class="toc-h2"><a href="#issue-标签">Issue 标签</a></li>
+  </ul>
+</aside>
+  </div>
+</main>
+<footer class="qz-footer">
+  <div class="wrap">
+    <div class="qz-footer-row">
+      <div><span class="qz-footer-brand">轻舟 · Qingzhou</span> <span data-zh="原生 iOS 与 macOS 网络代理客户端" data-en="Native iOS &amp; macOS Proxy Client">原生 iOS 与 macOS 网络代理客户端</span></div>
+      <div class="qz-footer-links">
+        <a href="docs.html" data-zh="文档中心" data-en="Docs">文档中心</a>
+        <a href="ARCHITECTURE.html" data-zh="架构" data-en="Architecture">架构</a>
+        <a href="BUILD.html" data-zh="编译指南" data-en="Build">编译指南</a>
+        <a href="PRIVACY.html" data-zh="隐私政策" data-en="Privacy">隐私政策</a>
+        <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/qingzhou-app/qingzhou/issues" target="_blank" rel="noopener noreferrer" data-zh="问题反馈" data-en="Issues">问题反馈</a>
+      </div>
+    </div>
+    <p class="qz-footer-legal" data-zh="MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。" data-en="MIT Open Source · Powered by xray-core (MPL-2.0), libXray &amp; Yams · Client-only open source; no proxy servers provided.">MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。</p>
+  </div>
+</footer>
+<script src="site/menu.js" defer></script>
+<script src="site/site.js" defer></script>
+</body>
+</html>

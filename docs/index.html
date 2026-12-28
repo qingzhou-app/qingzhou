@@ -3,2061 +3,708 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>轻舟 · Qingzhou — 把你自己的节点用到极致的原生 iOS / macOS VPN 客户端</title>
-  <meta name="description" content="轻舟（Qingzhou）是基于 SwiftUI、Swift 6 与 xray-core 的原生 iOS / macOS 代理客户端，提供 60fps 实时流量波形、交互式分流拓扑、经代理延迟四维择优与手机端到端加密遥控 Mac。">
+  <title>轻舟 · Qingzhou — 把你自己的节点用到极致的原生 iOS / macOS 代理客户端</title>
+  <meta name="description" content="轻舟（Qingzhou）是原生 Swift 6 编写的 iOS 17+ / macOS 14+ 代理客户端，提供实时流量拓扑、经代理延迟四维择优、macOS 双出口多跳与端到端加密遥控 Mac。">
   <meta name="color-scheme" content="dark light">
   <link rel="icon" type="image/svg+xml" href="icon/qingzhou-jinghai-blue.svg">
-  <style>
-    /* =========================================================================
-       Jinghai Maritime Glass Design Tokens (aligned with DESIGN.md)
-       ========================================================================= */
-    :root {
-      --canvas-base: #061321;
-      --canvas-glow-top: rgba(21, 84, 133, 0.38);
-      --canvas-glow-bottom: rgba(12, 58, 99, 0.44);
-      --nav-bg: rgba(6, 19, 33, 0.78);
-      --card-fill: rgba(14, 38, 64, 0.78);
-      --card-elevated: rgba(19, 50, 84, 0.86);
-      --card-border-top: rgba(186, 224, 255, 0.26);
-      --card-border-bottom: rgba(186, 224, 255, 0.12);
-      --shadow-card: 0 14px 34px rgba(2, 10, 22, 0.42);
-      --shadow-hero: 0 22px 48px rgba(2, 10, 22, 0.54);
-
-      --hero-start: #0C3A63;
-      --hero-end: #185C92;
-      --hero-text: #F4F9FF;
-      --hero-subtext: #CBE3F7;
-      --hero-moon-gold: #F4E7C2;
-
-      --primary-text: #F0F7FF;
-      --secondary-text: #9AC0E2;
-      --muted-text: #86AFCF;
-
-      --accent: #38BDF8;
-      --accent-strong: #0EA5E9;
-      --accent-soft: rgba(56, 189, 248, 0.16);
-      --accent-on-solid: #041625;
-
-      --moon-accent: #F4E7C2;
-      --moon-soft: rgba(244, 231, 194, 0.16);
-
-      --connected: #22C55E;
-      --connected-soft: rgba(34, 197, 94, 0.17);
-      --warning: #F59E0B;
-      --warning-soft: rgba(245, 158, 11, 0.18);
-      --danger: #F87171;
-      --danger-soft: rgba(248, 113, 113, 0.18);
-
-      --wave-down: #38BDF8;
-      --wave-up: #F4E7C2;
-      --boat-primary: #FFFFFF;
-      --boat-secondary: #F4E7C2;
-      --boat-wake: rgba(207, 230, 245, 0.58);
-
-      --code-bg: rgba(4, 14, 26, 0.92);
-      --code-border: rgba(186, 224, 255, 0.18);
-
-      --radius-hero: 20px;
-      --radius-card: 18px;
-      --radius-inner: 12px;
-      --radius-pill: 999px;
-
-      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
-      --font-mono: "SF Mono", ui-monospace, Menlo, Monaco, Consolas, monospace;
-      --max-w: 1180px;
-    }
-
-    html[data-theme="light"] {
-      --canvas-base: #ECF4FB;
-      --canvas-glow-top: rgba(186, 226, 255, 0.56);
-      --canvas-glow-bottom: rgba(214, 236, 252, 0.52);
-      --nav-bg: rgba(236, 244, 251, 0.86);
-      --card-fill: rgba(255, 255, 255, 0.88);
-      --card-elevated: rgba(244, 249, 254, 0.96);
-      --card-border-top: rgba(12, 58, 99, 0.20);
-      --card-border-bottom: rgba(12, 58, 99, 0.11);
-      --shadow-card: 0 12px 28px rgba(12, 58, 99, 0.08);
-      --shadow-hero: 0 20px 44px rgba(12, 58, 99, 0.18);
-
-      --hero-start: #0C3A63;
-      --hero-end: #1C6CA8;
-      --hero-text: #FFFFFF;
-      --hero-subtext: #D6ECFC;
-      --hero-moon-gold: #F4E7C2;
-
-      --primary-text: #0D253D;
-      --secondary-text: #355470;
-      --muted-text: #466580;
-
-      --accent: #0B5389;
-      --accent-strong: #0C3A63;
-      --accent-soft: rgba(11, 83, 137, 0.11);
-      --accent-on-solid: #FFFFFF;
-
-      --moon-accent: #8A5608;
-      --moon-soft: rgba(168, 109, 16, 0.12);
-
-      --connected: #15803D;
-      --connected-soft: rgba(21, 128, 61, 0.12);
-      --warning: #B45309;
-      --warning-soft: rgba(180, 83, 9, 0.12);
-      --danger: #DC2626;
-      --danger-soft: rgba(220, 38, 38, 0.12);
-
-      --wave-down: #38BDF8;
-      --wave-up: #F4E7C2;
-      --boat-primary: #FFFFFF;
-      --boat-secondary: #F4E7C2;
-      --boat-wake: rgba(207, 230, 245, 0.62);
-
-      --code-bg: #081A2D;
-      --code-border: rgba(12, 58, 99, 0.22);
-    }
-
-    *, *::before, *::after { box-sizing: border-box; }
-
-    html {
-      scroll-behavior: smooth;
-      background: var(--canvas-base);
-      color: var(--primary-text);
-      font-family: var(--font-sans);
-      -webkit-font-smoothing: antialiased;
-      text-rendering: optimizeLegibility;
-    }
-
-    body {
-      margin: 0;
-      min-height: 100vh;
-      background-color: var(--canvas-base);
-      background-image:
-        radial-gradient(64% 52% at 16% 6%, var(--canvas-glow-top), transparent 72%),
-        radial-gradient(58% 48% at 86% 88%, var(--canvas-glow-bottom), transparent 72%);
-      background-attachment: fixed;
-      color: var(--primary-text);
-      line-height: 1.62;
-      overflow-x: hidden;
-    }
-
-    a {
-      color: var(--accent);
-      text-decoration: none;
-    }
-
-    a:hover { text-decoration: underline; }
-
-    :focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-      border-radius: 6px;
-    }
-
-    .mono {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-    }
-
-    .container {
-      width: 100%;
-      max-width: var(--max-w);
-      margin: 0 auto;
-      padding: 0 20px;
-    }
-
-    /* Glass Card Primitive */
-    .glass-card {
-      background: var(--card-fill);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      border: 1px solid var(--card-border-top);
-      border-bottom-color: var(--card-border-bottom);
-      border-radius: var(--radius-card);
-      box-shadow: var(--shadow-card);
-      min-width: 0;
-    }
-
-    /* Sticky Navbar */
-    .site-header {
-      position: sticky;
-      top: 0;
-      z-index: 40;
-      background: var(--nav-bg);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      border-bottom: 1px solid var(--card-border-bottom);
-    }
-
-    .nav-inner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      min-height: 66px;
-      padding: 10px 0;
-    }
-
-    .brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      color: var(--primary-text);
-      font-weight: 700;
-      font-size: 1.05rem;
-      letter-spacing: -0.01em;
-      text-decoration: none;
-      flex-shrink: 0;
-    }
-
-    .brand:hover { text-decoration: none; }
-
-    .brand img {
-      width: 34px;
-      height: 34px;
-      border-radius: 9px;
-      box-shadow: 0 4px 12px rgba(12, 58, 99, 0.34);
-    }
-
-    .brand-sub {
-      font-weight: 500;
-      font-size: 0.84rem;
-      color: var(--secondary-text);
-    }
-
-    .nav-links {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-
-    .nav-links a {
-      color: var(--secondary-text);
-      font-size: 0.9rem;
-      font-weight: 500;
-      padding: 8px 11px;
-      border-radius: 10px;
-      transition: background-color 160ms ease, color 160ms ease;
-    }
-
-    .nav-links a:hover {
-      background: var(--accent-soft);
-      color: var(--primary-text);
-      text-decoration: none;
-    }
-
-    .nav-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-shrink: 0;
-    }
-
-    .icon-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      min-height: 40px;
-      min-width: 40px;
-      padding: 0 12px;
-      border-radius: 11px;
-      border: 1px solid var(--card-border-top);
-      background: var(--card-elevated);
-      color: var(--primary-text);
-      font-family: var(--font-sans);
-      font-size: 0.84rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background-color 160ms ease, border-color 160ms ease;
-    }
-
-    .icon-btn:hover {
-      border-color: var(--accent);
-      background: var(--accent-soft);
-    }
-
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      min-height: 44px;
-      padding: 0 18px;
-      border-radius: 12px;
-      font-size: 0.94rem;
-      font-weight: 600;
-      cursor: pointer;
-      border: 1px solid transparent;
-      text-decoration: none;
-      transition: background-color 160ms ease, border-color 160ms ease, opacity 160ms ease;
-    }
-
-    .btn:hover { text-decoration: none; }
-
-    .btn-primary {
-      background: var(--accent);
-      color: var(--accent-on-solid);
-    }
-
-    .btn-primary:hover { opacity: 0.92; }
-
-    .btn-secondary {
-      background: var(--card-elevated);
-      color: var(--primary-text);
-      border-color: var(--card-border-top);
-    }
-
-    .btn-secondary:hover {
-      border-color: var(--accent);
-      background: var(--accent-soft);
-    }
-
-    .nav-github {
-      min-height: 40px;
-      padding: 0 14px;
-      font-size: 0.85rem;
-    }
-
-    /* Hero Section */
-    .hero {
-      padding: 46px 0 34px;
-    }
-
-    .hero-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
-      gap: 28px;
-      align-items: center;
-    }
-
-    .eyebrow {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 6px 12px;
-      border-radius: var(--radius-pill);
-      background: var(--accent-soft);
-      border: 1px solid var(--card-border-top);
-      color: var(--accent);
-      font-size: 0.82rem;
-      font-weight: 600;
-      margin-bottom: 16px;
-    }
-
-    .eyebrow-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--connected);
-      flex-shrink: 0;
-    }
-
-    .hero h1 {
-      margin: 0 0 14px;
-      font-size: clamp(2.1rem, 4.1vw, 3.25rem);
-      line-height: 1.14;
-      letter-spacing: -0.025em;
-      font-weight: 800;
-    }
-
-    .hero-gradient-word {
-      color: var(--accent);
-    }
-
-    .hero-lead {
-      margin: 0 0 22px;
-      font-size: 1.04rem;
-      color: var(--secondary-text);
-      max-width: 56ch;
-    }
-
-    .hero-cta-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      margin-bottom: 24px;
-    }
-
-    .metric-strip {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 10px;
-    }
-
-    .metric-cell {
-      padding: 12px 14px;
-      border-radius: var(--radius-inner);
-      background: var(--card-fill);
-      border: 1px solid var(--card-border-bottom);
-    }
-
-    .metric-val {
-      display: block;
-      font-size: 1.08rem;
-      font-weight: 700;
-      color: var(--primary-text);
-      line-height: 1.25;
-    }
-
-    .metric-lbl {
-      display: block;
-      font-size: 0.78rem;
-      color: var(--secondary-text);
-      margin-top: 2px;
-    }
-
-    /* Interactive Jinghai Console Preview */
-    .console-shell {
-      border-radius: var(--radius-hero);
-      overflow: hidden;
-      background: linear-gradient(145deg, var(--hero-start) 0%, var(--hero-end) 100%);
-      color: var(--hero-text);
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      box-shadow: var(--shadow-hero);
-      padding: 18px;
-      position: relative;
-    }
-
-    .console-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 14px;
-    }
-
-    .console-status {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      min-width: 0;
-    }
-
-    .console-emblem {
-      width: 44px;
-      height: 44px;
-      border-radius: 12px;
-      flex-shrink: 0;
-      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.28);
-    }
-
-    .console-title {
-      font-size: 1.05rem;
-      font-weight: 700;
-      color: var(--hero-text);
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 2px 9px;
-      border-radius: var(--radius-pill);
-      background: rgba(255, 255, 255, 0.14);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      font-size: 0.74rem;
-      font-weight: 600;
-      color: #FFFFFF;
-    }
-
-    .status-pill-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #4ADE80;
-    }
-
-    .console-subtitle {
-      font-size: 0.82rem;
-      color: var(--hero-subtext);
-      margin-top: 2px;
-    }
-
-    .console-rtt {
-      padding: 6px 10px;
-      border-radius: 10px;
-      background: rgba(255, 255, 255, 0.13);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      text-align: right;
-      flex-shrink: 0;
-    }
-
-    .console-rtt strong {
-      display: block;
-      font-size: 0.94rem;
-      color: var(--hero-moon-gold);
-      line-height: 1.2;
-    }
-
-    .console-rtt span {
-      display: block;
-      font-size: 0.72rem;
-      color: var(--hero-subtext);
-    }
-
-    /* Live Waveform Canvas Box */
-    .wave-box {
-      border-radius: var(--radius-inner);
-      background: rgba(4, 18, 34, 0.42);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      padding: 10px 12px 8px;
-      margin-bottom: 12px;
-    }
-
-    .wave-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      font-size: 0.78rem;
-      color: var(--hero-subtext);
-      margin-bottom: 6px;
-    }
-
-    .wave-rates {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-
-    .rate-down { color: #7DD3FC; font-weight: 600; }
-    .rate-up { color: #F4E7C2; font-weight: 600; }
-
-    #waveCanvas {
-      display: block;
-      width: 100%;
-      height: 88px;
-    }
-
-    .ip-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px 14px;
-      padding: 7px 10px;
-      border-radius: 10px;
-      background: rgba(255, 255, 255, 0.10);
-      font-size: 0.76rem;
-      color: var(--hero-subtext);
-      margin-bottom: 12px;
-    }
-
-    .ip-bar strong { color: #FFFFFF; font-weight: 600; }
-
-    /* Interactive Topology Tabs inside Console */
-    .topo-tabs {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 6px;
-      padding: 4px;
-      border-radius: 11px;
-      background: rgba(4, 18, 34, 0.36);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      margin-bottom: 10px;
-    }
-
-    .topo-tab {
-      min-height: 36px;
-      padding: 6px 8px;
-      border-radius: 8px;
-      border: none;
-      background: transparent;
-      color: var(--hero-subtext);
-      font-family: var(--font-sans);
-      font-size: 0.78rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background-color 160ms ease, color 160ms ease;
-    }
-
-    .topo-tab[aria-selected="true"] {
-      background: rgba(255, 255, 255, 0.18);
-      color: #FFFFFF;
-      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
-    }
-
-    .topo-stage {
-      border-radius: var(--radius-inner);
-      background: rgba(4, 18, 34, 0.44);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      padding: 12px;
-    }
-
-    .topo-svg {
-      display: block;
-      width: 100%;
-      height: auto;
-    }
-
-    .topo-caption {
-      margin: 8px 0 0;
-      font-size: 0.79rem;
-      color: var(--hero-subtext);
-      line-height: 1.5;
-    }
-
-    /* Section Headings */
-    .section {
-      padding: 44px 0;
-    }
-
-    .section-head {
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 14px;
-      margin-bottom: 24px;
-    }
-
-    .section-kicker {
-      display: inline-block;
-      font-size: 0.8rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--accent);
-      margin-bottom: 6px;
-    }
-
-    .section-title {
-      margin: 0;
-      font-size: clamp(1.5rem, 2.8vw, 2.05rem);
-      line-height: 1.22;
-      letter-spacing: -0.02em;
-    }
-
-    .section-desc {
-      margin: 6px 0 0;
-      color: var(--secondary-text);
-      max-width: 62ch;
-      font-size: 0.96rem;
-    }
-
-    /* 8-Card Bento Grid */
-    .bento-grid {
-      display: grid;
-      grid-template-columns: repeat(12, minmax(0, 1fr));
-      gap: 16px;
-    }
-
-    .bento-card {
-      grid-column: span 6;
-      padding: 22px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .bento-card.span-7 { grid-column: span 7; }
-    .bento-card.span-5 { grid-column: span 5; }
-    .bento-card.span-4 { grid-column: span 4; }
-    .bento-card.span-8 { grid-column: span 8; }
-
-    .card-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .card-title-wrap {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      min-width: 0;
-    }
-
-    .icon-badge {
-      width: 38px;
-      height: 38px;
-      border-radius: 10px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      background: var(--accent-soft);
-      color: var(--accent);
-      flex-shrink: 0;
-    }
-
-    .icon-badge.gold {
-      background: var(--moon-soft);
-      color: var(--moon-accent);
-    }
-
-    .icon-badge.green {
-      background: var(--connected-soft);
-      color: var(--connected);
-    }
-
-    .card-title {
-      margin: 0;
-      font-size: 1.08rem;
-      font-weight: 700;
-      line-height: 1.3;
-    }
-
-    .tag-pill {
-      display: inline-flex;
-      align-items: center;
-      padding: 3px 9px;
-      border-radius: var(--radius-pill);
-      font-size: 0.74rem;
-      font-weight: 600;
-      background: var(--accent-soft);
-      color: var(--accent);
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-
-    .tag-pill.new {
-      background: var(--connected-soft);
-      color: var(--connected);
-    }
-
-    .tag-pill.gold {
-      background: var(--moon-soft);
-      color: var(--moon-accent);
-    }
-
-    .card-body {
-      margin: 0;
-      color: var(--secondary-text);
-      font-size: 0.93rem;
-    }
-
-    .chip-list {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 7px;
-      margin-top: auto;
-      padding-top: 4px;
-    }
-
-    .chip {
-      display: inline-flex;
-      align-items: center;
-      padding: 4px 10px;
-      border-radius: 8px;
-      background: var(--card-elevated);
-      border: 1px solid var(--card-border-bottom);
-      font-size: 0.78rem;
-      color: var(--primary-text);
-      font-weight: 500;
-    }
-
-    /* Remote Control Spotlight Banner */
-    .spotlight {
-      display: grid;
-      grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-      gap: 22px;
-      padding: 26px;
-      align-items: center;
-    }
-
-    .spotlight-list {
-      margin: 14px 0 0;
-      padding: 0;
-      list-style: none;
-      display: grid;
-      gap: 10px;
-    }
-
-    .spotlight-list li {
-      display: flex;
-      align-items: flex-start;
-      gap: 10px;
-      color: var(--secondary-text);
-      font-size: 0.93rem;
-    }
-
-    .spotlight-list strong { color: var(--primary-text); }
-
-    .check-icon {
-      width: 20px;
-      height: 20px;
-      color: var(--connected);
-      flex-shrink: 0;
-      margin-top: 2px;
-    }
-
-    .crypto-stack {
-      display: grid;
-      gap: 10px;
-    }
-
-    .crypto-step {
-      padding: 13px 15px;
-      border-radius: var(--radius-inner);
-      background: var(--card-elevated);
-      border: 1px solid var(--card-border-bottom);
-      display: flex;
-      align-items: flex-start;
-      gap: 12px;
-    }
-
-    .step-num {
-      width: 26px;
-      height: 26px;
-      border-radius: 8px;
-      background: var(--accent-soft);
-      color: var(--accent);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 0.8rem;
-      font-weight: 700;
-      flex-shrink: 0;
-    }
-
-    .crypto-step h4 {
-      margin: 0 0 3px;
-      font-size: 0.92rem;
-      color: var(--primary-text);
-    }
-
-    .crypto-step p {
-      margin: 0;
-      font-size: 0.82rem;
-      color: var(--secondary-text);
-    }
-
-    /* Architecture & Build Grid */
-    .split-2 {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 18px;
-    }
-
-    .arch-card {
-      padding: 22px;
-    }
-
-    .arch-box {
-      margin-top: 14px;
-      display: grid;
-      gap: 10px;
-    }
-
-    .arch-layer {
-      padding: 14px 16px;
-      border-radius: var(--radius-inner);
-      background: var(--card-elevated);
-      border: 1px solid var(--card-border-top);
-    }
-
-    .arch-layer-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 6px;
-      flex-wrap: wrap;
-    }
-
-    .arch-layer-title {
-      font-weight: 700;
-      font-size: 0.94rem;
-      color: var(--primary-text);
-      overflow-wrap: anywhere;
-    }
-
-    .arch-layer-desc {
-      margin: 0;
-      font-size: 0.84rem;
-      color: var(--secondary-text);
-      overflow-wrap: anywhere;
-    }
-
-    .arch-arrow {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-wrap: wrap;
-      text-align: center;
-      gap: 6px;
-      font-size: 0.78rem;
-      color: var(--muted-text);
-      overflow-wrap: anywhere;
-    }
-
-    /* Terminal Build Card */
-    .terminal-card {
-      padding: 22px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-
-    .terminal-wrap {
-      border-radius: var(--radius-inner);
-      background: var(--code-bg);
-      border: 1px solid var(--code-border);
-      overflow: hidden;
-      min-width: 0;
-      max-width: 100%;
-    }
-
-    .terminal-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 9px 14px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.10);
-      color: #9AC0E2;
-      font-size: 0.78rem;
-    }
-
-    .copy-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      min-height: 32px;
-      padding: 0 10px;
-      border-radius: 8px;
-      border: 1px solid rgba(186, 224, 255, 0.24);
-      background: rgba(255, 255, 255, 0.08);
-      color: #F0F7FF;
-      font-family: var(--font-sans);
-      font-size: 0.76rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .copy-btn:hover { background: rgba(56, 189, 248, 0.22); }
-
-    .terminal-code {
-      margin: 0;
-      padding: 14px 16px;
-      overflow-x: auto;
-      color: #E2F1FF;
-      font-family: var(--font-mono);
-      font-size: 0.82rem;
-      line-height: 1.65;
-    }
-
-    .terminal-code .cm { color: #7DA3C6; }
-
-    /* Deep-dive reading row */
-    .reading-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 14px;
-    }
-
-    .reading-card {
-      padding: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      color: var(--primary-text);
-      text-decoration: none;
-      transition: border-color 160ms ease, background-color 160ms ease;
-    }
-
-    .reading-card:hover {
-      border-color: var(--accent);
-      text-decoration: none;
-    }
-
-    .reading-card h3 {
-      margin: 0;
-      font-size: 0.98rem;
-      line-height: 1.35;
-    }
-
-    .reading-card p {
-      margin: 0;
-      font-size: 0.85rem;
-      color: var(--secondary-text);
-    }
-
-    .reading-link {
-      margin-top: auto;
-      padding-top: 6px;
-      font-size: 0.83rem;
-      font-weight: 600;
-      color: var(--accent);
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-
-    /* Footer */
-    .site-footer {
-      margin-top: 28px;
-      border-top: 1px solid var(--card-border-bottom);
-      padding: 32px 0 46px;
-      color: var(--secondary-text);
-      font-size: 0.86rem;
-    }
-
-    .footer-grid {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 20px;
-    }
-
-    .footer-links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 14px;
-    }
-
-    .footer-note {
-      margin: 14px 0 0;
-      font-size: 0.8rem;
-      color: var(--muted-text);
-    }
-
-    /* Showcase Theater & Official Downloads */
-    .showcase-card { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
-    .video-frame {
-      position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden;
-      background: #040D18; border: 1px solid var(--card-border-top); box-shadow: var(--shadow-hero);
-    }
-    .showcase-video { width: 100%; height: 100%; display: block; object-fit: cover; background: #040D18; }
-    .chapter-bar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-    .chapter-btn {
-      display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-height: 44px;
-      padding: 10px 13px; border-radius: var(--radius-inner); border: 1px solid var(--card-border-bottom);
-      background: var(--card-elevated); color: var(--secondary-text); font-family: var(--font-sans);
-      text-align: left; cursor: pointer; transition: border-color 160ms ease, background-color 160ms ease;
-    }
-    .chapter-btn strong { font-size: 0.86rem; color: var(--primary-text); line-height: 1.3; }
-    .chapter-btn .ch-time { font-size: 0.74rem; color: var(--accent); font-weight: 700; }
-    .chapter-btn[aria-pressed="true"], .chapter-btn:hover {
-      border-color: var(--accent); background: var(--accent-soft);
-    }
-    .showcase-foot {
-      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
-      gap: 10px; font-size: 0.82rem; color: var(--secondary-text);
-    }
-    .dl-card { padding: 22px; display: flex; flex-direction: column; gap: 14px; }
-    .dl-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-    .dl-actions .btn { min-height: 44px; }
-    .dl-meta { display: flex; flex-wrap: wrap; gap: 8px; }
-    .dl-pill {
-      display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: var(--radius-pill);
-      font-size: 0.76rem; font-weight: 600; background: var(--connected-soft); color: var(--connected);
-    }
-
-    /* Responsive Breakpoints */
-    @media (max-width: 980px) {
-      .chapter-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .hero-grid,
-      .spotlight,
-      .split-2 {
-        grid-template-columns: minmax(0, 1fr);
-      }
-
-      .bento-card,
-      .bento-card.span-7,
-      .bento-card.span-5,
-      .bento-card.span-4,
-      .bento-card.span-8 {
-        grid-column: span 12;
-      }
-
-      .reading-grid {
-        grid-template-columns: minmax(0, 1fr);
-      }
-
-      .nav-links {
-        display: none;
-      }
-    }
-
-    @media (max-width: 560px) {
-      .hero { padding: 28px 0 24px; }
-      .metric-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .nav-github span { display: none; }
-      .hero-cta-row .btn { width: 100%; }
-      .topo-tabs { grid-template-columns: 1fr; }
-      .spotlight { padding: 18px; }
-      .bento-card, .arch-card, .terminal-card, .showcase-card, .dl-card { padding: 16px; }
-      .chapter-bar { grid-template-columns: minmax(0, 1fr); }
-      .dl-actions .btn { width: 100%; }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      html { scroll-behavior: auto; }
-      *, *::before, *::after {
-        transition-duration: 0.01ms !important;
-        animation-duration: 0.01ms !important;
-      }
-    }
-  </style>
+  <link rel="stylesheet" href="site/font.css">
+  <link rel="stylesheet" href="site/menu.css">
+  <link rel="stylesheet" href="site/site.css">
 </head>
 <body>
-  <header class="site-header">
-    <div class="container nav-inner">
-      <a class="brand" href="#top" aria-label="轻舟 Qingzhou 首页">
-        <img src="icon/qingzhou-jinghai-blue.svg" alt="" width="34" height="34">
-        <span>轻舟 <span class="brand-sub">Qingzhou</span></span>
+  <header class="qz-header">
+    <div class="qz-header-inner">
+      <a class="qz-brand" href="#top" aria-label="轻舟 Qingzhou 首页">
+        <img src="icon/qingzhou-jinghai-blue.svg" alt="" width="30" height="30">
+        <span>轻舟 <span class="qz-brand-en">Qingzhou</span></span>
       </a>
-
-      <nav class="nav-links" aria-label="页面导航">
-        <a href="#showcase" data-zh="实机演示" data-en="Live Demo">实机演示</a>
-        <a href="#features" data-zh="核心亮点" data-en="Features">核心亮点</a>
-        <a href="#remote-control" data-zh="远程控 Mac" data-en="Remote Mac">远程控 Mac</a>
-        <a href="#download" data-zh="构建安装" data-en="Install">构建安装</a>
+      <nav class="qz-nav" data-ts-menu="导航" aria-label="页面导航">
+        <a href="#showcase" data-zh="实机演示" data-en="Demo">实机演示</a>
+        <a href="#selection" data-zh="测速选路" data-en="Selection">测速选路</a>
         <a href="#build" data-zh="源码构建" data-en="Build">源码构建</a>
-        <a href="PRIVACY.html" data-zh="隐私政策" data-en="Privacy">隐私政策</a>
+        <a href="docs.html" data-zh="文档" data-en="Docs">文档</a>
+        <a href="PRIVACY.html" data-zh="隐私" data-en="Privacy">隐私</a>
+        <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
       </nav>
-
-      <div class="nav-actions">
-        <button id="langToggle" class="icon-btn" type="button" aria-label="切换中文或英文">EN</button>
-        <button id="themeToggle" class="icon-btn" type="button" aria-label="切换浅色或深色主题" aria-pressed="false">
+      <div class="qz-tools">
+        <button id="langToggle" class="qz-tool-btn" type="button" aria-label="Switch to English">EN</button>
+        <button id="themeToggle" class="qz-tool-btn" type="button" aria-label="切换到浅色主题" aria-pressed="false">
           <svg id="themeIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="4"></circle>
             <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
           </svg>
         </button>
-        <a class="btn btn-primary nav-github" href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55 0-.27-.01-1.17-.02-2.12-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11.02 11.02 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14 0 1.54-.01 2.78-.01 3.16 0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"></path>
-          </svg>
-          <span>GitHub</span>
-        </a>
       </div>
     </div>
   </header>
 
   <main id="top">
-    <!-- Hero + Interactive Jinghai Console -->
-    <section class="hero">
-      <div class="container hero-grid">
-        <div>
-          <div class="eyebrow">
-            <span class="eyebrow-dot" aria-hidden="true"></span>
-            <span data-zh="iOS 17+ &amp; macOS 14+ 原生 Swift 6 · MIT 开源" data-en="Native iOS 17+ &amp; macOS 14+ · Swift 6 · MIT Open Source">iOS 17+ &amp; macOS 14+ 原生 Swift 6 · MIT 开源</span>
-          </div>
-          <h1>
-            <span data-zh="轻舟已过万重山，" data-en="Built to get the most out of ">轻舟已过万重山，</span><br>
-            <span class="hero-gradient-word" data-zh="把你自己的节点用到极致" data-en="your own proxy nodes">把你自己的节点用到极致</span>
-          </h1>
-          <p class="hero-lead" data-zh="导入订阅或分享链接即可启航。静海玻璃原生界面、实时流量 DAG 拓扑、经代理延迟四维择优与手机遥控 Mac，让连接更快、更稳、更顺手。" data-en="Import your subscription or node links and set sail — combining Jinghai Glass UI, live traffic DAG topology, proxied-latency 4D scoring, and encrypted iPhone-to-Mac control.">导入订阅或分享链接即可启航。静海玻璃原生界面、实时流量 DAG 拓扑、经代理延迟四维择优与手机遥控 Mac，让连接更快、更稳、更顺手。</p>
+    <!-- 1. Opening (viewport): offer + single short paragraph + primary CTA + ONE interactive instrument -->
+    <section class="wrap qz-opening">
+      <div class="qz-opening-head">
+        <h1 class="qz-opening-title">
+          <span data-zh="轻舟已过万重山，" data-en="Built for ">轻舟已过万重山，</span><span class="qz-accent-phrase" data-zh="把你的节点用到极致" data-en="your own proxy nodes">把你的节点用到极致</span>
+        </h1>
+        <p class="lead-copy" data-zh="原生 Swift 6 编写的 iOS 17+ 与 macOS 14+ 客户端。导入你的订阅或节点链接，在实时波形、流量拓扑与经代理测速里看清每一条连接。" data-en="Native Swift 6 client for iOS 17+ and macOS 14+. Import your subscriptions or node links to inspect throughput, routing topology, and real proxied latency.">原生 Swift 6 编写的 iOS 17+ 与 macOS 14+ 客户端。导入你的订阅或节点链接，在实时波形、流量拓扑与经代理测速里看清每一条连接。</p>
+        <div class="qz-opening-actions">
+          <a class="ts-button" href="#build" data-zh="源码构建与安装" data-en="Build &amp; Install">源码构建与安装</a>
+          <a class="text-link" href="#showcase" data-zh="观看双端演示" data-en="Watch Dual-OS Demo">观看双端演示</a>
+        </div>
+      </div>
 
-          <div class="hero-cta-row">
-            <a class="btn btn-primary" href="#download">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
-              <span data-zh="源码构建与安装" data-en="Build &amp; Install">源码构建与安装</span>
-            </a>
-            <a class="btn btn-secondary" href="#showcase">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
-              <span data-zh="观看双端演示" data-en="Watch Dual-OS Demo">观看双端演示</span>
-            </a>
-            <a class="btn btn-secondary" href="#build">
-              <span data-zh="源码构建" data-en="Build from Source">源码构建</span>
-            </a>
+      <aside class="qz-instrument" aria-label="轻舟实时波形与拓扑交互演示">
+        <div class="qz-inst-bar">
+          <div class="qz-inst-id">
+            <img src="icon/qingzhou-jinghai-blue.svg" alt="" width="42" height="42">
+            <div>
+              <div class="qz-inst-state" data-zh="VPN 已连接 · 规则分流" data-en="VPN Connected · Rule Mode">VPN 已连接 · 规则分流</div>
+              <div class="qz-inst-node mono">Singapore 03 · VLESS REALITY · 0.5x</div>
+            </div>
+          </div>
+          <div class="qz-inst-metrics">
+            <span><strong class="mono">38 ms</strong> <span data-zh="经代理延迟" data-en="Proxied RTT">经代理延迟</span></span>
+            <span><strong class="mono">24.6 / 50 MB</strong> <span data-zh="扩展内存" data-en="Tunnel RAM">扩展内存</span></span>
+          </div>
+        </div>
+
+        <div class="qz-inst-grid">
+          <div class="qz-inst-pane">
+            <div class="qz-pane-top">
+              <span data-zh="轻舟踏浪实时波形" data-en="Live Throughput Waveform">轻舟踏浪实时波形</span>
+              <div class="qz-wave-rates mono">
+                <span class="qz-rate-down" id="downRate">↓ 14.8 MB/s</span>
+                <span class="qz-rate-up" id="upRate">↑ 2.3 MB/s</span>
+                <button id="waveToggle" class="qz-wave-ctl" type="button" aria-pressed="false" data-zh="暂停" data-en="Pause">暂停</button>
+              </div>
+            </div>
+            <canvas id="waveCanvas" width="600" height="112" role="img" aria-label="上下行流量波形与踏浪小舟演示"></canvas>
+            <div class="qz-inst-meta mono">
+              <span><span data-zh="直连" data-en="Direct">直连</span>: <strong>223.5.5.5</strong></span>
+              <span><span data-zh="出口" data-en="Exit">出口</span>: <strong>SG · AS13335</strong></span>
+            </div>
           </div>
 
-          <div class="metric-strip" aria-label="核心工程指标">
-            <div class="metric-cell">
-              <span class="metric-val mono">&lt; 1.0 s</span>
-              <span class="metric-lbl" data-zh="主程序冷启动" data-en="App Cold Start">主程序冷启动</span>
+          <div class="qz-inst-pane">
+            <div class="qz-topo-tabs" role="tablist" aria-label="流量拓扑切换">
+              <button class="qz-topo-tab" type="button" role="tab" id="tab-rule" aria-selected="true" aria-controls="topo-panel" data-mode="rule" data-zh="规则分流" data-en="Rule DAG">规则分流</button>
+              <button class="qz-topo-tab" type="button" role="tab" id="tab-split" aria-selected="false" aria-controls="topo-panel" data-mode="split" data-zh="双出口多跳" data-en="Multi-Hop">双出口多跳</button>
+              <button class="qz-topo-tab" type="button" role="tab" id="tab-remote" aria-selected="false" aria-controls="topo-panel" data-mode="remote" data-zh="手机控 Mac" data-en="Remote Mac">手机控 Mac</button>
             </div>
-            <div class="metric-cell">
-              <span class="metric-val mono">7 Protocols</span>
-              <span class="metric-lbl" data-zh="含 REALITY / Hysteria2 / WG" data-en="REALITY / Hysteria2 / WG">含 REALITY / Hysteria2 / WG</span>
-            </div>
-            <div class="metric-cell">
-              <span class="metric-val mono">1,487+</span>
-              <span class="metric-lbl" data-zh="自动化测试" data-en="Automated Tests">自动化测试</span>
+            <div id="topo-panel" role="tabpanel" aria-labelledby="tab-rule">
+              <svg id="topoSvg" class="qz-topo-svg" viewBox="0 0 520 156" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="轻舟流量拓扑示意图"></svg>
+              <p id="topoCaption" class="qz-topo-caption"></p>
             </div>
           </div>
         </div>
 
-        <!-- Interactive Jinghai Console Preview -->
-        <aside class="console-shell" aria-label="轻舟实时可观测与拓扑交互演示">
-          <div class="console-top">
-            <div class="console-status">
-              <img class="console-emblem" src="icon/qingzhou-jinghai-blue.svg" alt="" width="44" height="44">
-              <div>
-                <div class="console-title">
-                  <span data-zh="VPN 已连接" data-en="VPN Connected">VPN 已连接</span>
-                  <span class="status-pill"><span class="status-pill-dot" aria-hidden="true"></span><span data-zh="规则分流" data-en="Rule Mode">规则分流</span></span>
-                </div>
-                <div class="console-subtitle mono">Singapore 03 · VLESS REALITY · 0.5x</div>
-              </div>
-            </div>
-            <div class="console-rtt">
-              <strong class="mono">38 ms</strong>
-              <span data-zh="经代理延迟" data-en="Proxied RTT">经代理延迟</span>
-            </div>
-          </div>
+        <p class="qz-sample-note" data-zh="以上为交互演示数据；实机运行状态见下方视频。" data-en="Interactive sample telemetry. See the real dual-platform recording below.">以上为交互演示数据；实机运行状态见下方视频。</p>
+      </aside>
+    </section>
 
-          <div class="wave-box">
-            <div class="wave-header">
-              <span data-zh="轻舟踏浪实时波形（60fps）" data-en="Live Throughput Waveform (60fps)">轻舟踏浪实时波形（60fps）</span>
-              <div class="wave-rates mono">
-                <span class="rate-down" id="downRate">↓ 14.8 MB/s</span>
-                <span class="rate-up" id="upRate">↑ 2.3 MB/s</span>
-              </div>
-            </div>
-            <canvas id="waveCanvas" width="520" height="88" role="img" aria-label="轻舟实时上下行流量波形与踏浪小舟动效"></canvas>
-          </div>
-
-          <div class="ip-bar mono">
-            <span><span data-zh="本地直连" data-en="Direct">本地直连</span>: <strong>223.5.5.5 · Direct</strong></span>
-            <span><span data-zh="代理出口" data-en="Proxy">代理出口</span>: <strong>SG · AS13335</strong></span>
-            <span><span data-zh="扩展内存" data-en="NE Mem">扩展内存</span>: <strong>24.6 / 50 MB</strong></span>
-          </div>
-
-          <div class="topo-tabs" role="tablist" aria-label="轻舟流量与控制拓扑视图">
-            <button class="topo-tab" type="button" role="tab" id="tab-rule" aria-selected="true" aria-controls="topo-panel" data-mode="rule" data-zh="规则分流 DAG" data-en="Rule DAG">规则分流 DAG</button>
-            <button class="topo-tab" type="button" role="tab" id="tab-split" aria-selected="false" aria-controls="topo-panel" data-mode="split" data-zh="macOS 双出口多跳" data-en="Multi-Hop">macOS 双出口多跳</button>
-            <button class="topo-tab" type="button" role="tab" id="tab-remote" aria-selected="false" aria-controls="topo-panel" data-mode="remote" data-zh="手机遥控 Mac" data-en="Remote Mac">手机遥控 Mac</button>
-          </div>
-
-          <div class="topo-stage" id="topo-panel" role="tabpanel" aria-labelledby="tab-rule">
-            <svg id="topoSvg" class="topo-svg" viewBox="0 0 520 154" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="轻舟流量拓扑图"></svg>
-            <p id="topoCaption" class="topo-caption"></p>
-          </div>
-        </aside>
+    <!-- 2. Offset Editorial Decision & Engineering Baseline -->
+    <section class="qz-band">
+      <div class="wrap qz-offset-grid">
+        <div class="qz-offset-head">
+          <h2 class="section-heading" data-zh="前台毫秒级启动，重活交给独立系统隧道扩展" data-en="Instant app launches while the tunnel stays in its own system extension">前台毫秒级启动，重活交给独立系统隧道扩展</h2>
+        </div>
+        <div class="qz-offset-body">
+          <p class="section-sub" data-zh="主界面与 85 MB Go 内核彻底隔离，不拖慢冷启动；节点解析、订阅刷新、打分决策与日志脱敏全部由纯 Swift 模块完成，可独立测试与审查。" data-en="The UI app stays strictly separated from the 85 MB Go runtime. Protocol parsing, subscription refresh, scoring, and log redaction all live in pure Swift modules.">主界面与 85 MB Go 内核彻底隔离，不拖慢冷启动；节点解析、订阅刷新、打分决策与日志脱敏全部由纯 Swift 模块完成，可独立测试与审查。</p>
+          <ul class="qz-baseline-list">
+            <li>
+              <span class="qz-baseline-val">&lt; 1.0 s</span>
+              <span class="qz-baseline-lbl" data-zh="主程序冷启动" data-en="App cold start">主程序冷启动</span>
+            </li>
+            <li>
+              <span class="qz-baseline-val" data-zh="7 种" data-en="7">7 种</span>
+              <span class="qz-baseline-lbl" data-zh="原生支持协议（含 REALITY / Hysteria2 / WG）" data-en="Native protocols (REALITY / Hysteria2 / WG)">原生支持协议（含 REALITY / Hysteria2 / WG）</span>
+            </li>
+            <li>
+              <span class="qz-baseline-val">1,487+</span>
+              <span class="qz-baseline-lbl" data-zh="自动化测试与本地端到端用例" data-en="Automated unit &amp; E2E tests">自动化测试与本地端到端用例</span>
+            </li>
+          </ul>
+        </div>
       </div>
     </section>
 
-    <!-- Dual-Platform Native Core-Interaction Video Showcase -->
-    <section class="section" id="showcase">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <span class="section-kicker" data-zh="DUAL-PLATFORM INTERACTION SHOWCASE" data-en="DUAL-PLATFORM INTERACTION SHOWCASE">DUAL-PLATFORM INTERACTION SHOWCASE</span>
-            <h2 class="section-title" data-zh="macOS &amp; iOS 双端原生核心交互实录" data-en="Native macOS &amp; iOS Core-Interaction Showcase">macOS &amp; iOS 双端原生核心交互实录</h2>
-            <p class="section-desc" data-zh="一镜看全双端一键启航、60fps 轻舟踏浪波形、实时流量 DAG、经代理四维打分「为什么选它」、macOS 双出口多跳与手机加密遥控 Mac 一键救网。" data-en="See dual-platform one-tap launch, 60fps sailboat waveform, live routing DAG, 4D proxied-latency scoring, macOS split-exit multi-hop, and E2EE iPhone-to-Mac live rescue.">一镜看全双端一键启航、60fps 轻舟踏浪波形、实时流量 DAG、经代理四维打分「为什么选它」、macOS 双出口多跳与手机加密遥控 Mac 一键救网。</p>
-          </div>
-        </div>
-
-        <div class="glass-card showcase-card">
-          <div class="video-frame">
-            <video id="showcaseVideo" class="showcase-video" controls playsinline muted loop preload="metadata" poster="assets/qingzhou-dual-showcase-poster.jpg">
+    <!-- 3. Dual-OS Live Demo Film with synced timeline -->
+    <section class="qz-band" id="showcase">
+      <div class="wrap">
+        <div class="qz-film-grid">
+          <div class="qz-video-frame">
+            <video id="showcaseVideo" controls playsinline muted loop preload="metadata" poster="assets/qingzhou-dual-showcase-poster.jpg">
               <source src="assets/qingzhou-dual-showcase.mp4" type="video/mp4">
             </video>
           </div>
-
-          <div class="chapter-bar" role="group" aria-label="双端交互演示章节跳转">
-            <button class="chapter-btn" type="button" data-seek="0" aria-pressed="true">
-              <span class="ch-time mono">00:00</span>
-              <strong data-zh="双端启航与实时流量 DAG" data-en="Dual Launch &amp; Live DAG">双端启航与实时流量 DAG</strong>
-            </button>
-            <button class="chapter-btn" type="button" data-seek="6" aria-pressed="false">
-              <span class="ch-time mono">00:06</span>
-              <strong data-zh="经代理测速与「为什么选它」" data-en="Proxied Latency &amp; 4D Score">经代理测速与「为什么选它」</strong>
-            </button>
-            <button class="chapter-btn" type="button" data-seek="12" aria-pressed="false">
-              <span class="ch-time mono">00:12</span>
-              <strong data-zh="macOS 多跳分流 + iOS 加规则" data-en="Multi-Hop + iOS 1-Tap Rule">macOS 多跳分流 + iOS 加规则</strong>
-            </button>
-            <button class="chapter-btn" type="button" data-seek="18" aria-pressed="false">
-              <span class="ch-time mono">00:18</span>
-              <strong data-zh="手机加密遥控 Mac 一键救网" data-en="E2EE Remote Mac Rescue">手机加密遥控 Mac 一键救网</strong>
-            </button>
-          </div>
-
-          <div class="showcase-foot">
-            <span data-zh="macOS 与 iOS 双端核心交互演示 · 1080p" data-en="macOS &amp; iOS core interactions · 1080p">macOS 与 iOS 双端核心交互演示 · 1080p</span>
-            <a href="assets/qingzhou-dual-showcase.mp4" download="qingzhou-dual-showcase.mp4" data-zh="下载 1080p MP4 视频" data-en="Download 1080p MP4">下载 1080p MP4 视频</a>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 8-Pillar Bento Features Grid -->
-    <section class="section" id="features">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <span class="section-kicker" data-zh="COMPLETE FEATURE MATRIX" data-en="COMPLETE FEATURE MATRIX">COMPLETE FEATURE MATRIX</span>
-            <h2 class="section-title" data-zh="全栈 8 大核心特性与工程亮点" data-en="8 Core Pillars &amp; Engineering Highlights">全栈 8 大核心特性与工程亮点</h2>
-            <p class="section-desc" data-zh="围绕测速选路、分流可观测与双端协同打造的核心体验。" data-en="Built around accurate node selection, transparent routing, and dual-device synergy.">围绕测速选路、分流可观测与双端协同打造的核心体验。</p>
-          </div>
-        </div>
-
-        <div class="bento-grid">
-          <!-- 1. Observability & Jinghai Glass -->
-          <article class="glass-card bento-card span-7">
-            <div class="card-header">
-              <div class="card-title-wrap">
-                <span class="icon-badge" aria-hidden="true">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
-                </span>
-                <h3 class="card-title" data-zh="静海玻璃双端 UI 与实时流量 DAG 可观测" data-en="Jinghai Glass UI & Live Traffic DAG">静海玻璃双端 UI 与实时流量 DAG 可观测</h3>
-              </div>
-              <span class="tag-pill">SwiftUI · 60fps</span>
+          <div class="qz-film-aside">
+            <div>
+              <h2 class="section-heading" style="font-size: clamp(1.5rem, 2.5vw, 2.1rem); margin-bottom: 0.7rem;" data-zh="macOS 与 iOS 双端实机录屏" data-en="Dual-OS Core Interaction Recording">macOS 与 iOS 双端实机录屏</h2>
+              <p class="section-sub" data-zh="选择下方时间点直达对应画面，1080p 原片可直接下载。" data-en="Jump straight to any interaction chapter, or download the 1080p MP4.">选择下方时间点直达对应画面，1080p 原片可直接下载。</p>
             </div>
-            <p class="card-body" data-zh="60fps 实时上下行波形、交互式流量路径图、直连与代理双公网 IP 对照、实时连接筛选与月度域名流量排行，支持长按或右键一键添加规则。" data-en="60fps throughput waveform, interactive live traffic DAG, dual public IP display, connection inspector, and monthly domain rankings with one-tap rule creation.">60fps 实时上下行波形、交互式流量路径图、直连与代理双公网 IP 对照、实时连接筛选与月度域名流量排行，支持长按或右键一键添加规则。</p>
-            <div class="chip-list">
-              <span class="chip">TrafficDAGView</span>
-              <span class="chip" data-zh="月度域名排行" data-en="Monthly Domain Ledger">月度域名排行</span>
-              <span class="chip" data-zh="减弱动态效果适配" data-en="Reduce Motion">减弱动态效果适配</span>
-              <span class="chip">Dynamic Type</span>
-            </div>
-          </article>
-
-          <!-- 2. Smart 4D Scoring & Zero-Drop -->
-          <article class="glass-card bento-card span-5">
-            <div class="card-header">
-              <div class="card-title-wrap">
-                <span class="icon-badge gold" aria-hidden="true">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                </span>
-                <h3 class="card-title" data-zh="经代理延迟终裁 · 四维择优与零断流热切" data-en="Proxied-Latency 4D Scoring & Hot Switch">经代理延迟终裁 · 四维择优与零断流热切</h3>
-              </div>
-              <span class="tag-pill gold" data-zh="零耗流带宽" data-en="Zero-Waste">零耗流带宽</span>
-            </div>
-            <p class="card-body" data-zh="隧道内真实走通代理链路测量端到端延迟，综合延迟、稳定性、峰值带宽与倍率四维评分展示「为什么选它」，支持运行中零断流热切节点。" data-en="Measures real end-to-end proxied latency inside the tunnel and scores across latency, stability, observed bandwidth, and multiplier with seamless hot-switching.">隧道内真实走通代理链路测量端到端延迟，综合延迟、稳定性、峰值带宽与倍率四维评分展示「为什么选它」，支持运行中零断流热切节点。</p>
-            <div class="chip-list">
-              <span class="chip" data-zh="三档择优预设" data-en="3 Scoring Presets">三档择优预设</span>
-              <span class="chip" data-zh="黏性防抖" data-en="Hysteresis">黏性防抖</span>
-              <span class="chip" data-zh="心跳死链告警" data-en="Failover Alert">心跳死链告警</span>
-            </div>
-          </article>
-
-          <!-- 3. 7-Protocol Matrix -->
-          <article class="glass-card bento-card span-5">
-            <div class="card-header">
-              <div class="card-title-wrap">
-                <span class="icon-badge" aria-hidden="true">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="6" rx="2"></rect><rect x="2" y="15" width="20" height="6" rx="2"></rect><line x1="6" y1="6" x2="6.01" y2="6"></line><line x1="6" y1="18" x2="6.01" y2="18"></line></svg>
-                </span>
-                <h3 class="card-title" data-zh="7 大协议矩阵与无损订阅生态" data-en="7-Protocol Matrix & Subscriptions">7 大协议矩阵与无损订阅生态</h3>
-              </div>
-              <span class="tag-pill new">+ WireGuard</span>
-            </div>
-            <p class="card-body" data-zh="纯 Swift 解析转换全栈协议，支持标准 Base64、SIP008、Clash / Mihomo YAML、二维码与剪贴板导入；多 User-Agent 自动协商、倍率标签识别与指纹保活，刷新订阅不丢测速记录。" data-en="Pure-Swift parsers and converters for 7 protocols with Base64, SIP008, Clash/Mihomo YAML, QR, and clipboard import. Multi-UA negotiation and stable node identity fingerprints preserve measurements across refreshes.">纯 Swift 解析转换全栈协议，支持标准 Base64、SIP008、Clash / Mihomo YAML、二维码与剪贴板导入；多 User-Agent 自动协商、倍率标签识别与指纹保活，刷新订阅不丢测速记录。</p>
-            <div class="chip-list mono">
-              <span class="chip">VLESS REALITY</span>
-              <span class="chip">VMess</span>
-              <span class="chip">Trojan</span>
-              <span class="chip">Shadowsocks</span>
-              <span class="chip">Hysteria2 mport</span>
-              <span class="chip">WireGuard</span>
-              <span class="chip">SOCKS5</span>
-            </div>
-          </article>
-
-          <!-- 4. Routing, Dual-Stack FakeDNS & Smart QUIC -->
-          <article class="glass-card bento-card span-7">
-            <div class="card-header">
-              <div class="card-title-wrap">
-                <span class="icon-badge" aria-hidden="true">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
-                </span>
-                <h3 class="card-title" data-zh="精细化规则引擎 · 双栈 FakeDNS 与智能 QUIC" data-en="Smart Routing, Dual-Stack FakeDNS & QUIC">精细化规则引擎 · 双栈 FakeDNS 与智能 QUIC</h3>
-              </div>
-              <span class="tag-pill" data-zh="含无节点直连" data-en="Node-Free Direct">含无节点直连</span>
-            </div>
-            <p class="card-body" data-zh="支持规则分流、全局代理与无节点直连模式；内置国内域名与追踪器规则并可一键更新完整 Geo 库，配合双栈 FakeDNS 与三档 QUIC 策略兼顾速度与稳定。" data-en="Rule, Global, and Direct modes with built-in Geo rules, dual-stack FakeDNS, and 3-tier QUIC policy balancing Hysteria2 HTTP/3 speed and TCP stability.">支持规则分流、全局代理与无节点直连模式；内置国内域名与追踪器规则并可一键更新完整 Geo 库，配合双栈 FakeDNS 与三档 QUIC 策略兼顾速度与稳定。</p>
-            <div class="chip-list">
-              <span class="chip">DOMAIN / CIDR / GEOIP / GEOSITE</span>
-              <span class="chip" data-zh="远程规则集自动更新" data-en="Remote Rulesets">远程规则集自动更新</span>
-              <span class="chip" data-zh="纯 IPv6 DoH 探测" data-en="IPv6-Only DoH Probe">纯 IPv6 DoH 探测</span>
-            </div>
-          </article>
-
-          <!-- 5. macOS Dual-Exit Multi-Hop & PF Guard -->
-          <article class="glass-card bento-card span-6">
-            <div class="card-header">
-              <div class="card-title-wrap">
-                <span class="icon-badge gold" aria-hidden="true">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-                </span>
-                <h3 class="card-title" data-zh="macOS 双出口多跳分流与 pf 内核级断网开关" data-en="macOS Multi-Hop Split Exit & PF Kill-Switch">macOS 双出口多跳分流与 pf 内核级断网开关</h3>
-              </div>
-              <span class="tag-pill gold">macOS Pro</span>
-            </div>
-            <p class="card-body" data-zh="国内流量直连，海外流量经「高速跳板 → 固定独享出口」链式转发；支持随出口自动切换系统时区、指定 App 启动自动连入及可选 pf 防火墙守护。" data-en="Routes domestic traffic direct and overseas traffic through Hop → Fixed Exit chains, with exit timezone sync, app-launch auto-connect, and optional pf firewall guard.">国内流量直连，海外流量经「高速跳板 → 固定独享出口」链式转发；支持随出口自动切换系统时区、指定 App 启动自动连入及可选 pf 防火墙守护。</p>
-            <div class="chip-list">
-              <span class="chip">SplitExitPlan</span>
-              <span class="chip">pf Fail-Closed</span>
-              <span class="chip" data-zh="出口时区跟随" data-en="Exit Timezone Sync">出口时区跟随</span>
-              <span class="chip" data-zh="指定 App 自动连" data-en="App Launch Trigger">指定 App 自动连</span>
-            </div>
-          </article>
-
-          <!-- 6. Apple Ecosystem & 4-Language Polish -->
-          <article class="glass-card bento-card span-6">
-            <div class="card-header">
-              <div class="card-title-wrap">
-                <span class="icon-badge green" aria-hidden="true">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect></svg>
-                </span>
-                <h3 class="card-title" data-zh="Apple 全生态融入 · 四语 100% 校验" data-en="Deep Apple Ecosystem & 4-Language L10n">Apple 全生态融入 · 四语 100% 校验</h3>
-              </div>
-              <span class="tag-pill new">Widget · Siri</span>
-            </div>
-            <p class="card-body" data-zh="覆盖主屏、锁屏、iOS 18 控制中心与 macOS 通知中心小组件，支持灵动岛实时活动、Siri 快捷指令、专注模式联动与定时关闭，完整适配简繁中、英、日四语。" data-en="Home Screen, Lock Screen, iOS 18 Control Center, and macOS Notification Center widgets, plus Dynamic Island Live Activities, Siri Shortcuts, Focus Filters, auto-stop timers, and 4 languages.">覆盖主屏、锁屏、iOS 18 控制中心与 macOS 通知中心小组件，支持灵动岛实时活动、Siri 快捷指令、专注模式联动与定时关闭，完整适配简繁中、英、日四语。</p>
-            <div class="chip-list">
-              <span class="chip">WidgetKit</span>
-              <span class="chip">Live Activity</span>
-              <span class="chip">App Intents / Focus</span>
-              <span class="chip">简 / 繁 / EN / 日本語</span>
-            </div>
-          </article>
-
-          <!-- 7. Personal iCloud Sync & Local Storage -->
-          <article class="glass-card bento-card span-12" style="grid-column: span 12;">
-            <div class="card-header">
-              <div class="card-title-wrap">
-                <span class="icon-badge green" aria-hidden="true">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-                </span>
-                <h3 class="card-title" data-zh="个人 iCloud 配置同步与本地数据边界" data-en="Personal iCloud Config Sync &amp; Local Storage">个人 iCloud 配置同步与本地数据边界</h3>
-              </div>
-              <span class="tag-pill new">iCloud Drive</span>
-            </div>
-            <p class="card-body" data-zh="流量统计与访问诊断仅保存在本机。订阅与分流规则可选同步至个人 iCloud Drive（自动保留最近 5 份历史版本支持一键回滚），导出日志时自动脱敏节点凭据。" data-en="Traffic stats and diagnostics stay strictly on your device. Subscriptions and routing rules optionally sync to your personal iCloud Drive with 5 rolling snapshots, and exported logs redact credentials automatically.">流量统计与访问诊断仅保存在本机。订阅与分流规则可选同步至个人 iCloud Drive（自动保留最近 5 份历史版本支持一键回滚），导出日志时自动脱敏节点凭据。</p>
-            <div class="chip-list">
-              <span class="chip" data-zh="iCloud 五版本回滚" data-en="iCloud 5 Snapshots">iCloud 五版本回滚</span>
-              <span class="chip" data-zh="日志自动脱敏" data-en="Auto Log Redaction">日志自动脱敏</span>
-              <span class="chip">PrivacyInfo.xcprivacy</span>
-            </div>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- Spotlight: E2EE Remote Control Mac -->
-    <section class="section" id="remote-control">
-      <div class="container">
-        <div class="glass-card spotlight">
-          <div>
-            <span class="section-kicker" data-zh="NEW · ZERO-RELAY E2EE REMOTE CONTROL" data-en="NEW · ZERO-RELAY E2EE REMOTE CONTROL">NEW · ZERO-RELAY E2EE REMOTE CONTROL</span>
-            <h2 class="section-title" data-zh="手机端到端加密遥控 Mac，断网也能一键救回" data-en="End-to-End Encrypted Mac Control & Off-LAN Rescue">手机端到端加密遥控 Mac，断网也能一键救回</h2>
-            <p class="section-desc" data-zh="家里同 Wi-Fi 秒连，出门在外 5G + Tailscale 跨网直连。即便 Mac 切错失效节点导致代理卡死，仍可在手机上远程触发「一键择优救网」自动切回健康线路。" data-en="Instant LAN connection over Wi-Fi and direct off-LAN reachability via Tailscale over 5G. Even when your Mac is stuck on a dead proxy node, tap One-Tap Auto-Select Rescue from iPhone to restore connectivity.">家里同 Wi-Fi 秒连，出门在外 5G + Tailscale 跨网直连。即便 Mac 切错失效节点导致代理卡死，仍可在手机上远程触发「一键择优救网」自动切回健康线路。</p>
-
-            <ul class="spotlight-list">
-              <li>
-                <svg class="check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                <span><strong data-zh="局域网与跨网双通道直连" data-en="LAN &amp; Off-LAN Direct">局域网与跨网双通道直连</strong>：<span data-zh="同 Wi-Fi 通过 Bonjour 自动发现直连物理网卡，异地通过自有 Tailscale 地址跨网直连。" data-en="Discovers your Mac automatically via Bonjour over Wi-Fi, or connects directly across networks via your own Tailscale IP.">同 Wi-Fi 通过 Bonjour 自动发现直连物理网卡，异地通过自有 Tailscale 地址跨网直连。</span></span>
-              </li>
-              <li>
-                <svg class="check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                <span><strong data-zh="代理异常不失联" data-en="Always-Reachable Rescue">代理异常不失联</strong>：<span data-zh="TUN 层自动豁免局域网与 Tailscale 网段，Mac 节点卡死时仍可从手机远程一键择优恢复连接。" data-en="Keeps LAN and Tailscale subnets reachable outside TUN so you can trigger one-tap node rescue even when a proxy fails.">TUN 层自动豁免局域网与 Tailscale 网段，Mac 节点卡死时仍可从手机远程一键择优恢复连接。</span></span>
-              </li>
-              <li>
-                <svg class="check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                <span><strong data-zh="端到端加密控制" data-en="End-to-End Encrypted">端到端加密控制</strong>：<span data-zh="扫码完成 256-bit 密钥配对，控制通道全程 ChaCha20-Poly1305 加密，仅同步节点名称与运行状态。" data-en="Pairs via QR with a 256-bit secret and encrypts every frame with ChaCha20-Poly1305, syncing only node names and status.">扫码完成 256-bit 密钥配对，控制通道全程 ChaCha20-Poly1305 加密，仅同步节点名称与运行状态。</span></span>
-              </li>
-            </ul>
-          </div>
-
-          <div class="crypto-stack" aria-label="端到端加密握手链路">
-            <div class="crypto-step">
-              <span class="step-num mono">01</span>
-              <div>
-                <h4 data-zh="扫码交换 256-bit 预共享密钥" data-en="QR Exchange of 256-bit Pre-Shared Key">扫码交换 256-bit 预共享密钥</h4>
-                <p class="mono">qingzhou-remote://pair · SecRandom 32B</p>
-              </div>
-            </div>
-            <div class="crypto-step">
-              <span class="step-num mono">02</span>
-              <div>
-                <h4 data-zh="双向认证 + 前向安全临时密钥协商" data-en="Mutual Auth + Forward-Secret Ephemeral DH">双向认证 + 前向安全临时密钥协商</h4>
-                <p class="mono">X25519 + HMAC-SHA256 + HKDF-SHA256</p>
-              </div>
-            </div>
-            <div class="crypto-step">
-              <span class="step-num mono">03</span>
-              <div>
-                <h4 data-zh="逐帧 AEAD 认证加密与单调防重放" data-en="Per-Frame AEAD &amp; Monotonic Nonce">逐帧 AEAD 认证加密与单调防重放</h4>
-                <p class="mono">ChaCha20-Poly1305 · UInt64 Counter</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Dual-Platform Source Build & Local Signing Section -->
-    <section class="section" id="download">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <span class="section-kicker" data-zh="OPEN SOURCE · LOCAL SIGNING" data-en="OPEN SOURCE · LOCAL SIGNING">OPEN SOURCE · LOCAL SIGNING</span>
-            <h2 class="section-title" data-zh="双端源码构建与本地签名安装" data-en="Dual-Platform Source Build &amp; Local Signing">双端源码构建与本地签名安装</h2>
-            <p class="section-desc" data-zh="纯开源代码分发：配置你自己的 Apple Developer 团队标识后，即可在本地为 macOS 与 iOS 真机编译签名并启用系统网络隧道扩展。" data-en="Distributed as MIT open-source code: add your own Apple Developer Team ID in the gitignored local xcconfig to build and sign for macOS and iOS devices.">纯开源代码分发：配置你自己的 Apple Developer 团队标识后，即可在本地为 macOS 与 iOS 真机编译签名并启用系统网络隧道扩展。</p>
-          </div>
-          <span class="tag-pill new mono">MIT · Swift 6.0</span>
-        </div>
-
-        <div class="split-2">
-          <article class="glass-card dl-card">
-            <div class="card-header">
-              <div class="card-title-wrap">
-                <span class="icon-badge" aria-hidden="true">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
-                </span>
-                <div>
-                  <h3 class="card-title" data-zh="macOS 14+ 本地编译安装" data-en="macOS 14+ Local Build &amp; Install">macOS 14+ 本地编译安装</h3>
-                  <p class="card-desc" data-zh="支持 Apple Silicon 与 macOS 14+（含 NetworkExtension 隧道与通知中心小组件）" data-en="For macOS 14+ with signed NetworkExtension tunnel &amp; Notification Center Widget">支持 Apple Silicon 与 macOS 14+（含 NetworkExtension 隧道与通知中心小组件）</p>
-                </div>
-              </div>
-            </div>
-
-            <div class="dl-meta">
-              <span class="dl-pill" data-zh="Swift 6 原生" data-en="Native Swift 6">Swift 6 原生</span>
-              <span class="dl-pill" data-zh="本地签名隔离" data-en="Local xcconfig Signing">本地签名隔离</span>
-              <span class="dl-pill" data-zh="一键替换与自动回滚" data-en="Atomic Install &amp; Rollback">一键替换与自动回滚</span>
-            </div>
-
-            <div class="dl-actions">
-              <a class="btn btn-primary" href="#build">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
-                <span data-zh="查看三步构建命令" data-en="View 3-Step Build Guide">查看三步构建命令</span>
-              </a>
-              <a class="btn btn-secondary" href="https://github.com/qingzhou-app/qingzhou/blob/main/docs/BUILD.md" target="_blank" rel="noopener noreferrer">
-                <span data-zh="详细编译与签名文档" data-en="Full Build &amp; Signing Docs">详细编译与签名文档</span>
-              </a>
-            </div>
-
-            <div class="terminal-wrap">
-              <div class="terminal-bar">
-                <span class="mono" data-zh="配置本地团队并一键安装至 /Applications" data-en="Configure local team &amp; install to /Applications">配置本地团队并一键安装至 /Applications</span>
-                <button id="copyVerifyBtn" class="copy-btn" type="button">
-                  <span id="copyVerifyLabel" data-zh="复制" data-en="Copy">复制</span>
-                </button>
-              </div>
-              <pre class="terminal-code"><code>cp Apps/Signing.local.xcconfig.example Apps/Signing.local.xcconfig
-sh Tools/install-app.sh</code></pre>
-            </div>
-          </article>
-
-          <article class="glass-card dl-card">
-            <div class="card-header">
-              <div class="card-title-wrap">
-                <span class="icon-badge" aria-hidden="true">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
-                </span>
-                <div>
-                  <h3 class="card-title" data-zh="iOS 17+ / iPadOS 17+ 真机编译" data-en="iOS 17+ / iPadOS 17+ Device Build">iOS 17+ / iPadOS 17+ 真机编译</h3>
-                  <p class="card-desc" data-zh="支持灵动岛实时活动、主屏/锁屏/控制中心小组件与端到端加密遥控 Mac" data-en="Includes Dynamic Island Live Activity, Control Center Widget, and E2EE Mac Remote">支持灵动岛实时活动、主屏/锁屏/控制中心小组件与端到端加密遥控 Mac</p>
-                </div>
-              </div>
-            </div>
-
-            <div class="dl-meta">
-              <span class="dl-pill" data-zh="iOS 17+ 原生 SwiftUI" data-en="Native iOS 17+">iOS 17+ 原生 SwiftUI</span>
-              <span class="dl-pill" data-zh="iPhone &amp; iPad 通用" data-en="Universal iPhone &amp; iPad">iPhone &amp; iPad 通用</span>
-              <span class="dl-pill" data-zh="私网无线 OTA 脚本" data-en="Private OTA Script">私网无线 OTA 脚本</span>
-            </div>
-
-            <p class="card-desc" data-zh="使用你自己的付费 Apple Developer 账号即可通过 Xcode 真机运行，或使用内置脚本打包至私有 Tailscale HTTPS 网关免数据线无线安装。" data-en="Build directly to your iPhone or iPad in Xcode with your own Apple Developer account, or package for private Tailscale HTTPS OTA installation via Tools/install-ios-ota.sh.">使用你自己的付费 Apple Developer 账号即可通过 Xcode 真机运行，或使用内置脚本打包至私有 Tailscale HTTPS 网关免数据线无线安装。</p>
-
-            <div class="dl-actions" style="margin-top: auto;">
-              <a class="btn btn-primary" href="#build">
-                <span data-zh="Xcode 本地真机编译指南" data-en="Xcode Local Build Guide">Xcode 本地真机编译指南</span>
-              </a>
-              <a class="btn btn-secondary" href="https://github.com/qingzhou-app/qingzhou/blob/main/docs/BUILD.md" target="_blank" rel="noopener noreferrer">
-                <span data-zh="签名与扩展权限说明" data-en="Signing &amp; Entitlements Guide">签名与扩展权限说明</span>
-              </a>
-            </div>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- Architecture & Quick Build -->
-    <section class="section" id="architecture">
-      <div class="container split-2">
-        <div class="glass-card arch-card">
-          <span class="section-kicker" data-zh="MODULAR ISOLATION" data-en="MODULAR ISOLATION">MODULAR ISOLATION</span>
-          <h2 class="section-title" data-zh="10 模块解耦与极速冷启动架构" data-en="10-Module Isolation & Sub-Second Startup">10 模块解耦与极速冷启动架构</h2>
-          <p class="section-desc" data-zh="主 App 与 85MB Go 运行时彻底隔离，确保前台毫秒级启动，重型协议栈安居 50MB 内存预算的独立系统扩展进程。" data-en="Strictly isolates the main UI app from the 85MB Go runtime for sub-second launches while xray-core runs cleanly inside Apple's 50MB Network Extension ceiling.">主 App 与 85MB Go 运行时彻底隔离，确保前台毫秒级启动，重型协议栈安居 50MB 内存预算的独立系统扩展进程。</p>
-
-          <div class="arch-box">
-            <div class="arch-layer">
-              <div class="arch-layer-head">
-                <span class="arch-layer-title">Qingzhou-iOS / Qingzhou-macOS + WidgetKit</span>
-                <span class="tag-pill mono">0 LibXray · &lt; 1s</span>
-              </div>
-              <p class="arch-layer-desc" data-zh="QingzhouApp · QingzhouCore · QingzhouProtocols · QingzhouSubscription · QingzhouRules · QingzhouSpeedTest · QingzhouLogging" data-en="QingzhouApp · QingzhouCore · QingzhouProtocols · QingzhouSubscription · QingzhouRules · QingzhouSpeedTest · QingzhouLogging">QingzhouApp · QingzhouCore · QingzhouProtocols · QingzhouSubscription · QingzhouRules · QingzhouSpeedTest · QingzhouLogging</p>
-            </div>
-
-            <div class="arch-arrow mono">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
-              <span>providerConfiguration["nodeJSON"] + App Group IPC</span>
-            </div>
-
-            <div class="arch-layer">
-              <div class="arch-layer-head">
-                <span class="arch-layer-title">Qingzhou-Tunnel-iOS / macOS.appex</span>
-                <span class="tag-pill new mono">NEPacketTunnel · &lt; 50MB</span>
-              </div>
-              <p class="arch-layer-desc" data-zh="socketpair TUN 桥接 · 纯 Swift XrayConfig 合成器 · XrayCore (LibXray.xcframework / xray-core Go 内核) · 月度域名账本" data-en="socketpair TUN bridge · Pure-Swift XrayConfig composer · XrayCore (LibXray.xcframework / xray-core) · Domain traffic ledger">socketpair TUN 桥接 · 纯 Swift XrayConfig 合成器 · XrayCore (LibXray.xcframework / xray-core Go 内核) · 月度域名账本</p>
-            </div>
-          </div>
-        </div>
-
-        <div class="glass-card terminal-card" id="build">
-          <div>
-            <span class="section-kicker" data-zh="OPEN SOURCE · REPRODUCIBLE" data-en="OPEN SOURCE · REPRODUCIBLE">OPEN SOURCE · REPRODUCIBLE</span>
-            <h2 class="section-title" data-zh="三步自行编译与全量验证" data-en="Build & Verify from Source in 3 Steps">三步自行编译与全量验证</h2>
-            <p class="section-desc" data-zh="仓库内置一键验证脚本，自动串联 XcodeGen 工程生成、1,487+ SwiftPM 单测/端到端套件与双平台 Xcode 目标构建。" data-en="One script runs XcodeGen project generation, the full 1,487+ SwiftPM unit/E2E suite, and both iOS &amp; macOS Xcode target builds.">仓库内置一键验证脚本，自动串联 XcodeGen 工程生成、1,487+ SwiftPM 单测/端到端套件与双平台 Xcode 目标构建。</p>
-          </div>
-
-          <div class="terminal-wrap">
-            <div class="terminal-bar">
-              <span class="mono">zsh · macOS 14+ / Xcode 16+</span>
-              <button id="copyBuildBtn" class="copy-btn" type="button">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-                <span id="copyBuildLabel" data-zh="复制命令" data-en="Copy">复制命令</span>
+            <div class="qz-chapters" role="group" aria-label="演示章节">
+              <button class="qz-chapter-btn" type="button" data-seek="0" aria-pressed="true">
+                <span class="ch-time">00:00</span>
+                <strong data-zh="双端启航与实时流量拓扑" data-en="Dual Launch &amp; Live DAG">双端启航与实时流量拓扑</strong>
+              </button>
+              <button class="qz-chapter-btn" type="button" data-seek="6" aria-pressed="false">
+                <span class="ch-time">00:06</span>
+                <strong data-zh="经代理测速与「为什么选它」" data-en="Proxied Latency &amp; 4D Score">经代理测速与「为什么选它」</strong>
+              </button>
+              <button class="qz-chapter-btn" type="button" data-seek="12" aria-pressed="false">
+                <span class="ch-time">00:12</span>
+                <strong data-zh="双出口多跳与一键加规则" data-en="Multi-Hop &amp; 1-Tap Rule">双出口多跳与一键加规则</strong>
+              </button>
+              <button class="qz-chapter-btn" type="button" data-seek="18" aria-pressed="false">
+                <span class="ch-time">00:18</span>
+                <strong data-zh="手机加密遥控 Mac 一键救网" data-en="E2EE Remote Mac Rescue">手机加密遥控 Mac 一键救网</strong>
               </button>
             </div>
-            <pre class="terminal-code" id="buildCommands"><code><span class="cm"># 1. 克隆仓库并构建 LibXray.xcframework（仅首次需要）</span>
+            <a class="text-link" href="assets/qingzhou-dual-showcase.mp4" download="qingzhou-dual-showcase.mp4" data-zh="下载 1080p MP4" data-en="Download 1080p MP4">下载 1080p MP4</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Proxied Latency vs TCP Ping Evidence -->
+    <section class="qz-band" id="selection">
+      <div class="wrap">
+        <h2 class="section-heading" style="max-width: 24ch; margin-bottom: 0.9rem;" data-zh="直连测距离，经代理才测真实网速" data-en="TCP ping measures distance; proxied probe measures real speed">直连测距离，经代理才测真实网速</h2>
+        <p class="section-sub" data-zh="直连延迟看不出出口绕路，也发现不了密码错误却端口开放的假活节点。轻舟默认在隧道内走完整链路终裁选路，并按延迟接近时优先低倍率的原则保护流量配额。" data-en="Direct TCP pings miss detours and dead credentials. Qingzhou probes end-to-end inside the tunnel and prefers lower-cost multipliers when latencies are close.">直连延迟看不出出口绕路，也发现不了密码错误却端口开放的假活节点。轻舟默认在隧道内走完整链路终裁选路，并按延迟接近时优先低倍率的原则保护流量配额。</p>
+
+        <div class="qz-compare-grid">
+          <div class="qz-compare-col">
+            <h3 data-zh="常见直连 TCP 握手" data-en="Direct TCP Handshake">常见直连 TCP 握手</h3>
+            <div class="qz-path-diagram" data-zh="你的设备 ── TCP 握手 ──▶ 节点服务器（32 ms）
+只回答：机器离你近不近、端口开没开" data-en="Device ── TCP Handshake ──▶ Node (32 ms)
+Answers only: distance and open port">你的设备 ── TCP 握手 ──▶ 节点服务器（32 ms）
+只回答：机器离你近不近、端口开没开</div>
+            <p data-zh="一旦节点上游绕路或凭据失效，表格里依然显示绿色的低延迟数字。" data-en="If the exit detours or credentials break, the UI still reports a misleading green number.">一旦节点上游绕路或凭据失效，表格里依然显示绿色的低延迟数字。</p>
+          </div>
+          <div class="qz-compare-col is-primary">
+            <h3 data-zh="轻舟隧道内经代理实测" data-en="In-Tunnel Proxied Probe">轻舟隧道内经代理实测</h3>
+            <div class="qz-path-diagram" data-zh="设备 ── 协议握手 ──▶ 节点 ── 出口线路 ──▶ 目标站点
+终裁标准：真正能走通、端到端到底多快" data-en="Device ── Protocol ──▶ Node ── Exit ──▶ Target
+Decides by: actual reachability and real RTT">设备 ── 协议握手 ──▶ 节点 ── 出口线路 ──▶ 目标站点
+终裁标准：真正能走通、端到端到底多快</div>
+            <p data-zh="综合四维评分展示「为什么选它」，切换节点时运行中零断流热切。" data-en="Explains every pick across four dimensions with seamless zero-drop hot switching.">综合四维评分展示「为什么选它」，切换节点时运行中零断流热切。</p>
+          </div>
+        </div>
+
+        <dl class="qz-scoring-row">
+          <div>
+            <dt data-zh="端到端延迟" data-en="Proxied Latency">端到端延迟</dt>
+            <dd data-zh="隧道内实测往返，识破假活节点。" data-en="Measured end-to-end inside the tunnel.">隧道内实测往返，识破假活节点。</dd>
+          </div>
+          <div>
+            <dt data-zh="连接稳定性" data-en="Stability">连接稳定性</dt>
+            <dd data-zh="连续采样与黏性防抖，避免频繁跳线。" data-en="Rolling samples and hysteresis prevent flapping.">连续采样与黏性防抖，避免频繁跳线。</dd>
+          </div>
+          <div>
+            <dt data-zh="被动带宽观测" data-en="Passive Bandwidth">被动带宽观测</dt>
+            <dd data-zh="顺手记录真实峰值速率，不额外消耗测速流量。" data-en="Observed from real usage without extra download tests.">顺手记录真实峰值速率，不额外消耗测速流量。</dd>
+          </div>
+          <div>
+            <dt data-zh="倍率成本感知" data-en="Multiplier Cost">倍率成本感知</dt>
+            <dd data-zh="延迟接近时优先走 0.5x 等低倍率线路。" data-en="Picks cheaper lines like 0.5x when RTT is close.">延迟接近时优先走 0.5x 等低倍率线路。</dd>
+          </div>
+        </dl>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 0.75rem 1.75rem; margin-top: 1.5rem;">
+          <a class="text-link" href="proxied-latency.html" data-zh="阅读经代理延迟原理" data-en="Read proxied-latency note">阅读经代理延迟原理</a>
+          <a class="text-link" href="NODE-SCORING.html" data-zh="查看四维打分规格" data-en="Read 4D scoring spec">查看四维打分规格</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Ruled Specification Ledger (Protocols, Routing, Ecosystem & Privacy) -->
+    <section class="qz-band" id="protocols">
+      <div class="wrap">
+        <h2 class="section-heading" data-zh="协议、分流、系统融入与数据边界" data-en="Protocols, routing, Apple integration, and data boundaries">协议、分流、系统融入与数据边界</h2>
+        <div class="qz-ledger">
+          <div class="qz-ledger-row">
+            <div class="qz-ledger-key" data-zh="7 大原生解析协议" data-en="7 Native Protocols">7 大原生解析协议</div>
+            <div class="qz-ledger-val"><span data-zh="VLESS REALITY、VMess、Trojan、Shadowsocks、Hysteria2（含端口跳跃 mport）、WireGuard 与 SOCKS5。全部纯 Swift 解析与配置合成，保持轻量与可测性。" data-en="VLESS REALITY, VMess, Trojan, Shadowsocks, Hysteria2 (with mport), WireGuard, and SOCKS5. Pure-Swift parsing and config generation for testability and low overhead.">VLESS REALITY、VMess、Trojan、Shadowsocks、Hysteria2（含端口跳跃 mport）、WireGuard 与 SOCKS5。全部纯 Swift 解析与配置合成，保持轻量与可测性。</span></div>
+          </div>
+          <div class="qz-ledger-row">
+            <div class="qz-ledger-key" data-zh="订阅导入与指纹保活" data-en="Subscriptions">订阅导入与指纹保活</div>
+            <div class="qz-ledger-val"><span data-zh="支持 Base64、SIP008、Clash / Mihomo YAML、二维码与剪贴板导入；多 User-Agent 自动协商、节点倍率自动识别，刷新订阅不丢失历史测速记录。" data-en="Imports Base64, SIP008, Clash / Mihomo YAML, QR codes, and clipboard links. Multi-UA negotiation, multiplier detection, and stable identity fingerprints preserve latency history.">支持 Base64、SIP008、Clash / Mihomo YAML、二维码与剪贴板导入；多 User-Agent 自动协商、节点倍率自动识别，刷新订阅不丢失历史测速记录。</span></div>
+          </div>
+          <div class="qz-ledger-row">
+            <div class="qz-ledger-key" data-zh="规则分流与双栈 DNS" data-en="Routing &amp; DNS">规则分流与双栈 DNS</div>
+            <div class="qz-ledger-val"><span data-zh="提供规则、全局与无节点直连三种模式，支持 DOMAIN / CIDR / GEOIP / GEOSITE 与远程规则集自动更新；双栈 FakeDNS 与三档 QUIC 策略兼顾速度与稳定。查阅 " data-en="Rule, Global, and Direct modes with DOMAIN / CIDR / GEOIP / GEOSITE and auto-updating rulesets, paired with dual-stack FakeDNS and 3-tier QUIC policy. See ">提供规则、全局与无节点直连三种模式，支持 DOMAIN / CIDR / GEOIP / GEOSITE 与远程规则集自动更新；双栈 FakeDNS 与三档 QUIC 策略兼顾速度与稳定。查阅 </span><a href="DNS.html">DNS</a><span data-zh="、" data-en=", ">、</span><a href="IPV6.html">IPv6</a><span data-zh="、" data-en=", ">、</span><a href="QUIC.html">QUIC</a><span data-zh="。" data-en=".">。</span></div>
+          </div>
+          <div class="qz-ledger-row">
+            <div class="qz-ledger-key" data-zh="Apple 生态与四语" data-en="Apple Ecosystem">Apple 生态与四语</div>
+            <div class="qz-ledger-val"><span data-zh="覆盖主屏、锁屏、iOS 18 控制中心与 macOS 通知中心小组件，支持灵动岛实时活动、Siri 快捷指令、专注模式联动与定时断连；界面完整适配简体中文、繁体中文、English 与日本語。" data-en="Home Screen, Lock Screen, iOS 18 Control Center, and macOS Notification Center widgets, plus Dynamic Island Live Activities, Siri Shortcuts, Focus Filters, auto-stop timers, and 4 languages.">覆盖主屏、锁屏、iOS 18 控制中心与 macOS 通知中心小组件，支持灵动岛实时活动、Siri 快捷指令、专注模式联动与定时断连；界面完整适配简体中文、繁体中文、English 与日本語。</span></div>
+          </div>
+          <div class="qz-ledger-row">
+            <div class="qz-ledger-key" data-zh="本地存储与个人 iCloud" data-en="Storage &amp; iCloud">本地存储与个人 iCloud</div>
+            <div class="qz-ledger-val"><span data-zh="流量统计、域名排行与访问诊断留在你的本机；订阅与分流规则可选同步至个人 iCloud Drive（保留最近 5 份历史版本供回滚），导出日志自动脱敏节点凭据。详见 " data-en="Traffic stats, domain rankings, and diagnostics stay on your device. Subscriptions and rules optionally sync to your personal iCloud Drive with 5 rolling snapshots, and exported logs redact credentials. See ">流量统计、域名排行与访问诊断留在你的本机；订阅与分流规则可选同步至个人 iCloud Drive（保留最近 5 份历史版本供回滚），导出日志自动脱敏节点凭据。详见 </span><a href="PRIVACY.html" data-zh="隐私政策" data-en="Privacy Policy">隐私政策</a><span data-zh="。" data-en=".">。</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Scale Shift: macOS Dual-Exit Multi-Hop & PF Guard -->
+    <section class="qz-scale-band" id="split-exit">
+      <div class="wrap">
+        <h2 class="qz-scale-title" data-zh="macOS 双出口多跳，断流也不外泄" data-en="macOS dual-exit multi-hop that fails closed">macOS 双出口多跳，断流也不外泄</h2>
+        <p class="lead-copy" data-zh="国内访问保持物理网卡直连低延迟；海外流量经「高速跳板 → 独享固定出口」链式转发，适合需要稳定出口身份与隔离的桌面工作流。" data-en="Domestic traffic exits straight over your physical interface while overseas traffic chains through a fast hop to your dedicated fixed exit.">国内访问保持物理网卡直连低延迟；海外流量经「高速跳板 → 独享固定出口」链式转发，适合需要稳定出口身份与隔离的桌面工作流。</p>
+
+        <div class="qz-flow-diagram" aria-label="双出口多跳流量示意图">
+          <div class="qz-flow-lanes">
+            <div class="qz-lane">
+              <span class="qz-lane-label" data-zh="国内流量" data-en="Domestic">国内流量</span>
+              <div class="qz-lane-track">
+                <span class="qz-node" data-zh="本机应用" data-en="Local App">本机应用</span>
+                <span aria-hidden="true">──▶</span>
+                <span class="qz-node is-accent" data-zh="物理网卡直连" data-en="Direct Interface">物理网卡直连</span>
+                <span aria-hidden="true">──▶</span>
+                <span class="qz-node" data-zh="国内目标" data-en="CN Target">国内目标</span>
+              </div>
+            </div>
+            <div class="qz-lane">
+              <span class="qz-lane-label" data-zh="海外流量" data-en="Overseas">海外流量</span>
+              <div class="qz-lane-track">
+                <span class="qz-node" data-zh="本机应用" data-en="Local App">本机应用</span>
+                <span aria-hidden="true">──▶</span>
+                <span class="qz-node is-accent" data-zh="高速跳板节点" data-en="Fast Hop">高速跳板节点</span>
+                <span aria-hidden="true">──▶</span>
+                <span class="qz-node is-gold" data-zh="独享固定出口" data-en="Fixed Exit">独享固定出口</span>
+                <span aria-hidden="true">──▶</span>
+                <span class="qz-node" data-zh="海外目标" data-en="Global Target">海外目标</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="qz-ledger">
+          <div class="qz-ledger-row">
+            <div class="qz-ledger-key" data-zh="pf 内核级守护" data-en="pf Firewall Guard">pf 内核级守护</div>
+            <div class="qz-ledger-val" data-zh="可选启用锚点级断网开关，异常断开时阻断海外流量旁路，避免裸连回落。" data-en="Optional anchor-level kill-switch blocks unrouted bypass when the tunnel drops.">可选启用锚点级断网开关，异常断开时阻断海外流量旁路，避免裸连回落。</div>
+          </div>
+          <div class="qz-ledger-row">
+            <div class="qz-ledger-key" data-zh="出口时区跟随" data-en="Exit Timezone Sync">出口时区跟随</div>
+            <div class="qz-ledger-val" data-zh="按选定出口地区自动切换系统时区，并在退出守护或卸载时还原。" data-en="Aligns macOS timezone with your active exit region and restores on uninstall.">按选定出口地区自动切换系统时区，并在退出守护或卸载时还原。</div>
+          </div>
+          <div class="qz-ledger-row">
+            <div class="qz-ledger-key" data-zh="指定应用自动连入" data-en="App Launch Trigger">指定应用自动连入</div>
+            <div class="qz-ledger-val" data-zh="启动特定桌面应用时自动触发连接，减少手动开关切换。" data-en="Connects automatically when designated desktop apps launch.">启动特定桌面应用时自动触发连接，减少手动开关切换。</div>
+          </div>
+        </div>
+
+        <div style="margin-top: 1.75rem;">
+          <a class="text-link" href="SPLIT-EXIT.html" data-zh="阅读双出口多跳文档" data-en="Read split-exit guide">阅读双出口多跳文档</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. E2EE Remote Control Mac Sequence Rail -->
+    <section class="qz-band" id="remote-control">
+      <div class="wrap qz-remote-grid">
+        <div>
+          <h2 class="section-heading" style="margin-bottom: 1rem;" data-zh="手机加密遥控 Mac，节点卡死也能一键救回" data-en="End-to-end encrypted Mac control and off-LAN rescue">手机加密遥控 Mac，节点卡死也能一键救回</h2>
+          <p class="section-sub" data-zh="同 Wi-Fi 下通过 Bonjour 自动发现直连物理局域网；出门在外走自有 Tailscale 地址跨网直连。TUN 层自动豁免局域网与 Tailscale 网段，即使 Mac 选错失效节点，也能从手机远程触发「一键择优」恢复。" data-en="Discovers your Mac via Bonjour on Wi-Fi or connects across 5G via your own Tailscale IP. Both subnets stay outside TUN so one-tap node rescue works even when a proxy fails.">同 Wi-Fi 下通过 Bonjour 自动发现直连物理局域网；出门在外走自有 Tailscale 地址跨网直连。TUN 层自动豁免局域网与 Tailscale 网段，即使 Mac 选错失效节点，也能从手机远程触发「一键择优」恢复。</p>
+        </div>
+        <ol class="qz-timeline">
+          <li>
+            <h3 data-zh="扫码交换 256-bit 预共享密钥" data-en="QR Exchange of 256-bit Pre-Shared Key">扫码交换 256-bit 预共享密钥</h3>
+            <p data-zh="配对信息点对点扫码完成，不经过第三方中继服务器。" data-en="Paired peer-to-peer with no third-party relay server.">配对信息点对点扫码完成，不经过第三方中继服务器。</p>
+            <code>qingzhou-remote://pair · SecRandom 32B</code>
+          </li>
+          <li>
+            <h3 data-zh="双向认证与前向安全密钥协商" data-en="Mutual Auth &amp; Forward-Secret Handshake">双向认证与前向安全密钥协商</h3>
+            <p data-zh="每次建立会话协商独立临时密钥，只同步节点名称与运行状态。" data-en="Negotiates fresh ephemeral keys per session and syncs only node names and state.">每次建立会话协商独立临时密钥，只同步节点名称与运行状态。</p>
+            <code>X25519 + HMAC-SHA256 + HKDF-SHA256</code>
+          </li>
+          <li>
+            <h3 data-zh="逐帧认证加密与单调防重放" data-en="Per-Frame AEAD &amp; Anti-Replay">逐帧认证加密与单调防重放</h3>
+            <p data-zh="控制指令全程认证加密，拒绝过期或重复帧。" data-en="Every control frame is authenticated and guarded by a monotonic nonce.">控制指令全程认证加密，拒绝过期或重复帧。</p>
+            <code>ChaCha20-Poly1305 · UInt64 Counter</code>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 8. 10-Module Process Isolation & Local Source Build -->
+    <section class="qz-band" id="build">
+      <div class="wrap qz-build-grid">
+        <div>
+          <h2 class="section-heading" style="margin-bottom: 0.9rem;" data-zh="模块隔离与三步本地签名编译" data-en="Process isolation &amp; 3-step local build">模块隔离与三步本地签名编译</h2>
+          <p class="section-sub" data-zh="纯开源代码分发：填入你自己的 Apple Developer 团队标识，即可在本地为 macOS 与 iOS 真机编译签名并启用系统隧道扩展。" data-en="Open-source distribution: add your own Apple Developer Team ID in the gitignored local xcconfig to build and sign for macOS and iOS devices.">纯开源代码分发：填入你自己的 Apple Developer 团队标识，即可在本地为 macOS 与 iOS 真机编译签名并启用系统隧道扩展。</p>
+
+          <div class="qz-proc-stack">
+            <div class="qz-proc-tier">
+              <div class="qz-proc-head">
+                <strong>Qingzhou-iOS / macOS + WidgetKit</strong>
+                <span>0 LibXray · &lt; 1 s</span>
+              </div>
+              <p>QingzhouApp · QingzhouCore · QingzhouProtocols · QingzhouSubscription · QingzhouRules · QingzhouSpeedTest · QingzhouLogging</p>
+            </div>
+            <div class="qz-proc-link">↓ providerConfiguration["nodeJSON"] + App Group IPC</div>
+            <div class="qz-proc-tier">
+              <div class="qz-proc-head">
+                <strong>Qingzhou-Tunnel-iOS / macOS.appex</strong>
+                <span>NEPacketTunnel · &lt; 50 MB</span>
+              </div>
+              <p data-zh="socketpair TUN 桥接 · 纯 Swift XrayConfig · LibXray.xcframework (xray-core) · 月度域名账本" data-en="socketpair TUN bridge · Pure-Swift XrayConfig · LibXray.xcframework (xray-core) · Monthly domain ledger">socketpair TUN 桥接 · 纯 Swift XrayConfig · LibXray.xcframework (xray-core) · 月度域名账本</p>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-wrap: wrap; gap: 0.75rem 1.75rem; margin-top: 1.25rem;">
+            <a class="text-link" href="ARCHITECTURE.html" data-zh="查看完整架构文档" data-en="Read architecture docs">查看完整架构文档</a>
+            <a class="text-link" href="BUILD.html" data-zh="查看签名与排错指南" data-en="Read build &amp; signing docs">查看签名与排错指南</a>
+            <a class="text-link" href="USAGE.html" data-zh="Swift 库接入示例" data-en="Swift package usage">Swift 库接入示例</a>
+          </div>
+        </div>
+
+        <div class="qz-terminal-stack">
+          <div class="qz-term">
+            <div class="qz-term-bar">
+              <span>zsh · macOS 14+ / Xcode 16+</span>
+              <button class="qz-copy-btn" type="button" data-copy-target="buildCommands" data-zh="复制命令" data-en="Copy">复制命令</button>
+            </div>
+            <pre id="buildCommands"><code><span class="cm" data-zh="# 1. 克隆仓库并构建 LibXray.xcframework（仅首次需要）" data-en="# 1. Clone repo and build LibXray.xcframework (first time only)"># 1. 克隆仓库并构建 LibXray.xcframework（仅首次需要）</span>
 git clone https://github.com/qingzhou-app/qingzhou.git &amp;&amp; cd qingzhou
 ./scripts/build-libxray.sh
 
-<span class="cm"># 2. 生成工程并一键跑通 1,487+ 测试与 iOS/macOS 构建</span>
+<span class="cm" data-zh="# 2. 安装 XcodeGen 并跑通全量测试与双端构建" data-en="# 2. Install XcodeGen and run full tests &amp; dual-platform builds"># 2. 安装 XcodeGen 并跑通全量测试与双端构建</span>
 brew install xcodegen
 ./scripts/verify.sh
 
-<span class="cm"># 3. 打开工程真机运行</span>
+<span class="cm" data-zh="# 3. 打开工程真机运行（iOS / macOS）" data-en="# 3. Open the Xcode project to run on device (iOS / macOS)"># 3. 打开工程真机运行（iOS / macOS）</span>
 open Apps/Qingzhou.xcodeproj</code></pre>
           </div>
 
-          <div class="chip-list">
-            <span class="chip" data-zh="零遥测零收集" data-en="Zero Telemetry">零遥测零收集</span>
-            <span class="chip">MIT License</span>
-            <span class="chip">xray-core MPL-2.0</span>
+          <div class="qz-term">
+            <div class="qz-term-bar">
+              <span data-zh="macOS 本地团队签名并安装至 /Applications" data-en="Sign &amp; install macOS app locally">macOS 本地团队签名并安装至 /Applications</span>
+              <button class="qz-copy-btn" type="button" data-copy-target="installMacCommands" data-zh="复制命令" data-en="Copy">复制命令</button>
+            </div>
+            <pre id="installMacCommands"><code>cp Apps/Signing.local.xcconfig.example Apps/Signing.local.xcconfig
+sh Tools/install-app.sh</code></pre>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Technical Deep-Dives -->
-    <section class="section">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <span class="section-kicker" data-zh="ENGINEERING NOTES" data-en="ENGINEERING NOTES">ENGINEERING NOTES</span>
-            <h2 class="section-title" data-zh="深入了解轻舟的工程取舍" data-en="Deep-Dive Engineering Notes">深入了解轻舟的工程取舍</h2>
-          </div>
-        </div>
+    <!-- 9. Dispatch: Unequal-Weight Engineering Notes & Full Docs Index -->
+    <section class="qz-band" id="notes">
+      <div class="wrap qz-dispatch">
+        <article class="qz-dispatch-lead">
+          <h2 class="section-sub" data-zh="技术札记" data-en="Engineering Notes">技术札记</h2>
+          <h3><a href="why-qingzhou.html" data-zh="省流量、稳、顺手——轻舟在这三件事上做了什么" data-en="Save Data, Stay Stable, Feel Effortless">省流量、稳、顺手——轻舟在这三件事上做了什么</a></h3>
+          <p class="lead-copy" data-zh="拆解倍率成本感知、零额外流量的被动带宽观测与扩展级定时断连背后的取舍：能不花流量的地方，一分都不花。" data-en="How multiplier-aware scoring, passive bandwidth telemetry, and extension-hosted timers protect your data plan without wasting quota.">拆解倍率成本感知、零额外流量的被动带宽观测与扩展级定时断连背后的取舍：能不花流量的地方，一分都不花。</p>
+          <a class="text-link" href="why-qingzhou.html" data-zh="阅读全文" data-en="Read note">阅读全文</a>
+        </article>
 
-        <div class="reading-grid">
-          <a class="glass-card reading-card" href="why-qingzhou.html">
-            <h3 data-zh="省流量、稳、顺手——轻舟做了什么" data-en="Save Data, Stay Stable, Feel Effortless">省流量、稳、顺手——轻舟做了什么</h3>
-            <p data-zh="拆解倍率成本感知、零耗流被动带宽观测与扩展级定时断连背后的取舍。" data-en="How multiplier-aware scoring, passive bandwidth telemetry, and extension-hosted timers protect your data plan.">拆解倍率成本感知、零耗流被动带宽观测与扩展级定时断连背后的取舍。</p>
-            <span class="reading-link" data-zh="阅读全文 →" data-en="Read note →">阅读全文 →</span>
-          </a>
-
-          <a class="glass-card reading-card" href="proxied-latency.html">
-            <h3 data-zh="经代理延迟：为什么直连测速在骗你" data-en="Proxied Latency: Why TCP Ping Lies">经代理延迟：为什么直连测速在骗你</h3>
-            <p data-zh="为什么 TCP 握手延迟测不出出口绕路与假活节点，以及隧道内实测如何终裁选路。" data-en="Why direct TCP handshake pings miss detours and dead credentials, and how in-tunnel probing decides reliably.">为什么 TCP 握手延迟测不出出口绕路与假活节点，以及隧道内实测如何终裁选路。</p>
-            <span class="reading-link" data-zh="阅读全文 →" data-en="Read note →">阅读全文 →</span>
-          </a>
-
-          <a class="glass-card reading-card" href="PRIVACY.html">
-            <h3 data-zh="轻舟隐私政策（中英双语全文）" data-en="Qingzhou Privacy Policy (ZH / EN)">轻舟隐私政策（中英双语全文）</h3>
-            <p data-zh="完整说明本地存储边界、个人 iCloud 配置镜像、远程控制点对点加密与零三方 SDK 承诺。" data-en="Full breakdown of local storage, opt-out personal iCloud Drive mirror, P2P remote control, and zero SDKs.">完整说明本地存储边界、个人 iCloud 配置镜像、远程控制点对点加密与零三方 SDK 承诺。</p>
-            <span class="reading-link" data-zh="查看隐私政策 →" data-en="Read privacy policy →">查看隐私政策 →</span>
-          </a>
-        </div>
+        <ul class="qz-dispatch-list">
+          <li>
+            <a href="proxied-latency.html" data-zh="经代理延迟：为什么直连测速在骗你" data-en="Proxied Latency: Why TCP Ping Lies">经代理延迟：为什么直连测速在骗你</a>
+            <p data-zh="对比 TCP 握手与隧道内真实往返，看清出口绕路与假活节点。" data-en="Compare direct TCP ping vs in-tunnel end-to-end RTT.">对比 TCP 握手与隧道内真实往返，看清出口绕路与假活节点。</p>
+          </li>
+          <li>
+            <a href="PRIVACY.html" data-zh="轻舟隐私政策（中英双语）" data-en="Qingzhou Privacy Policy (ZH / EN)">轻舟隐私政策（中英双语）</a>
+            <p data-zh="说明本地存储范围、个人 iCloud Drive 配置同步与远程控制加密机制。" data-en="Local storage scope, personal iCloud Drive sync, and remote control encryption.">说明本地存储范围、个人 iCloud Drive 配置同步与远程控制加密机制。</p>
+          </li>
+          <li>
+            <a href="docs.html" data-zh="全部 17 篇公开文档索引" data-en="Browse all 17 public docs">全部 17 篇公开文档索引</a>
+            <p data-zh="涵盖编译签名、四维打分、双出口多跳、DNS / IPv6 / QUIC 边界与真机日志抓取。" data-en="Build, scoring, split-exit, DNS / IPv6 / QUIC boundaries, and device diagnostics.">涵盖编译签名、四维打分、双出口多跳、DNS / IPv6 / QUIC 边界与真机日志抓取。</p>
+          </li>
+        </ul>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="container">
-      <div class="footer-grid">
+  <footer class="qz-footer">
+    <div class="wrap">
+      <div class="qz-footer-row">
         <div>
-          <strong style="color: var(--primary-text);">轻舟 · Qingzhou</strong>
-          <span style="margin-left: 8px;" data-zh="原生 iOS 与 macOS 网络代理客户端" data-en="Native iOS &amp; macOS Proxy Client">原生 iOS 与 macOS 网络代理客户端</span>
+          <span class="qz-footer-brand">轻舟 · Qingzhou</span>
+          <span data-zh="原生 iOS 与 macOS 网络代理客户端" data-en="Native iOS &amp; macOS Proxy Client">原生 iOS 与 macOS 网络代理客户端</span>
         </div>
-        <div class="footer-links">
-          <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
-          <a href="https://github.com/qingzhou-app/qingzhou/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer" data-zh="架构文档" data-en="Architecture">架构文档</a>
-          <a href="https://github.com/qingzhou-app/qingzhou/blob/main/docs/BUILD.md" target="_blank" rel="noopener noreferrer" data-zh="编译指南" data-en="Build Guide">编译指南</a>
+        <div class="qz-footer-links">
+          <a href="docs.html" data-zh="文档中心" data-en="Docs">文档中心</a>
+          <a href="ARCHITECTURE.html" data-zh="架构" data-en="Architecture">架构</a>
+          <a href="BUILD.html" data-zh="编译指南" data-en="Build">编译指南</a>
           <a href="PRIVACY.html" data-zh="隐私政策" data-en="Privacy">隐私政策</a>
+          <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
           <a href="https://github.com/qingzhou-app/qingzhou/issues" target="_blank" rel="noopener noreferrer" data-zh="问题反馈" data-en="Issues">问题反馈</a>
         </div>
       </div>
-      <p class="footer-note" data-zh="基于 MIT 协议开源 · 内核驱动：xray-core (MPL-2.0)、libXray、Yams · 纯客户端开源代码，不提供任何节点服务，请遵守所在地法律法规。" data-en="Open source under the MIT License · Powered by xray-core (MPL-2.0), libXray &amp; Yams · Client-only open-source software; no proxy servers provided.">基于 MIT 协议开源 · 内核驱动：xray-core (MPL-2.0)、libXray、Yams · 纯客户端开源代码，不提供任何节点服务，请遵守所在地法律法规。</p>
+      <p class="qz-footer-legal" data-zh="MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。" data-en="MIT Open Source · Powered by xray-core (MPL-2.0), libXray &amp; Yams · Client-only open source; no proxy servers provided.">MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。</p>
     </div>
   </footer>
 
+  <script src="site/menu.js" defer></script>
+  <script src="site/site.js" defer></script>
   <script>
     (function () {
-      const root = document.documentElement;
-      const mqDark = window.matchMedia('(prefers-color-scheme: dark)');
-      const mqReduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-      const themeToggle = document.getElementById('themeToggle');
-      const themeIcon = document.getElementById('themeIcon');
-      const langToggle = document.getElementById('langToggle');
-      let manualTheme = null;
-      let currentLang = 'zh';
-      let currentMode = 'rule';
+      "use strict";
 
-      function activeTheme() {
-        return manualTheme || (mqDark.matches ? 'dark' : 'light');
-      }
+      const mqReduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+      let currentLang = document.documentElement.lang === "en" ? "en" : "zh";
+      let currentMode = "rule";
 
-      function applyTheme() {
-        const t = activeTheme();
-        root.setAttribute('data-theme', t);
-        themeToggle.setAttribute('aria-pressed', String(t === 'light'));
-        themeIcon.innerHTML = t === 'dark'
-          ? '<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>'
-          : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>';
-      }
-
-      themeToggle.addEventListener('click', function () {
-        manualTheme = activeTheme() === 'dark' ? 'light' : 'dark';
-        applyTheme();
-      });
-
-      if (mqDark.addEventListener) {
-        mqDark.addEventListener('change', function () {
-          if (!manualTheme) applyTheme();
-        });
-      }
-      applyTheme();
-
-      /* Bilingual Switcher */
-      function applyLang(lang) {
-        currentLang = lang;
-        root.lang = lang === 'en' ? 'en' : 'zh-Hans';
-        langToggle.textContent = lang === 'en' ? '中文' : 'EN';
-        document.querySelectorAll('[data-zh][data-en]').forEach(function (el) {
-          el.textContent = el.getAttribute(lang === 'en' ? 'data-en' : 'data-zh');
-        });
-        renderTopology(currentMode);
-      }
-
-      langToggle.addEventListener('click', function () {
-        applyLang(currentLang === 'zh' ? 'en' : 'zh');
-      });
-
-      /* Interactive 3-Mode SVG Topology Diagram */
-      const topoSvg = document.getElementById('topoSvg');
-      const topoCaption = document.getElementById('topoCaption');
-      const topoTabs = Array.from(document.querySelectorAll('.topo-tab'));
+      /* Interactive 3-mode SVG topology */
+      const topoSvg = document.getElementById("topoSvg");
+      const topoCaption = document.getElementById("topoCaption");
+      const topoTabs = Array.from(document.querySelectorAll(".qz-topo-tab"));
+      const topoPanel = document.getElementById("topo-panel");
 
       const topoData = {
         rule: {
-          zh: '本机流量经 TUN 与双栈 FakeDNS 进入规则引擎：国内域名/IP 直连低延迟出网，海外经最优代理节点转发，广告与追踪域名就地拦截。',
-          en: 'Traffic enters TUN + Dual-Stack FakeDNS and splits cleanly: domestic sites go direct, overseas traffic rides your highest-scoring node, and trackers are blocked locally.',
+          zh: "本机流量经 TUN 与双栈 FakeDNS 分流：国内直连低延迟出网，海外经高分代理节点转发，广告与追踪域名就地拦截。",
+          en: "Traffic enters TUN + Dual-Stack FakeDNS: domestic sites go direct, overseas traffic rides the best-scoring node, and trackers are blocked.",
           svg: function (en) {
-            return `
-              <defs>
-                <linearGradient id="gProxy" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#38BDF8"/><stop offset="100%" stop-color="#7DD3FC"/></linearGradient>
-                <linearGradient id="gDirect" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#22C55E"/><stop offset="100%" stop-color="#86EFAC"/></linearGradient>
-              </defs>
-              <path d="M114 77 L170 77" stroke="#7DD3FC" stroke-width="2.5" fill="none"/>
-              <path d="M276 77 C312 77 316 32 356 32" stroke="url(#gProxy)" stroke-width="3" fill="none"/>
-              <path d="M276 77 L356 77" stroke="url(#gDirect)" stroke-width="2.5" fill="none"/>
-              <path d="M276 77 C312 77 316 122 356 122" stroke="#F87171" stroke-width="2" stroke-dasharray="4 4" fill="none"/>
-              <rect x="8" y="51" width="106" height="52" rx="11" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.28)"/>
-              <text x="61" y="73" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700">${en ? 'Local TUN' : '本机 TUN'}</text>
-              <text x="61" y="90" text-anchor="middle" fill="#CBE3F7" font-size="10" font-family="ui-monospace,monospace">FakeDNS v4/v6</text>
-
-              <rect x="170" y="51" width="106" height="52" rx="11" fill="rgba(56,189,248,0.20)" stroke="#38BDF8"/>
-              <text x="223" y="73" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700">${en ? 'Rule Engine' : '规则引擎'}</text>
-              <text x="223" y="90" text-anchor="middle" fill="#CBE3F7" font-size="10" font-family="ui-monospace,monospace">GeoSite + User</text>
-
-              <rect x="356" y="10" width="154" height="42" rx="10" fill="rgba(56,189,248,0.18)" stroke="#38BDF8"/>
-              <text x="433" y="29" text-anchor="middle" fill="#FFFFFF" font-size="11.5" font-weight="700">${en ? 'Proxy · SG 03' : '代理 · SG 03'}</text>
-              <text x="433" y="43" text-anchor="middle" fill="#7DD3FC" font-size="10" font-family="ui-monospace,monospace">62% · 38 ms</text>
-
-              <rect x="356" y="57" width="154" height="40" rx="10" fill="rgba(34,197,94,0.18)" stroke="#22C55E"/>
-              <text x="433" y="75" text-anchor="middle" fill="#FFFFFF" font-size="11.5" font-weight="700">${en ? 'Direct Egress' : '本地直连出口'}</text>
-              <text x="433" y="89" text-anchor="middle" fill="#86EFAC" font-size="10" font-family="ui-monospace,monospace">35% · 9 ms</text>
-
-              <rect x="356" y="103" width="154" height="40" rx="10" fill="rgba(248,113,113,0.18)" stroke="#F87171"/>
-              <text x="433" y="121" text-anchor="middle" fill="#FFFFFF" font-size="11.5" font-weight="700">${en ? 'Tracker Blocked' : '广告追踪拦截'}</text>
-              <text x="433" y="135" text-anchor="middle" fill="#FCA5A5" font-size="10" font-family="ui-monospace,monospace">3% · REJECT</text>`;
-          }
+            return (
+              '<path d="M116 78 L168 78" stroke="#7dd3fc" stroke-width="2.5" fill="none"/>' +
+              '<path d="M276 78 C312 78 318 30 356 30" stroke="#38bdf8" stroke-width="2.8" fill="none"/>' +
+              '<path d="M276 78 L356 78" stroke="#4ade80" stroke-width="2.5" fill="none"/>' +
+              '<path d="M276 78 C312 78 318 126 356 126" stroke="#f87171" stroke-width="2" stroke-dasharray="4 4" fill="none"/>' +
+              '<rect x="6" y="50" width="110" height="56" rx="9" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.28)"/>' +
+              '<text x="61" y="74" text-anchor="middle" fill="#fff" font-size="14" font-weight="600">' + (en ? "Local TUN" : "本机 TUN") + "</text>" +
+              '<text x="61" y="94" text-anchor="middle" fill="#d6ecfc" font-size="12" font-family="ui-monospace,monospace">FakeDNS</text>' +
+              '<rect x="168" y="50" width="108" height="56" rx="9" fill="rgba(56,189,248,0.22)" stroke="#38bdf8"/>' +
+              '<text x="222" y="74" text-anchor="middle" fill="#fff" font-size="14" font-weight="600">' + (en ? "Rules" : "规则引擎") + "</text>" +
+              '<text x="222" y="94" text-anchor="middle" fill="#d6ecfc" font-size="12" font-family="ui-monospace,monospace">Geo + User</text>' +
+              '<rect x="356" y="8" width="156" height="44" rx="8" fill="rgba(56,189,248,0.18)" stroke="#7dd3fc"/>' +
+              '<text x="434" y="35" text-anchor="middle" fill="#fff" font-size="13" font-weight="600">' + (en ? "Proxy · SG 03" : "代理 · SG 03") + "</text>" +
+              '<rect x="356" y="56" width="156" height="44" rx="8" fill="rgba(34,197,94,0.18)" stroke="#4ade80"/>' +
+              '<text x="434" y="83" text-anchor="middle" fill="#fff" font-size="13" font-weight="600">' + (en ? "Direct · 9 ms" : "直连 · 9 ms") + "</text>" +
+              '<rect x="356" y="104" width="156" height="44" rx="8" fill="rgba(248,113,113,0.18)" stroke="#f87171"/>' +
+              '<text x="434" y="131" text-anchor="middle" fill="#fff" font-size="13" font-weight="600">' + (en ? "Block · REJECT" : "拦截 · REJECT") + "</text>"
+            );
+          },
         },
         split: {
-          zh: 'macOS 双出口多跳：本地流量走物理直连，指定规则经高速跳板（Hop）链式转发至固定独享落地（Exit），可选配 pf 内核断网防泄漏保护。',
-          en: 'macOS Dual-Exit Multi-Hop: local traffic goes direct while matched traffic chains through Fast Hop → Dedicated Fixed Exit, optionally guarded by fail-closed pf kill-switch rules.',
+          zh: "macOS 双出口多跳：国内走物理网卡直连，海外经高速跳板串联至独享固定出口，配 pf 断流守护。",
+          en: "macOS split-exit multi-hop: domestic traffic goes direct; overseas chains from a fast hop to your dedicated fixed exit with pf guard.",
           svg: function (en) {
-            return `
-              <path d="M108 77 C140 77 144 40 176 40" stroke="#F4E7C2" stroke-width="2.8" fill="none"/>
-              <path d="M294 40 L356 40" stroke="#38BDF8" stroke-width="2.8" fill="none"/>
-              <path d="M108 77 C140 77 144 114 176 114 L356 114" stroke="#22C55E" stroke-width="2.4" fill="none"/>
-              <rect x="8" y="51" width="100" height="52" rx="11" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.28)"/>
-              <text x="58" y="73" text-anchor="middle" fill="#FFFFFF" font-size="11.5" font-weight="700">macOS TUN</text>
-              <text x="58" y="90" text-anchor="middle" fill="#CBE3F7" font-size="10" font-family="ui-monospace,monospace">+ pf Guard</text>
-
-              <rect x="176" y="16" width="118" height="48" rx="10" fill="rgba(244,231,194,0.16)" stroke="#F4E7C2"/>
-              <text x="235" y="37" text-anchor="middle" fill="#F4E7C2" font-size="11.5" font-weight="700">${en ? 'Hop Relay' : '高速跳板节点'}</text>
-              <text x="235" y="52" text-anchor="middle" fill="#FFFFFF" font-size="10" font-family="ui-monospace,monospace">Hysteria2 / IEPL</text>
-
-              <rect x="356" y="16" width="154" height="48" rx="10" fill="rgba(56,189,248,0.20)" stroke="#38BDF8"/>
-              <text x="433" y="37" text-anchor="middle" fill="#FFFFFF" font-size="11.5" font-weight="700">${en ? 'Fixed Exit IP' : '固定独享落地出口'}</text>
-              <text x="433" y="52" text-anchor="middle" fill="#7DD3FC" font-size="10" font-family="ui-monospace,monospace">SOCKS5 · TZ Sync</text>
-
-              <rect x="356" y="90" width="154" height="48" rx="10" fill="rgba(34,197,94,0.18)" stroke="#22C55E"/>
-              <text x="433" y="111" text-anchor="middle" fill="#FFFFFF" font-size="11.5" font-weight="700">${en ? 'Direct LAN' : '本地直连出口'}</text>
-              <text x="433" y="126" text-anchor="middle" fill="#86EFAC" font-size="10" font-family="ui-monospace,monospace">Root Relay / Direct</text>`;
-          }
+            return (
+              '<path d="M122 50 L188 50" stroke="#38bdf8" stroke-width="2.8" fill="none"/>' +
+              '<path d="M312 50 L364 50" stroke="#f4e7c2" stroke-width="2.8" fill="none"/>' +
+              '<path d="M122 114 L364 114" stroke="#4ade80" stroke-width="2.4" fill="none"/>' +
+              '<rect x="6" y="24" width="116" height="52" rx="9" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.28)"/>' +
+              '<text x="64" y="55" text-anchor="middle" fill="#fff" font-size="13" font-weight="600">' + (en ? "Overseas" : "海外流量") + "</text>" +
+              '<rect x="188" y="24" width="124" height="52" rx="9" fill="rgba(56,189,248,0.22)" stroke="#38bdf8"/>' +
+              '<text x="250" y="55" text-anchor="middle" fill="#fff" font-size="13" font-weight="600">' + (en ? "Fast Hop" : "高速跳板") + "</text>" +
+              '<rect x="364" y="24" width="150" height="52" rx="9" fill="rgba(244,231,194,0.18)" stroke="#f4e7c2"/>' +
+              '<text x="439" y="55" text-anchor="middle" fill="#fff" font-size="13" font-weight="600">' + (en ? "Fixed Exit" : "独享固定出口") + "</text>" +
+              '<rect x="6" y="88" width="116" height="52" rx="9" fill="rgba(255,255,255,0.10)" stroke="rgba(255,255,255,0.22)"/>' +
+              '<text x="64" y="119" text-anchor="middle" fill="#fff" font-size="13" font-weight="600">' + (en ? "Domestic" : "国内流量") + "</text>" +
+              '<rect x="364" y="88" width="150" height="52" rx="9" fill="rgba(34,197,94,0.18)" stroke="#4ade80"/>' +
+              '<text x="439" y="119" text-anchor="middle" fill="#fff" font-size="13" font-weight="600">' + (en ? "Direct NIC" : "物理网卡直连") + "</text>"
+            );
+          },
         },
         remote: {
-          zh: '零中转端到端加密（X25519 + PSK + ChaCha20-Poly1305）：同 Wi-Fi 经 Bonjour TXT 与同子网直连绕过手机 VPN，出门经 Tailscale 穿透并支持一键择优救网。',
-          en: 'Zero-relay E2EE (X25519 + PSK + ChaCha20-Poly1305): connects over physical Wi-Fi via Bonjour TXT / same-subnet direct (bypassing iPhone VPN utun), or off-LAN via Tailscale escape.',
+          zh: "iPhone 经局域网 Bonjour 或自有 Tailscale 直连 Mac，TUN 豁免确保节点卡死时仍可一键择优救回。",
+          en: "iPhone reaches Mac via Bonjour LAN or your own Tailscale IP outside TUN for one-tap rescue even when a node stalls.",
           svg: function (en) {
-            return `
-              <path d="M124 77 C160 77 166 38 204 38 L338 38 C362 38 366 64 388 68" stroke="#22C55E" stroke-width="2.6" fill="none"/>
-              <path d="M124 77 C160 77 166 116 204 116 L338 116 C362 116 366 90 388 86" stroke="#F4E7C2" stroke-width="2.6" stroke-dasharray="6 4" fill="none"/>
-              <rect x="8" y="48" width="116" height="58" rx="11" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.28)"/>
-              <text x="66" y="72" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700">iPhone</text>
-              <text x="66" y="90" text-anchor="middle" fill="#CBE3F7" font-size="10" font-family="ui-monospace,monospace">ChaChaPoly E2EE</text>
-
-              <rect x="204" y="16" width="134" height="44" rx="10" fill="rgba(34,197,94,0.18)" stroke="#22C55E"/>
-              <text x="271" y="35" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700">${en ? 'LAN Wi-Fi Direct' : '局域网直连'}</text>
-              <text x="271" y="49" text-anchor="middle" fill="#86EFAC" font-size="9.5" font-family="ui-monospace,monospace">Bonjour TXT · 3 ms</text>
-
-              <rect x="204" y="94" width="134" height="44" rx="10" fill="rgba(244,231,194,0.16)" stroke="#F4E7C2"/>
-              <text x="271" y="113" text-anchor="middle" fill="#F4E7C2" font-size="11" font-weight="700">${en ? '5G + Tailscale' : '异地 5G + Tailscale'}</text>
-              <text x="271" y="127" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-family="ui-monospace,monospace">100.64.0.0/10 Escape</text>
-
-              <rect x="388" y="48" width="122" height="58" rx="11" fill="rgba(56,189,248,0.20)" stroke="#38BDF8"/>
-              <text x="449" y="72" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700">Mac Qingzhou</text>
-              <text x="449" y="90" text-anchor="middle" fill="#7DD3FC" font-size="10" font-family="ui-monospace,monospace">${en ? '1-Tap Rescue' : '一键择优救网'}</text>`;
-          }
-        }
+            return (
+              '<path d="M138 78 L212 78" stroke="#f4e7c2" stroke-width="2.6" fill="none"/>' +
+              '<path d="M312 78 L374 78" stroke="#38bdf8" stroke-width="2.6" fill="none"/>' +
+              '<rect x="6" y="48" width="132" height="60" rx="9" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.28)"/>' +
+              '<text x="72" y="74" text-anchor="middle" fill="#fff" font-size="14" font-weight="600">iPhone</text>' +
+              '<text x="72" y="94" text-anchor="middle" fill="#d6ecfc" font-size="12">' + (en ? "LAN / Tailscale" : "局域网 / Tailscale") + "</text>" +
+              '<rect x="212" y="48" width="100" height="60" rx="9" fill="rgba(244,231,194,0.18)" stroke="#f4e7c2"/>' +
+              '<text x="262" y="74" text-anchor="middle" fill="#fff" font-size="13" font-weight="600">E2EE</text>' +
+              '<text x="262" y="94" text-anchor="middle" fill="#f4e7c2" font-size="11" font-family="ui-monospace,monospace">ChaCha20</text>' +
+              '<rect x="374" y="48" width="140" height="60" rx="9" fill="rgba(56,189,248,0.22)" stroke="#38bdf8"/>' +
+              '<text x="444" y="74" text-anchor="middle" fill="#fff" font-size="14" font-weight="600">Mac</text>' +
+              '<text x="444" y="94" text-anchor="middle" fill="#d6ecfc" font-size="12">' + (en ? "Auto-Select Rescue" : "一键择优救网") + "</text>"
+            );
+          },
+        },
       };
 
       function renderTopology(mode) {
         currentMode = mode;
-        const item = topoData[mode] || topoData.rule;
-        topoSvg.innerHTML = item.svg(currentLang === 'en');
-        topoCaption.textContent = currentLang === 'en' ? item.en : item.zh;
+        const entry = topoData[mode] || topoData.rule;
+        if (topoSvg) topoSvg.innerHTML = entry.svg(currentLang === "en");
+        if (topoCaption) topoCaption.textContent = entry[currentLang];
+        if (topoPanel) topoPanel.setAttribute("aria-labelledby", "tab-" + mode);
         topoTabs.forEach(function (tab) {
-          const active = tab.getAttribute('data-mode') === mode;
-          tab.setAttribute('aria-selected', String(active));
+          tab.setAttribute("aria-selected", String(tab.dataset.mode === mode));
         });
-        document.getElementById('topo-panel').setAttribute('aria-labelledby', 'tab-' + mode);
       }
 
       topoTabs.forEach(function (tab) {
-        tab.addEventListener('click', function () {
-          renderTopology(tab.getAttribute('data-mode'));
+        tab.addEventListener("click", function () {
+          renderTopology(tab.dataset.mode || "rule");
+        });
+        tab.addEventListener("keydown", function (e) {
+          const idx = topoTabs.indexOf(tab);
+          if (e.key === "ArrowRight") {
+            const nxt = topoTabs[(idx + 1) % topoTabs.length];
+            nxt.focus();
+            renderTopology(nxt.dataset.mode || "rule");
+          } else if (e.key === "ArrowLeft") {
+            const prev = topoTabs[(idx - 1 + topoTabs.length) % topoTabs.length];
+            prev.focus();
+            renderTopology(prev.dataset.mode || "rule");
+          }
         });
       });
-      renderTopology('rule');
+      renderTopology("rule");
 
-      /* 60fps Jinghai Sailboat Traffic Waveform (respects prefers-reduced-motion) */
-      const canvas = document.getElementById('waveCanvas');
-      const ctx = canvas.getContext('2d');
-      const downRateEl = document.getElementById('downRate');
-      const upRateEl = document.getElementById('upRate');
-      let phase = 0;
-      let rafId = null;
+      document.addEventListener("qz:langchange", function (ev) {
+        currentLang = ev.detail.lang;
+        renderTopology(currentMode);
+        updateWaveLabel();
+      });
 
-      function sampleDown(xNorm, t) {
-        return 0.44 + 0.19 * Math.sin(xNorm * 5.2 - t * 1.45) + 0.10 * Math.sin(xNorm * 10.6 - t * 2.3 + 0.8);
+      /* Live sailboat waveform canvas with pause control & reduced-motion support */
+      const canvas = document.getElementById("waveCanvas");
+      const downEl = document.getElementById("downRate");
+      const upEl = document.getElementById("upRate");
+      const waveToggle = document.getElementById("waveToggle");
+      let paused = mqReduced.matches;
+      let t = 0;
+
+      function updateWaveLabel() {
+        if (!waveToggle) return;
+        waveToggle.setAttribute("aria-pressed", String(paused));
+        waveToggle.textContent =
+          currentLang === "en"
+            ? paused
+              ? "Resume"
+              : "Pause"
+            : paused
+              ? "继续"
+              : "暂停";
       }
 
-      function sampleUp(xNorm, t) {
-        return 0.22 + 0.08 * Math.sin(xNorm * 6.4 - t * 1.1 + 1.9) + 0.04 * Math.cos(xNorm * 12.0 - t * 1.8);
+      if (waveToggle) {
+        waveToggle.addEventListener("click", function () {
+          paused = !paused;
+          updateWaveLabel();
+          if (!paused) requestAnimationFrame(drawWave);
+        });
+        updateWaveLabel();
       }
 
-      function drawWave(t) {
+      function drawWave() {
+        if (!canvas || !canvas.getContext) return;
+        const ctx = canvas.getContext("2d");
         const w = canvas.width;
         const h = canvas.height;
         ctx.clearRect(0, 0, w, h);
 
         // Baseline grid
-        ctx.strokeStyle = 'rgba(186, 224, 255, 0.12)';
+        ctx.strokeStyle = "rgba(255,255,255,0.10)";
         ctx.lineWidth = 1;
-        [0.25, 0.55, 0.85].forEach(function (r) {
-          ctx.beginPath();
-          ctx.moveTo(0, h * r);
-          ctx.lineTo(w, h * r);
-          ctx.stroke();
-        });
-
-        const steps = 64;
-        // Downlink area & line
         ctx.beginPath();
-        ctx.moveTo(0, h);
-        for (let i = 0; i <= steps; i++) {
-          const u = i / steps;
-          const x = u * w;
-          const y = h - sampleDown(u, t) * (h - 14) - 6;
-          ctx.lineTo(x, y);
+        ctx.moveTo(0, h * 0.72);
+        ctx.lineTo(w, h * 0.72);
+        ctx.stroke();
+
+        // Downlink wave + soft fill
+        ctx.beginPath();
+        const pts = [];
+        for (let x = 0; x <= w; x += 12) {
+          const y =
+            h * 0.56 -
+            Math.sin(x * 0.014 + t) * 14 -
+            Math.sin(x * 0.031 - t * 0.7) * 6;
+          pts.push([x, y]);
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
         }
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+
         ctx.lineTo(w, h);
+        ctx.lineTo(0, h);
         ctx.closePath();
-        const grad = ctx.createLinearGradient(0, 0, 0, h);
-        grad.addColorStop(0, 'rgba(56, 189, 248, 0.34)');
-        grad.addColorStop(1, 'rgba(56, 189, 248, 0.02)');
+        const grad = ctx.createLinearGradient(0, h * 0.25, 0, h);
+        grad.addColorStop(0, "rgba(56,189,248,0.28)");
+        grad.addColorStop(1, "rgba(56,189,248,0)");
         ctx.fillStyle = grad;
         ctx.fill();
 
+        // Uplink wave
         ctx.beginPath();
-        for (let i = 0; i <= steps; i++) {
-          const u = i / steps;
-          const x = u * w;
-          const y = h - sampleDown(u, t) * (h - 14) - 6;
-          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        for (let x = 0; x <= w; x += 14) {
+          const y = h * 0.78 - Math.sin(x * 0.02 + t * 1.15 + 1.2) * 7;
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
         }
-        ctx.strokeStyle = '#38BDF8';
-        ctx.lineWidth = 2.2;
-        ctx.stroke();
-
-        // Uplink line
-        ctx.beginPath();
-        for (let i = 0; i <= steps; i++) {
-          const u = i / steps;
-          const x = u * w;
-          const y = h - sampleUp(u, t) * (h - 14) - 6;
-          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-        }
-        ctx.strokeStyle = '#F4E7C2';
+        ctx.strokeStyle = "#f4e7c2";
         ctx.lineWidth = 1.6;
         ctx.stroke();
 
-        // Sailing boat pitching smoothly along downlink envelope at x = 0.68
-        const bxNorm = 0.68;
-        const bx = bxNorm * w;
-        const by = h - sampleDown(bxNorm, t) * (h - 14) - 6;
-        const byPrev = h - sampleDown(bxNorm - 0.02, t) * (h - 14) - 6;
-        const byNext = h - sampleDown(bxNorm + 0.02, t) * (h - 14) - 6;
-        const slope = Math.atan2(byNext - byPrev, 0.04 * w);
-
+        // Mini boat gliding on downlink crest
+        const idx = Math.floor(pts.length * 0.62);
+        const bx = pts[idx][0];
+        const by = pts[idx][1];
         ctx.save();
         ctx.translate(bx, by - 3);
-        ctx.rotate(slope * 0.72);
-        // Hull
-        ctx.fillStyle = '#FFFFFF';
+        ctx.fillStyle = "#ffffff";
         ctx.beginPath();
-        ctx.moveTo(-12, 0);
-        ctx.quadraticCurveTo(0, 4, 12, 0);
-        ctx.lineTo(8, 5);
-        ctx.quadraticCurveTo(0, 7, -8, 5);
+        ctx.moveTo(0, -19);
+        ctx.lineTo(13, -3);
+        ctx.lineTo(0, -3);
         ctx.closePath();
         ctx.fill();
-        // Main sail
+        ctx.fillStyle = "#cde6f9";
         ctx.beginPath();
-        ctx.moveTo(0, -17);
-        ctx.lineTo(0, -1);
-        ctx.lineTo(10, -1);
+        ctx.moveTo(-2, -14);
+        ctx.lineTo(-10, -3);
+        ctx.lineTo(-2, -3);
         ctx.closePath();
         ctx.fill();
-        // Foresail (moon gold)
-        ctx.fillStyle = '#F4E7C2';
+        ctx.fillStyle = "#ffffff";
         ctx.beginPath();
-        ctx.moveTo(-1.5, -14);
-        ctx.lineTo(-1.5, -1);
-        ctx.lineTo(-8, -1);
+        ctx.moveTo(-13, 0);
+        ctx.lineTo(15, -1);
+        ctx.lineTo(10, 4);
+        ctx.lineTo(-9, 4);
         ctx.closePath();
         ctx.fill();
         ctx.restore();
-      }
 
-      let lastTick = 0;
-      function frame(ts) {
-        if (!lastTick) lastTick = ts;
-        const dt = Math.min(0.05, (ts - lastTick) / 1000);
-        lastTick = ts;
-        phase += dt;
-        drawWave(phase);
-        if (Math.floor(phase * 2) !== Math.floor((phase - dt) * 2)) {
-          const dVal = (12.6 + 3.4 * Math.sin(phase * 0.9)).toFixed(1);
-          const uVal = (1.9 + 0.7 * Math.cos(phase * 0.7)).toFixed(1);
-          downRateEl.textContent = '↓ ' + dVal + ' MB/s';
-          upRateEl.textContent = '↑ ' + uVal + ' MB/s';
-        }
-        rafId = window.requestAnimationFrame(frame);
-      }
-
-      function syncMotion() {
-        if (rafId) {
-          window.cancelAnimationFrame(rafId);
-          rafId = null;
-        }
-        if (mqReduced.matches) {
-          drawWave(0.8);
-        } else {
-          lastTick = 0;
-          rafId = window.requestAnimationFrame(frame);
+        if (!paused) {
+          t += 0.028;
+          if (downEl && Math.floor(t * 10) % 4 === 0) {
+            const dn = (13.6 + Math.sin(t * 1.3) * 2.1).toFixed(1);
+            const up = (2.1 + Math.cos(t * 1.1) * 0.5).toFixed(1);
+            downEl.textContent = "↓ " + dn + " MB/s";
+            if (upEl) upEl.textContent = "↑ " + up + " MB/s";
+          }
+          requestAnimationFrame(drawWave);
         }
       }
+      drawWave();
 
-      if (mqReduced.addEventListener) {
-        mqReduced.addEventListener('change', syncMotion);
-      }
-      syncMotion();
-
-      /* Copy Build Commands */
-      const copyBtn = document.getElementById('copyBuildBtn');
-      const copyLabel = document.getElementById('copyBuildLabel');
-      const rawCmds = [
-        'git clone https://github.com/qingzhou-app/qingzhou.git && cd qingzhou',
-        './scripts/build-libxray.sh',
-        'brew install xcodegen && ./scripts/verify.sh',
-        'open Apps/Qingzhou.xcodeproj'
-      ].join('\n');
-
-      copyBtn.addEventListener('click', function () {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(rawCmds).catch(function () {});
-        }
-        copyLabel.textContent = currentLang === 'en' ? 'Copied' : '已复制';
-        window.setTimeout(function () {
-          copyLabel.textContent = currentLang === 'en' ? 'Copy' : '复制命令';
-        }, 1800);
-      });
-
-      /* Showcase Video Chapter Controls & Reduced-Motion Auto-Play */
-      const video = document.getElementById('showcaseVideo');
-      const chapterBtns = Array.from(document.querySelectorAll('.chapter-btn'));
+      /* Video chapter sync */
+      const video = document.getElementById("showcaseVideo");
+      const chapters = Array.from(document.querySelectorAll(".qz-chapter-btn"));
       function highlightChapter(sec) {
         let activeIdx = 0;
-        chapterBtns.forEach(function (btn, idx) {
-          if (sec >= Number(btn.getAttribute('data-seek')) - 0.15) activeIdx = idx;
+        chapters.forEach(function (btn, idx) {
+          const mark = Number(btn.getAttribute("data-seek") || "0");
+          if (sec >= mark) activeIdx = idx;
         });
-        chapterBtns.forEach(function (btn, idx) {
-          btn.setAttribute('aria-pressed', String(idx === activeIdx));
+        chapters.forEach(function (btn, idx) {
+          btn.setAttribute("aria-pressed", String(idx === activeIdx));
         });
       }
-      if (video) {
-        chapterBtns.forEach(function (btn) {
-          btn.addEventListener('click', function () {
-            const target = Number(btn.getAttribute('data-seek')) || 0;
-            video.currentTime = target;
-            highlightChapter(target);
+      chapters.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const sec = Number(btn.getAttribute("data-seek") || "0");
+          if (video) {
+            video.currentTime = sec;
             video.play().catch(function () {});
-          });
-        });
-        video.addEventListener('timeupdate', function () { highlightChapter(video.currentTime); });
-        if (!mqReduced.matches && 'IntersectionObserver' in window) {
-          const io = new IntersectionObserver(function (entries) {
-            entries.forEach(function (entry) {
-              if (entry.isIntersecting) { video.play().catch(function () {}); }
-              else { video.pause(); }
-            });
-          }, { threshold: 0.35 });
-          io.observe(video);
-        }
-      }
-
-      /* Copy Local Install Snippet */
-      const copyVerifyBtn = document.getElementById('copyVerifyBtn');
-      const copyVerifyLabel = document.getElementById('copyVerifyLabel');
-      const verifyCmds = 'cp Apps/Signing.local.xcconfig.example Apps/Signing.local.xcconfig\nsh Tools/install-app.sh';
-      if (copyVerifyBtn) {
-        copyVerifyBtn.addEventListener('click', function () {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(verifyCmds).catch(function () {});
           }
-          copyVerifyLabel.textContent = currentLang === 'en' ? 'Copied' : '已复制';
-          window.setTimeout(function () {
-            copyVerifyLabel.textContent = currentLang === 'en' ? 'Copy' : '复制';
-          }, 1800);
+          highlightChapter(sec);
+        });
+      });
+      if (video) {
+        video.addEventListener("timeupdate", function () {
+          highlightChapter(video.currentTime);
         });
       }
     })();

@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>模块隔离与进程架构 — 轻舟 Qingzhou</title>
+  <meta name="description" content="主 App 与 85MB Go 运行时隔离方案及 App Group 跨进程通信结构。">
+  <meta name="color-scheme" content="dark light">
+  <link rel="icon" type="image/svg+xml" href="icon/qingzhou-jinghai-blue.svg">
+  <link rel="stylesheet" href="site/font.css">
+  <link rel="stylesheet" href="site/menu.css">
+  <link rel="stylesheet" href="site/site.css">
+</head>
+<body>
+<header class="qz-header">
+  <div class="qz-header-inner">
+    <a class="qz-brand" href="index.html" aria-label="轻舟 Qingzhou 首页">
+      <img src="icon/qingzhou-jinghai-blue.svg" alt="" width="30" height="30">
+      <span>轻舟 <span class="qz-brand-en">Qingzhou</span></span>
+    </a>
+    <nav class="qz-nav" data-ts-menu="导航" aria-label="站点导航">
+      <a href="index.html#showcase" data-zh="实机演示" data-en="Demo">实机演示</a>
+      <a href="index.html#selection" data-zh="测速选路" data-en="Selection">测速选路</a>
+      <a href="index.html#build" data-zh="源码构建" data-en="Build">源码构建</a>
+      <a href="docs.html" aria-current="page" data-zh="文档" data-en="Docs">文档</a>
+      <a href="PRIVACY.html" data-zh="隐私" data-en="Privacy">隐私</a>
+      <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </nav>
+    <div class="qz-tools">
+      <button id="langToggle" class="qz-tool-btn" type="button" aria-label="Switch to English">EN</button>
+      <button id="themeToggle" class="qz-tool-btn" type="button" aria-label="切换到浅色主题" aria-pressed="false">
+        <svg id="themeIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main class="doc-shell">
+  <nav class="doc-breadcrumb" aria-label="路径">
+    <a href="index.html" data-zh="首页" data-en="Home">首页</a>
+    <span aria-hidden="true">/</span>
+    <a href="docs.html" data-zh="文档" data-en="Docs">文档</a>
+    <span aria-hidden="true">/</span>
+    <a href="docs.html#routing" data-zh="架构、路由与分流" data-en="Architecture &amp; Routing">架构、路由与分流</a>
+  </nav>
+  <div class="doc-grid">
+    <div class="doc-main">
+      <header class="doc-page-header">
+        <h1 class="doc-page-title" data-zh="模块隔离与进程架构" data-en="Architecture &amp; Module Isolation">模块隔离与进程架构</h1>
+        <p class="doc-page-desc" data-zh="主 App 与 85MB Go 运行时隔离方案及 App Group 跨进程通信结构。" data-en="Main app vs Go runtime isolation and App Group IPC boundaries.">主 App 与 85MB Go 运行时隔离方案及 App Group 跨进程通信结构。</p>
+        <div class="doc-page-meta">
+          <span class="mono">docs/ARCHITECTURE.md</span>
+          <a href="https://github.com/qingzhou-app/qingzhou/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer" data-zh="GitHub 源文件" data-en="Source on GitHub">GitHub 源文件</a>
+        </div>
+      </header>
+<details class="doc-toc-mobile">
+  <summary data-zh="章节目录" data-en="On this page">章节目录</summary>
+  <ul class="doc-toc-list" data-doc-markdown="true">
+<li class="toc-h2"><a href="#总览">总览</a></li>
+<li class="toc-h2"><a href="#各模块职责">各模块职责</a></li>
+<li class="toc-h3"><a href="#qingzhoucore">QingzhouCore</a></li>
+<li class="toc-h3"><a href="#qingzhouprotocols">QingzhouProtocols</a></li>
+<li class="toc-h3"><a href="#qingzhousubscription">QingzhouSubscription</a></li>
+<li class="toc-h3"><a href="#qingzhourules">QingzhouRules</a></li>
+<li class="toc-h3"><a href="#qingzhouspeedtest">QingzhouSpeedTest</a></li>
+<li class="toc-h3"><a href="#qingzhoulogging">QingzhouLogging</a></li>
+<li class="toc-h3"><a href="#qingzhouapp">QingzhouApp</a></li>
+<li class="toc-h2"><a href="#阶段划分">阶段划分</a></li>
+<li class="toc-h3"><a href="#阶段-1-当前已完成">阶段 1 — 当前已完成</a></li>
+<li class="toc-h3"><a href="#阶段-2-真隧道已代码完成剩真机验证">阶段 2 — 真隧道（已代码完成，剩真机验证）</a></li>
+<li class="toc-h3"><a href="#阶段-3-完善">阶段 3 — 完善</a></li>
+<li class="toc-h2"><a href="#取舍记录">取舍记录</a></li>
+  </ul>
+</details>
+      <article class="doc-prose" data-doc-markdown="true">
+<h1 id="架构">架构</h1>
+<h2 id="总览">总览</h2>
+<p>代码按职责切成 7 个 Swift Package 库 + 1 个 SwiftUI UI 库：</p>
+<div class="code-wrap"><pre><code>┌─────────────────────────────────────────────────────────┐
+│ App Targets (iOS / macOS — Xcode 项目里)                │
+│   ├─ Packet Tunnel Provider Extension (阶段 2)          │
+│   └─ Widget Extension (阶段 2)                          │
+└────────────────────┬────────────────────────────────────┘
+                     │ 依赖
+┌────────────────────▼────────────────────────────────────┐
+│ QingzhouApp  (SwiftUI 视图 + AppState 协调器)                │
+└────┬────────┬────────┬─────────┬────────┬──────────┬────┘
+     │        │        │         │        │          │
+     ▼        ▼        ▼         ▼        ▼          ▼
+┌────────┐┌─────────────┐┌─────────┐┌──────────┐┌─────────┐
+│QingzhouCore ││QingzhouProtocols ││QingzhouRules ││VPNSpeed- ││VPNLog-  │
+│模型    ││链接解析     ││引擎     ││Test 探针 ││ging     │
+└────────┘└─────────────┘└─────────┘└──────────┘└─────────┘
+              ▲
+              │
+        ┌─────┴───────┐
+        │VPNSubscrip- │
+        │tion 拉取    │
+        └─────────────┘</code></pre></div>
+<p>依赖方向只能从上往下；同层之间不互相依赖。<code>QingzhouCore</code> 是唯一被所有模块引入的基础库。</p>
+<h2 id="各模块职责">各模块职责</h2>
+<h3 id="qingzhoucore">QingzhouCore</h3>
+<ul>
+<li><strong>职责</strong>：协议无关的领域模型 —— <code>Node</code>、<code>Subscription</code>、<code>Rule</code>、<code>Connection</code>、<code>Settings</code>。</li>
+<li><strong>不包含</strong>：任何 IO、SwiftUI、协议解析逻辑。</li>
+<li><strong>重要类型</strong>：<ul>
+<li><code>Node</code>：节点身份指纹（<code>identityFingerprint</code>）用于订阅刷新去重 / 保留测速结果。</li>
+<li><code>Rule</code>：源文本形式由 <code>lineForm</code> 渲染，与 <code>RuleParser.parseLine</code> 是 round-trip。</li>
+<li><code>Subscription</code>：流量 / 到期由 <code>SubscriptionUserInfo</code> 在 QingzhouSubscription 写入。</li>
+</ul></li>
+</ul>
+<h3 id="qingzhouprotocols">QingzhouProtocols</h3>
+<ul>
+<li><strong>职责</strong>：节点链接 ↔ <code>Node</code> 互转。</li>
+<li>单一入口 <code>ProxyURLParser.parse(_:)</code>，按 URL scheme 分发到 <code>TrojanParser</code> / <code>ShadowsocksParser</code> / <code>VMessParser</code> / <code>VLESSParser</code> / <code>Hysteria2Parser</code>。</li>
+<li>Shadowsocks 同时支持 SIP002（user-info base64 + host:port）和 legacy（整段 base64）两种格式； base64 解码允许无 padding 和 URL-safe (<code>-_</code>)。</li>
+<li>VMess 解析鲁棒对待 port / aid 既可为 number 又可为 string 的现实。</li>
+<li><strong>Clash YAML 配置导入</strong>：<code>ClashConfigParser</code> 通过 <a href="https://github.com/jpsim/Yams" target="_blank" rel="noopener noreferrer">Yams</a> 解析 YAML，把 <code>proxies:</code> 和 <code>proxy-providers.*.payload:</code> 都映射成 <code>[Node]</code>；不支持的协议类型（snell / ssr / http / socks5...）静默跳过，不算错误。</li>
+</ul>
+<h3 id="qingzhousubscription">QingzhouSubscription</h3>
+<ul>
+<li><strong>职责</strong>：拉取订阅 → 解析为节点列表 + 流量元数据。</li>
+<li><code>HTTPClient</code> 是 protocol，默认实现 <code>URLSessionHTTPClient</code>；单测里用 <code>MockHTTPClient</code> 避免真实出网。</li>
+<li><code>SubscriptionParser</code> 是纯函数（无 IO），便于离线测试；<code>SubscriptionFetcher</code> 是 actor，把网络 + 解析 + 日志串起来。</li>
+<li><strong>UA 协商</strong>：机场常按 User-Agent 对同一 URL 下发不同订阅（<code>ClashforWindows</code> 给精简占位、<code>Clash Verge</code> 给完整 Clash YAML、浏览器给 base64 全量链接）。刷新时按 <code>SubscriptionFetcher.userAgentCandidates</code> 顺序尝试，首个拿到 &gt;1 节点的结果即采用；只有 0/1 节点才继续尝试其他 UA，避免真·单节点订阅反复请求。其他复用 <code>HTTPClient</code> 的服务仍用历史 UA。</li>
+<li><code>SubscriptionUserInfo</code> 解析 <code>Subscription-Userinfo</code> 响应头，分隔符兼容 <code>;</code> 和 <code>,</code>，字段缺失时部分填充。</li>
+</ul>
+<h3 id="qingzhourules">QingzhouRules</h3>
+<ul>
+<li><strong>职责</strong>：规则源文本 → 结构化规则 → 匹配引擎。</li>
+<li><code>CIDR.swift</code> 是自包含的 IPv4 / IPv6 CIDR 实现 —— 不调 <code>inet_pton</code>，便于 Linux 跨平台。</li>
+<li>IPv6 解析支持 <code>::</code> 缩写；不支持 IPv4-mapped 混合写法（这个在主流规则集里也罕见）。</li>
+<li><code>GeoIPResolver</code> 是 protocol，生产环境注入 MaxMind / mmdb 实现；默认 <code>NoopGeoIPResolver</code> 让 GEOIP 规则永远不命中（不会误判）。</li>
+<li>匹配按规则顺序遍历，命中即返回；没有 <code>FINAL</code> 时默认 <code>DIRECT</code>（保守策略，避免意外把所有流量推到代理）。</li>
+</ul>
+<h3 id="qingzhouspeedtest">QingzhouSpeedTest</h3>
+<ul>
+<li><strong>职责</strong>：URL 延迟探测 + 节点择优。</li>
+<li><code>LatencyProber</code> 是 protocol，默认实现用 <code>URLSession.HEAD</code>。</li>
+<li><code>SpeedTestRunner</code> 把多个目标并发跑（<code>withTaskGroup</code>），结果按传入顺序返回，便于 UI 渲染。</li>
+<li><code>NodeSelector.measure</code> 用同样的探针测每个非排除节点的 host:port 连接耗时（不是端到端通过代理的速度 —— 后者要等阶段 2 接入 PacketTunnel 才能做）；<code>pickBest</code> 在结果里挑延迟最低的。</li>
+</ul>
+<h3 id="qingzhoulogging">QingzhouLogging</h3>
+<ul>
+<li><strong>职责</strong>：分级日志 + 环形缓冲 + 文件落盘 + 订阅事件。</li>
+<li>用 <code>NSLock</code>，不用 actor。原因：日志器经常被同步上下文调用（包括未来的 PacketTunnel 包回调），让 <code>log()</code> 变 async 会传染整个调用链。</li>
+<li>环形缓冲达到容量后丢最老 —— UI 展示用；归档要走文件 sink。</li>
+<li>文件 sink 是简单 append-only，每行一条 ISO8601 时间戳 + level + category + message。</li>
+</ul>
+<h3 id="qingzhouapp">QingzhouApp</h3>
+<ul>
+<li><strong>职责</strong>：SwiftUI 视图层 + <code>AppState</code> 协调器。</li>
+<li><code>AppState</code> 用 <code>@Observable</code> 宏（iOS 17 / macOS 14 起的现代 Observation 框架）；<code>@MainActor</code> 标记，避免后台线程改 UI 状态。</li>
+<li><code>TunnelSessionCoordinator</code>（build22）拥有实际配置、预期requestID/切换回执、被流量心跳否定的配置与启动时间下限。它是无IO的值类型，由<code>AppState</code>持有；界面选择仍在<code>AppState</code>，VPN系统操作仍由<code>VPNTunnelManager</code>执行。只满足系统连接态、时间下限、请求/回执及心跳证据的扩展会话才能被采认；停止清理确认状态，主App重开可采认仍在运行的会话。这是协调器拆分的第一步，异步启停、节点择优仍待后续迁移；云同步任务在build26另行提取。</li>
+<li>build24的实际配置还携带有序用户规则的SHA256摘要（忽略UUID/注释，保留first-match顺序）。主App远程规则刚加载时按这个摘要判断是否真正需要重配，不能拿刚启动的空内存列表推断实际规则。原地换节点继承旧摘要；规则/模式全量更新成功后才发布新摘要。旧扩展缺摘要时回退内容变化判断；切换中有变化则保守排队full，避免用旧实例摘要替在途请求作保证。</li>
+<li><code>CloudRestoreCoordinator</code>（build25）拥有恢复候选、独立的版本列表呈现开关/内容态、等待onDismiss的选择和读取轮次。它是主Actor上的无IO可观察对象，AppState通过只读投影委托呈现状态变更；各字段分别观察，加载/重试不触发独立sheet Bool的通知；关闭/点选使在途读取失效，重开与重试只能接受当前UUID的结果。历史版本候选携带的覆盖上下文原样交接，确认仍等待sheet关闭。build26另外提取云任务协调器，呈现边界仍保持独立。</li>
+<li><code>CloudSyncCoordinator</code>（build26）在主Actor拥有启动检查、下载重试、防抖镜像、恢复任务及逐字段同步状态。UUID轮次与同步开关epoch阻止迟到结果；显式恢复取消并等待旧操作（包括已进入提交的云写），后台镜像等待而不打断恢复。每次镜像固定使用对应本地保存成功的快照，恢复前备份失败中止，读取期间的本地编辑与所选云版本变更要求重新确认。<code>CloudVaultAccess</code>是可注入异步IO接口，<code>CloudVaultStore</code>仍负责协调读写、云头部比较与atomic条件保存；<code>AppState</code>仍负责应用快照、瞬态数据回填及VPN/测速适配。取消不能撤销已进入原子提交的系统写及其滚动备份维护，但旧任务不得发布新状态或同步进度。</li>
+<li><code>NodeSelectionReport</code>（build27）仅保留最近一轮进程内选择/保持证据，节点页按需展开。排序阶段冻结实际输入分数/地区，build27代理失败保留初选；build28保留原选择，初选仅供诊断；连续轮门槛由<code>NodeSelectionHysteresis.decision</code>与原bool同一分支输出，保持判断用实际当时的偏好与分数。报告不进入Persistence.Snapshot或iCloud，也不声称选择已经被隧道应用。</li>
+<li>build28 <code>ProxySelectionRound</code>拥有串行主目标/至多2次备用复核和本轮成功集；<code>NodeProbeCooldown</code>是Core纯值类型，5分钟暂缓按完整身份管理。<code>ProxiedLatencyProbing</code>隔离扩展IO，<code>VPNTunnelManager</code>解析结构化错误，旧回执保守归为条件不足。AppState负责探测上下文/单次轮号、身份回填、当前有效候选核对与选择应用；不将临时失败直接映射成永久排除。</li>
+<li>视图按业务划分：<code>HomeView</code> / <code>NodesView</code> / <code>SubscriptionsView</code> / <code>RulesView</code> / <code>ConnectionsView</code> / <code>LogsView</code> / <code>SettingsView</code>，外加 macOS 专属的 <code>StatusBarMenu</code>。</li>
+<li>跨平台靠 <code>#if os(iOS)</code> / <code>#if os(macOS)</code>，主要分歧只在 <code>RootView</code>（iOS 用 TabView，macOS 用 NavigationSplitView）和 SettingsView 里的「系统代理」「开机自启」选项。</li>
+</ul>
+<h2 id="阶段划分">阶段划分</h2>
+<h3 id="阶段-1-当前已完成">阶段 1 — 当前已完成</h3>
+<ul>
+<li>7 个核心库 + UI 骨架，全部跨平台编译通过；</li>
+<li>73 项单测通过，覆盖所有有逻辑分支的路径。</li>
+</ul>
+<h3 id="阶段-2-真隧道已代码完成剩真机验证">阶段 2 — 真隧道（已代码完成，剩真机验证）</h3>
+<ol>
+<li><strong>集成 xray-core 作为协议核心（通过 libXray）</strong>。使用预编译的 <code>Frameworks/LibXray.xcframework</code>（binary xcframework，无需自己 <code>gomobile bind</code>），新建 <code>XrayCore</code> 模块作为 Swift 与 Go 的胶水层（<code>Sources/XrayCore/</code>）。 &gt; 注：早期设计曾计划用 sing-box，最终采用 xray-core / libXray；本项目<strong>不使用 sing-box</strong>。</li>
+<li><strong>Packet Tunnel Provider</strong>。新建 <code>Network Extension</code> target；继承 <code>NEPacketTunnelProvider</code>；通过 App Group 共享配置文件和共享内存（连接列表）。</li>
+<li><strong>主 App ↔ Extension 通信</strong>。<code>NETunnelProviderManager</code> 启动隧道；自定义 control message（<code>sendProviderMessage</code>）实时拉取连接、流量、当前规则命中。</li>
+<li><strong>macOS 系统代理 / 开机自启</strong>。前者改 <code>networksetup -setwebproxy</code>；后者用 <code>SMAppService.mainApp</code> (macOS 13+)。</li>
+<li><strong>Widget / 状态栏开关</strong>。Widget 用 App Intents 直接 toggle <code>NETunnelProviderManager.isEnabled</code>；状态栏的 <code>StatusBarMenu</code> 已经预留接口。</li>
+</ol>
+<h3 id="阶段-3-完善">阶段 3 — 完善</h3>
+<ul>
+<li>自定义规则可视化编辑（替代裸文本）；</li>
+<li>Clash / Mihomo / Shadowrocket / Surge 配置导入；</li>
+<li>iOS 端二维码扫描（<code>AVCaptureMetadataOutput</code>）；</li>
+<li>iCloud 同步订阅 / 节点；</li>
+<li>国际化（zh-Hans / zh-Hant / en / ja 字符串资源）；</li>
+<li>自动化 UI 测试（XCUITest）。</li>
+</ul>
+<h2 id="取舍记录">取舍记录</h2>
+<div class="table-scroll"><table><thead><tr><th>决策</th><th>理由</th></tr></thead><tbody><tr><td>用 SPM 而非 CocoaPods/Carthage</td><td>iOS/macOS 现代标准，跨平台库自然支持 Linux 编译；和 Xcode 集成无缝。</td></tr><tr><td>用 XCTest 而非 Swift Testing</td><td>XCTest 在 SPM 下开箱可用，CI 兼容性最好。Swift Testing 计划在阶段 3 引入做 UI 测试。</td></tr><tr><td>唯一第三方依赖：Yams</td><td>写一个能容错 YAML 1.1 的 parser 是个 weekend project，bug 多；Yams 是 SwiftLint 也在用的标准方案，BSD 协议，无 transitive deps。</td></tr><tr><td>GEOIP 走 protocol 注入</td><td>MaxMind DB 体积大且授权敏感，不放进库；UI 可选导入数据。</td></tr><tr><td>自实现 CIDR 而非用 <code>inet_pton</code></td><td>让核心库可以在 Linux 上编译（未来跑 CI 或服务端复用规则解析时方便）。</td></tr><tr><td>日志用 <code>NSLock</code> 而非 actor</td><td>避免污染同步调用链。性能敏感路径不接受 await。</td></tr><tr><td><code>Node.id</code> 改成 <code>var</code></td><td>订阅刷新时同身份指纹的节点会沿用旧 id，让 SwiftUI 的 <code>ForEach</code> 不闪 + 保留测速结果。</td></tr><tr><td>不在 App 入口处理 NetworkExtension</td><td>NE 需要 entitlements，无法在 SPM 里编译；放进 App Target 后续单独处理。</td></tr><tr><td><code>Settings</code> 自定义 <code>init(from:)</code> 而不是用合成</td><td>用户从旧版本升级时 <code>state.json</code> 不会带新字段，自定义解码给每个新字段 fallback default，避免升级即丢配置。</td></tr><tr><td>i18n：只接 Locale 不内置翻译</td><td>Locale 切换立即生效（数字 / 日期 / 相对时间），但 UI 字符串翻译走 <code>Localizable.xcstrings</code> 社区贡献入口；项目自带繁中 / 英 / 日的完整翻译要花数百小时且我做不了原生 native 质量。</td></tr></tbody></table></div>
+      </article>
+      <nav class="doc-pager" aria-label="同组文档导航"><a class="is-next" href="SPLIT-EXIT.html"><span data-zh="下一篇 →" data-en="Next →">下一篇 →</span><strong>macOS 双出口多跳分流</strong></a></nav>
+    </div>
+<aside class="doc-toc-rail" aria-label="章节目录">
+  <p class="doc-toc-title" data-zh="本页目录" data-en="Contents">本页目录</p>
+  <ul class="doc-toc-list" data-doc-markdown="true">
+<li class="toc-h2"><a href="#总览">总览</a></li>
+<li class="toc-h2"><a href="#各模块职责">各模块职责</a></li>
+<li class="toc-h3"><a href="#qingzhoucore">QingzhouCore</a></li>
+<li class="toc-h3"><a href="#qingzhouprotocols">QingzhouProtocols</a></li>
+<li class="toc-h3"><a href="#qingzhousubscription">QingzhouSubscription</a></li>
+<li class="toc-h3"><a href="#qingzhourules">QingzhouRules</a></li>
+<li class="toc-h3"><a href="#qingzhouspeedtest">QingzhouSpeedTest</a></li>
+<li class="toc-h3"><a href="#qingzhoulogging">QingzhouLogging</a></li>
+<li class="toc-h3"><a href="#qingzhouapp">QingzhouApp</a></li>
+<li class="toc-h2"><a href="#阶段划分">阶段划分</a></li>
+<li class="toc-h3"><a href="#阶段-1-当前已完成">阶段 1 — 当前已完成</a></li>
+<li class="toc-h3"><a href="#阶段-2-真隧道已代码完成剩真机验证">阶段 2 — 真隧道（已代码完成，剩真机验证）</a></li>
+<li class="toc-h3"><a href="#阶段-3-完善">阶段 3 — 完善</a></li>
+<li class="toc-h2"><a href="#取舍记录">取舍记录</a></li>
+  </ul>
+</aside>
+  </div>
+</main>
+<footer class="qz-footer">
+  <div class="wrap">
+    <div class="qz-footer-row">
+      <div><span class="qz-footer-brand">轻舟 · Qingzhou</span> <span data-zh="原生 iOS 与 macOS 网络代理客户端" data-en="Native iOS &amp; macOS Proxy Client">原生 iOS 与 macOS 网络代理客户端</span></div>
+      <div class="qz-footer-links">
+        <a href="docs.html" data-zh="文档中心" data-en="Docs">文档中心</a>
+        <a href="ARCHITECTURE.html" data-zh="架构" data-en="Architecture">架构</a>
+        <a href="BUILD.html" data-zh="编译指南" data-en="Build">编译指南</a>
+        <a href="PRIVACY.html" data-zh="隐私政策" data-en="Privacy">隐私政策</a>
+        <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/qingzhou-app/qingzhou/issues" target="_blank" rel="noopener noreferrer" data-zh="问题反馈" data-en="Issues">问题反馈</a>
+      </div>
+    </div>
+    <p class="qz-footer-legal" data-zh="MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。" data-en="MIT Open Source · Powered by xray-core (MPL-2.0), libXray &amp; Yams · Client-only open source; no proxy servers provided.">MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。</p>
+  </div>
+</footer>
+<script src="site/menu.js" defer></script>
+<script src="site/site.js" defer></script>
+</body>
+</html>

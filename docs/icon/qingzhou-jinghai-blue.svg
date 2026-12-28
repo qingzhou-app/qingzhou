@@ -1,16 +1,61 @@
 <svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <linearGradient id="seaBlue" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#0C3A63"/>
-      <stop offset="1" stop-color="#1C6CA8"/>
+    <linearGradient id="qzSeaBg" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#05172A"/>
+      <stop offset="52%" stop-color="#0C3A63"/>
+      <stop offset="100%" stop-color="#17619A"/>
+    </linearGradient>
+    <radialGradient id="qzMoonAura" cx="722" cy="284" r="440" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#48B5F0" stop-opacity="0.22"/>
+      <stop offset="58%" stop-color="#1C6CA8" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#05172A" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="qzMainSail" x1="504" y1="226" x2="700" y2="616" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E1F0FC"/>
+    </linearGradient>
+    <linearGradient id="qzJibSail" x1="330" y1="320" x2="476" y2="616" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C9E5FA"/>
+      <stop offset="100%" stop-color="#91C4EB"/>
+    </linearGradient>
+    <linearGradient id="qzHull" x1="268" y1="642" x2="764" y2="728" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="65%" stop-color="#F2F8FE"/>
+      <stop offset="100%" stop-color="#D4E8F8"/>
+    </linearGradient>
+    <linearGradient id="qzMoon" x1="668" y1="212" x2="768" y2="338" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FAF1D6"/>
+      <stop offset="100%" stop-color="#EED79C"/>
+    </linearGradient>
+    <linearGradient id="qzWake" x1="264" y1="760" x2="760" y2="760" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#CFE6F5" stop-opacity="0"/>
+      <stop offset="22%" stop-color="#CFE6F5" stop-opacity="0.52"/>
+      <stop offset="52%" stop-color="#E7F4FC" stop-opacity="0.68"/>
+      <stop offset="82%" stop-color="#CFE6F5" stop-opacity="0.46"/>
+      <stop offset="100%" stop-color="#CFE6F5" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="qzGoldShimmer" x1="382" y1="798" x2="646" y2="798" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F4E7C2" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#F4E7C2" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#F4E7C2" stop-opacity="0"/>
     </linearGradient>
   </defs>
-  <rect width="1024" height="1024" fill="url(#seaBlue)"/>
-  <path d="M748 198 A92 92 0 1 0 748 382 A66 92 0 1 1 748 198 Z" fill="#F4E7C2"/>
-  <line x1="500" y1="398" x2="500" y2="655" stroke="#FFFFFF" stroke-width="17" stroke-linecap="round"/>
-  <path d="M500 408 L500 650 L668 650 Z" fill="#FFFFFF"/>
-  <path d="M500 430 L500 650 L392 650 Z" fill="#FFFFFF" opacity="0.9"/>
-  <path d="M348 662 Q512 712 676 662 L620 752 Q512 784 404 752 Z" fill="#FFFFFF"/>
-  <path d="M150 812 Q262 770 374 812 T598 812 T822 812 T1046 812" fill="none" stroke="#CFE6F5" stroke-width="15" opacity="0.5" stroke-linecap="round"/>
-  <path d="M180 868 Q280 832 380 868 T580 868 T780 868 T980 868" fill="none" stroke="#CFE6F5" stroke-width="13" opacity="0.32" stroke-linecap="round"/>
+
+  <!-- Deep maritime canvas -->
+  <rect width="1024" height="1024" fill="url(#qzSeaBg)"/>
+  <rect width="1024" height="1024" fill="url(#qzMoonAura)"/>
+
+  <!-- Subtle crescent moon (warm moon-gold accent) -->
+  <path d="M748 206 A74 74 0 1 0 770 350 A46 58 0 1 1 748 206 Z" fill="url(#qzMoon)"/>
+
+  <!-- Sculpted twin sails separated by crisp negative-space mast channel -->
+  <path d="M468 308 C422 410 368 518 310 612 C368 602 422 601 464 607 C464 510 466 408 468 308 Z" fill="url(#qzJibSail)"/>
+  <path d="M500 226 C576 300 668 442 732 600 C650 595 568 597 498 607 C498 480 499 354 500 226 Z" fill="url(#qzMainSail)"/>
+
+  <!-- Swept hydro-streamlined skiff hull -->
+  <path d="M254 644 C394 666 568 666 774 630 C744 684 700 718 634 722 L346 722 C298 718 268 690 254 644 Z" fill="url(#qzHull)"/>
+
+  <!-- Clean tapered waterline & moon-gold shimmer inside safe margin -->
+  <path d="M262 762 C364 748 456 769 558 758 C638 749 702 754 762 762 C700 770 636 765 556 774 C454 785 362 764 262 762 Z" fill="url(#qzWake)"/>
+  <rect x="382" y="794" width="264" height="10" rx="5" fill="url(#qzGoldShimmer)"/>
 </svg>

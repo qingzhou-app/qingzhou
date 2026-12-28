@@ -36,6 +36,14 @@ jobs:
       - name: Verify geosite-cn list consistency
         run: python3 scripts/extract-geosite-cn.py --check
 
+      - name: Check UI copy zero-fluff rules
+        run: python3 scripts/check-ui-copy.py
+
+      - name: Check docs static site build consistency
+        run: |
+          python3 scripts/build-site.py --self-test
+          python3 scripts/build-site.py --check
+
       - name: Verify Go patch formatting
         run: |
           if [ -n "$(gofmt -l scripts/patches/)" ]; then

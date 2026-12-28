@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>隐私政策（中英双语） — 轻舟 Qingzhou</title>
+  <meta name="description" content="本地数据存储范围、个人 iCloud Drive 配置同步与远程控制加密说明。">
+  <meta name="color-scheme" content="dark light">
+  <link rel="icon" type="image/svg+xml" href="icon/qingzhou-jinghai-blue.svg">
+  <link rel="stylesheet" href="site/font.css">
+  <link rel="stylesheet" href="site/menu.css">
+  <link rel="stylesheet" href="site/site.css">
+</head>
+<body>
+<header class="qz-header">
+  <div class="qz-header-inner">
+    <a class="qz-brand" href="index.html" aria-label="轻舟 Qingzhou 首页">
+      <img src="icon/qingzhou-jinghai-blue.svg" alt="" width="30" height="30">
+      <span>轻舟 <span class="qz-brand-en">Qingzhou</span></span>
+    </a>
+    <nav class="qz-nav" data-ts-menu="导航" aria-label="站点导航">
+      <a href="index.html#showcase" data-zh="实机演示" data-en="Demo">实机演示</a>
+      <a href="index.html#selection" data-zh="测速选路" data-en="Selection">测速选路</a>
+      <a href="index.html#build" data-zh="源码构建" data-en="Build">源码构建</a>
+      <a href="docs.html" data-zh="文档" data-en="Docs">文档</a>
+      <a href="PRIVACY.html" aria-current="page" data-zh="隐私" data-en="Privacy">隐私</a>
+      <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </nav>
+    <div class="qz-tools">
+      <button id="langToggle" class="qz-tool-btn" type="button" aria-label="Switch to English">EN</button>
+      <button id="themeToggle" class="qz-tool-btn" type="button" aria-label="切换到浅色主题" aria-pressed="false">
+        <svg id="themeIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main class="doc-shell">
+  <nav class="doc-breadcrumb" aria-label="路径">
+    <a href="index.html" data-zh="首页" data-en="Home">首页</a>
+    <span aria-hidden="true">/</span>
+    <a href="docs.html" data-zh="文档" data-en="Docs">文档</a>
+    <span aria-hidden="true">/</span>
+    <a href="docs.html#ops" data-zh="排障与隐私" data-en="Diagnostics &amp; Privacy">排障与隐私</a>
+  </nav>
+  <div class="doc-grid">
+    <div class="doc-main">
+      <header class="doc-page-header">
+        <h1 class="doc-page-title" data-zh="隐私政策（中英双语）" data-en="Privacy Policy (ZH / EN)">隐私政策（中英双语）</h1>
+        <p class="doc-page-desc" data-zh="本地数据存储范围、个人 iCloud Drive 配置同步与远程控制加密说明。" data-en="Local storage scope, personal iCloud Drive sync, and remote control encryption.">本地数据存储范围、个人 iCloud Drive 配置同步与远程控制加密说明。</p>
+        <div class="doc-page-meta">
+          <span class="mono">docs/PRIVACY.md</span>
+          <a href="https://github.com/qingzhou-app/qingzhou/blob/main/docs/PRIVACY.md" target="_blank" rel="noopener noreferrer" data-zh="GitHub 源文件" data-en="Source on GitHub">GitHub 源文件</a>
+        </div>
+      </header>
+<details class="doc-toc-mobile">
+  <summary data-zh="章节目录" data-en="On this page">章节目录</summary>
+  <ul class="doc-toc-list" data-doc-markdown="true">
+<li class="toc-h2"><a href="#中文版">中文版</a></li>
+<li class="toc-h3"><a href="#一我们是谁">一、我们是谁</a></li>
+<li class="toc-h3"><a href="#二我们收集哪些数据">二、我们收集哪些数据</a></li>
+<li class="toc-h3"><a href="#三本地存储的数据">三、本地存储的数据</a></li>
+<li class="toc-h3"><a href="#四网络传输的数据">四、网络传输的数据</a></li>
+<li class="toc-h3"><a href="#五第三方服务">五、第三方服务</a></li>
+<li class="toc-h3"><a href="#六儿童隐私">六、儿童隐私</a></li>
+<li class="toc-h3"><a href="#七你的权利">七、你的权利</a></li>
+<li class="toc-h3"><a href="#八政策变更">八、政策变更</a></li>
+<li class="toc-h3"><a href="#九联系方式">九、联系方式</a></li>
+<li class="toc-h2"><a href="#english-version">English Version</a></li>
+<li class="toc-h3"><a href="#1-who-we-are">1. Who we are</a></li>
+<li class="toc-h3"><a href="#2-data-we-do-not-collect">2. Data we do not collect</a></li>
+<li class="toc-h3"><a href="#3-data-stored-locally">3. Data stored locally</a></li>
+<li class="toc-h3"><a href="#4-data-transmitted-over-the-network">4. Data transmitted over the network</a></li>
+<li class="toc-h3"><a href="#5-third-party-services">5. Third-party services</a></li>
+<li class="toc-h3"><a href="#6-childrens-privacy">6. Children&#x27;s privacy</a></li>
+<li class="toc-h3"><a href="#7-your-rights">7. Your rights</a></li>
+<li class="toc-h3"><a href="#8-changes-to-this-policy">8. Changes to this policy</a></li>
+<li class="toc-h3"><a href="#9-contact">9. Contact</a></li>
+  </ul>
+</details>
+      <article class="doc-prose" data-doc-markdown="true">
+<h1 id="轻舟-隐私政策-qingzhou-privacy-policy">轻舟 隐私政策 / Qingzhou Privacy Policy</h1>
+<blockquote>
+<p>生效日期 / Effective Date：2026-07-03 最后更新 / Last Updated：2026-12-11</p>
+</blockquote>
+<hr>
+<h2 id="中文版">中文版</h2>
+<h3 id="一我们是谁">一、我们是谁</h3>
+<p>「轻舟」(以下简称&quot;本应用&quot;)是一款帮助用户管理代理节点订阅、本地路由规则与发起系统 VPN 连接的开源客户端工具，由轻舟开源项目维护者（Qingzhou Contributors，以下简称&quot;我们&quot;）开发与维护。</p>
+<p>我们<strong>不运营任何代理节点服务</strong>,本应用仅是一个客户端工具,所有代理节点由你自己提供。</p>
+<h3 id="二我们收集哪些数据">二、我们收集哪些数据</h3>
+<p><strong>不收集任何个人身份信息</strong>。本应用不要求注册、不需要邮箱、不需要电话号码,我们无法将任何使用行为与你的真实身份关联。</p>
+<p>具体来说,本应用<strong>不会收集</strong>：</p>
+<ul>
+<li>你的姓名、邮箱、电话或任何账号信息</li>
+<li>设备标识符(IDFA / IDFV / advertisingIdentifier)</li>
+<li>位置信息(GPS / Wi-Fi 三角定位等)</li>
+<li>通讯录、相册、健康数据</li>
+<li>浏览历史、搜索关键词、访问的网站</li>
+<li>设备使用统计、崩溃日志(iOS 系统自带的崩溃报告由 Apple 处理,我们既不收也不读)</li>
+<li>第三方分析数据(我们不接入 Firebase、Google Analytics、友盟、Sentry 等任何统计 / 分析 / 监控 SDK)</li>
+</ul>
+<h3 id="三本地存储的数据">三、本地存储的数据</h3>
+<p>为完成应用基础功能,以下数据在设备本地存储。配置可按下文的 iCloud 配置镜像设置同步；网络访问历史与测量历史不参与配置镜像：</p>
+<div class="table-scroll"><table><thead><tr><th>数据</th><th>用途</th><th>存储位置</th></tr></thead><tbody><tr><td>订阅 URL</td><td>拉取节点列表</td><td><code>~/Documents/VPN/state.json</code>(iOS 沙箱内)</td></tr><tr><td>节点信息(协议 / 主机 / 端口 / 凭据)</td><td>建立 VPN 连接</td><td>同上</td></tr><tr><td>自定义路由规则</td><td>决定走代理 / 直连 / 拒绝</td><td>同上</td></tr><tr><td>设置项(主题、日志级别、排序偏好)</td><td>个性化界面</td><td>同上</td></tr><tr><td>测速结果(延迟数值)</td><td>节点排序</td><td>同上</td></tr></tbody></table></div>
+<p>应用默认开启 <strong>iCloud 配置镜像</strong>：当你登录 iCloud 且开启 iCloud Drive 时，订阅 URL、节点配置（包括连接凭据）、自定义规则和设置会写入你个人 iCloud Drive 的「轻舟」文档容器，并保留最多五份滚动历史。你可以在设置中关闭镜像；关闭会停止后续同步，不会自动删除云端文件。如需删除已有云端配置，请在「文件」App / Finder 的 iCloud Drive 中删除「轻舟」里的配置文件和 backups 目录。该文档为 JSON，应用没有额外加密，能访问该文档的人也能读取节点凭据。我们不运营这个存储服务，也无法访问你的个人 iCloud 配置。</p>
+<p>以下诊断数据只保留在设备本地，不放入配置镜像：连接与域名访问记录、域名每日汇总、规则命中统计、节点测速历史、被动带宽与扩展内存统计。它们用于连接分析、择优与排障，不发送给开发者；本地存储目录与扩展共享诊断文件已设置 <code>isExcludedFromBackup = true</code>，避免进入系统设备备份。此外，日志导出与调试用运行配置转储在写入或复制前会对密码、UUID、密钥与令牌做脱敏处理。系统 iCloud 设备备份的其余范围由你的系统设置决定。</p>
+<p>如你主动开启<strong>手机远程控制 Mac（默认关闭）</strong>，配对所用的 256-bit 随机预共享密钥仅保存在本机钥匙串（Keychain）中，<strong>不进入</strong>上述 iCloud 配置镜像，亦不上传至任何服务器。</p>
+<p>按照 Apple 隐私清单规范（<code>PrivacyInfo.xcprivacy</code>），本应用声明 <code>NSPrivacyTracking = false</code>（不跨应用追踪）、不收集用户数据，仅因读取本地文件修改时间与进程/系统运行时间差而使用 <code>NSPrivacyAccessedAPICategoryFileTimestamp</code>（<code>C617.1</code>）与 <code>NSPrivacyAccessedAPICategorySystemBootTime</code>（<code>35F9.1</code>）。</p>
+<h3 id="四网络传输的数据">四、网络传输的数据</h3>
+<p>为完成代理功能,本应用会向以下目标发送网络请求：</p>
+<ol>
+<li><strong>你自己配置的订阅源 URL</strong>：刷新节点列表时会向这个 URL 发起 HTTPS 请求。请求内容仅包含 User-Agent 头,不带任何个人信息。</li>
+<li><strong>你选中的代理节点服务器</strong>：开启 VPN 后,你的网络流量会通过这台服务器转发。这台服务器由你自己选择和信任,<strong>我们不运营、不监控、不记录</strong>任何经过它的流量。</li>
+<li><strong>公共 DNS 解析服务</strong>：默认配置使用 Google <code>8.8.8.8</code> 与 Cloudflare <code>1.1.1.1</code> 解析域名,规则模式下国内域名会经过阿里 <code>223.5.5.5</code> 解析。其中测速前的仅 IPv6 域名探测（<code>probeIPv6OnlyDomains</code>）默认关闭，仅在你主动开启后才会向阿里公共 DoH（<code>223.5.5.5</code>）查询节点主机名是否有 AAAA/A 记录。这些是公共 DNS 服务,我们不与他们共享任何个人信息,他们的隐私政策见各自官网。</li>
+<li><strong>辅助请求</strong>：公网 IP 信息查询、测速目标、GitHub Releases 版本检查（默认开启、可在设置中关闭，仅查询公开仓库最新版本且不附带设备标识符）、规则与 geo 数据下载会请求相应公开服务；请求目的在对应功能中显示。这些服务可看到网络请求的来源 IP 及所请求的资源，应用不会附带设备标识符或上传本地访问历史。订阅 URL 和节点凭据只用于你配置的订阅/节点服务及上文所述个人 iCloud 配置镜像。</li>
+<li><strong>可选的手机远程控制 Mac（默认关闭）</strong>：仅在你手动开启并完成配对后，iOS 与 macOS 两端通过局域网 Bonjour（<code>_qingzhou-ctrl._tcp</code>）或你自有的 Tailscale 虚拟地址（<code>100.64.0.0/10</code> / <code>fd7a:115c:a1e0::/48</code>）进行点对点直连通信，全程使用临时 <code>X25519</code> 密钥协商 + 预共享密钥 <code>HKDF-SHA256</code> 派生 + <code>ChaCha20-Poly1305</code> 端到端加密，不经过任何开发者或云端中转服务器。</li>
+</ol>
+<h3 id="五第三方服务">五、第三方服务</h3>
+<p>本应用<strong>不集成任何第三方 SDK</strong>。引用的开源库均为本地编译进二进制,不进行网络通信(除上述代理与订阅功能外)。</p>
+<ul>
+<li>xray-core (Mozilla Public License 2.0) — 代理核心</li>
+<li>libXray (MIT) — xray-core 的 iOS / macOS binding</li>
+<li>Yams (MIT) — Clash YAML 解析</li>
+</ul>
+<h3 id="六儿童隐私">六、儿童隐私</h3>
+<p>本应用<strong>面向 17 岁以上用户</strong>。我们不会有针对性地收集 13 岁以下儿童的数据(因为我们对所有用户都不收集数据)。</p>
+<p>如果你是父母或监护人,发现孩子在使用本应用,可以直接卸载应用 —— 设备上的所有本地数据会一并删除。</p>
+<h3 id="七你的权利">七、你的权利</h3>
+<p>开发者不持有你的配置或访问历史。你可以管理设备本地数据及个人 iCloud 配置镜像：</p>
+<ul>
+<li><strong>访问 / 导出数据</strong>：配置以 JSON 保存在应用本地与个人 iCloud 文档容器中；节点与日志可通过应用相应导出入口导出</li>
+<li><strong>删除数据</strong>：卸载应用会删除应用本地数据；个人 iCloud 文档和历史版本需在「文件」App / Finder 中单独删除</li>
+<li><strong>撤回授权</strong>：iOS 设置 → 通用 → VPN 与设备管理,删除 VPN 配置即可</li>
+</ul>
+<h3 id="八政策变更">八、政策变更</h3>
+<p>我们如果改变本政策,会在本仓库提交新的版本并在应用更新说明里告知。我们建议你在应用更新后查看最新版本。</p>
+<h3 id="九联系方式">九、联系方式</h3>
+<p>GitHub Issues: https://github.com/qingzhou-app/qingzhou/issues</p>
+<hr>
+<h2 id="english-version">English Version</h2>
+<h3 id="1-who-we-are">1. Who we are</h3>
+<p>Qingzhou (the &quot;App&quot;) is an open-source utility client that helps users manage proxy subscription URLs, local routing rules, and establish system VPN connections. It is developed and maintained by the Qingzhou open-source contributors (&quot;we&quot;).</p>
+<p><strong>We operate no proxy servers.</strong> The App is purely a client tool; the nodes are entirely supplied by you.</p>
+<h3 id="2-data-we-do-not-collect">2. Data we do <strong>not</strong> collect</h3>
+<p>The App requires no registration, no email, no phone number. We <strong>do not collect</strong> any of the following:</p>
+<ul>
+<li>Personally identifying information</li>
+<li>Device identifiers (IDFA / IDFV / advertisingIdentifier)</li>
+<li>Location data</li>
+<li>Contacts, photos, health data</li>
+<li>Browsing or search history</li>
+<li>Usage analytics or crash logs (iOS system crash reports are handled by Apple; we neither collect nor read them)</li>
+<li>Any third-party SDK data — we do not integrate Firebase, Google Analytics, Sentry, or any analytics SDK</li>
+</ul>
+<h3 id="3-data-stored-locally">3. Data stored locally</h3>
+<p>The following data is stored locally. Configuration may also be mirrored as described below; access and measurement histories are excluded from that mirror:</p>
+<div class="table-scroll"><table><thead><tr><th>Data</th><th>Purpose</th><th>Location</th></tr></thead><tbody><tr><td>Subscription URLs</td><td>Refresh node lists</td><td><code>~/Documents/VPN/state.json</code> (iOS sandbox)</td></tr><tr><td>Node info (protocol / host / port / credentials)</td><td>Establish VPN connections</td><td>same</td></tr><tr><td>Custom routing rules</td><td>Decide proxy / direct / reject</td><td>same</td></tr><tr><td>Settings (theme, log level, sort)</td><td>UI personalization</td><td>same</td></tr><tr><td>Latency measurements</td><td>Node ranking</td><td>same</td></tr></tbody></table></div>
+<p><strong>iCloud configuration mirroring is enabled by default.</strong> When you are signed in to iCloud with iCloud Drive enabled, subscription URLs, node configuration (including connection credentials), custom rules, and settings are mirrored to the Qingzhou document container in your personal iCloud Drive, with up to five rolling versions. You can disable mirroring in Settings. This stops future synchronization and does not automatically delete existing cloud files. To remove them, delete the configuration document and backups directory from Qingzhou in Files / Finder. The document is JSON without additional application encryption; anyone with access to it can read the node credentials. We do not operate this storage service or have access to your personal iCloud configuration.</p>
+<p>Connection and domain access records, daily domain summaries, rule-hit counters, node measurements, observed bandwidth, and extension memory diagnostics remain local and are excluded from the configuration mirror. They support analysis, selection, and troubleshooting and are not sent to the developer; local persistence and tunnel diagnostic files are marked <code>isExcludedFromBackup = true</code>, and exported logs and redacted diagnostic xray configurations mask passwords, UUIDs, keys, and tokens before display or sharing. Other system iCloud device backup scope is governed by your system settings.</p>
+<p>If you opt in to <strong>Remote Control Mac</strong> (disabled by default), the 256-bit pre-shared pairing key is stored strictly in the device&#x27;s local Keychain, is <strong>excluded</strong> from the iCloud configuration mirror, and is never uploaded to any server.</p>
+<p>In our Apple Privacy Manifest (<code>PrivacyInfo.xcprivacy</code>), the App declares <code>NSPrivacyTracking = false</code>, declares no collected data types, and limits accessed API categories to <code>NSPrivacyAccessedAPICategoryFileTimestamp</code> (<code>C617.1</code>) and <code>NSPrivacyAccessedAPICategorySystemBootTime</code> (<code>35F9.1</code>).</p>
+<h3 id="4-data-transmitted-over-the-network">4. Data transmitted over the network</h3>
+<p>To perform proxy duties, the App makes network requests to:</p>
+<ol>
+<li><strong>Your subscription URL</strong> — HTTPS request to refresh node list. Only carries a User-Agent header.</li>
+<li><strong>Your chosen proxy server</strong> — Your traffic flows through this server, chosen and trusted by you. <strong>We do not operate, monitor, or log</strong> any traffic through it.</li>
+<li><strong>Public DNS resolvers</strong> — Google <code>8.8.8.8</code> and Cloudflare <code>1.1.1.1</code> by default; AliDNS <code>223.5.5.5</code> for Chinese domains in rule mode. Opt-in IPv6-only DoH probing (<code>probeIPv6OnlyDomains</code>, disabled by default) only queries AliDNS (<code>223.5.5.5</code>) for configured node hostnames when explicitly enabled. We do not share any personal information with these services.</li>
+<li><strong>Supporting requests</strong> — Public IP lookups, test targets, GitHub Releases version checks (enabled by default, toggleable in Settings, querying only the public repository&#x27;s latest release without device identifiers), and rule / geo-data downloads contact the relevant public services. Those services may observe the source IP and requested resource. The App does not attach device identifiers or upload local browsing history. Subscription URLs and node credentials are used for your configured services and the personal iCloud configuration mirror described above.</li>
+<li><strong>Optional Remote Control Mac (disabled by default)</strong> — Only when explicitly enabled and paired, your iOS and macOS devices communicate directly peer-to-peer over LAN Bonjour (<code>_qingzhou-ctrl._tcp</code>) or your own Tailscale virtual addresses (<code>100.64.0.0/10</code> / <code>fd7a:115c:a1e0::/48</code>) using ephemeral <code>X25519</code> key agreement + 256-bit pre-shared key <code>HKDF-SHA256</code> + <code>ChaCha20-Poly1305</code> end-to-end encryption, with zero developer or cloud relay servers.</li>
+</ol>
+<h3 id="5-third-party-services">5. Third-party services</h3>
+<p>The App <strong>integrates no third-party SDKs</strong>. Open-source libraries are statically linked and perform no network communication beyond the proxy / subscription functions described above.</p>
+<ul>
+<li>xray-core (Mozilla Public License 2.0) — proxy core</li>
+<li>libXray (MIT) — iOS / macOS binding for xray-core</li>
+<li>Yams (MIT) — Clash YAML parsing</li>
+</ul>
+<h3 id="6-childrens-privacy">6. Children&#x27;s privacy</h3>
+<p>The App is intended for users <strong>17 years of age or older</strong>. We do not knowingly collect data from children under 13 (and we do not collect data from anyone, regardless of age).</p>
+<h3 id="7-your-rights">7. Your rights</h3>
+<p>The developer holds no copy of your configuration or access history. You control local data and the personal iCloud configuration mirror:</p>
+<ul>
+<li><strong>Access / Export</strong> — Configuration is stored as JSON locally and in your personal iCloud document container. Node and log exports are available in the App.</li>
+<li><strong>Delete</strong> — Uninstalling removes application-local data. Remove personal iCloud documents and history separately in Files / Finder.</li>
+<li><strong>Revoke</strong> — iOS Settings → General → VPN &amp; Device Management → remove the VPN profile</li>
+</ul>
+<h3 id="8-changes-to-this-policy">8. Changes to this policy</h3>
+<p>Updates to this policy will be committed to this repository and noted in the App release notes.</p>
+<h3 id="9-contact">9. Contact</h3>
+<p>GitHub Issues: https://github.com/qingzhou-app/qingzhou/issues</p>
+<hr>
+<blockquote>
+<p>本政策中文版本与英文版本如有歧义,以中文版为准。 In case of any discrepancy, the Chinese version prevails.</p>
+</blockquote>
+      </article>
+      <nav class="doc-pager" aria-label="同组文档导航"><a href="IOS-LOGS.html"><span data-zh="← 上一篇" data-en="← Previous">← 上一篇</span><strong>iOS 真机调试日志抓取</strong></a></nav>
+    </div>
+<aside class="doc-toc-rail" aria-label="章节目录">
+  <p class="doc-toc-title" data-zh="本页目录" data-en="Contents">本页目录</p>
+  <ul class="doc-toc-list" data-doc-markdown="true">
+<li class="toc-h2"><a href="#中文版">中文版</a></li>
+<li class="toc-h3"><a href="#一我们是谁">一、我们是谁</a></li>
+<li class="toc-h3"><a href="#二我们收集哪些数据">二、我们收集哪些数据</a></li>
+<li class="toc-h3"><a href="#三本地存储的数据">三、本地存储的数据</a></li>
+<li class="toc-h3"><a href="#四网络传输的数据">四、网络传输的数据</a></li>
+<li class="toc-h3"><a href="#五第三方服务">五、第三方服务</a></li>
+<li class="toc-h3"><a href="#六儿童隐私">六、儿童隐私</a></li>
+<li class="toc-h3"><a href="#七你的权利">七、你的权利</a></li>
+<li class="toc-h3"><a href="#八政策变更">八、政策变更</a></li>
+<li class="toc-h3"><a href="#九联系方式">九、联系方式</a></li>
+<li class="toc-h2"><a href="#english-version">English Version</a></li>
+<li class="toc-h3"><a href="#1-who-we-are">1. Who we are</a></li>
+<li class="toc-h3"><a href="#2-data-we-do-not-collect">2. Data we do not collect</a></li>
+<li class="toc-h3"><a href="#3-data-stored-locally">3. Data stored locally</a></li>
+<li class="toc-h3"><a href="#4-data-transmitted-over-the-network">4. Data transmitted over the network</a></li>
+<li class="toc-h3"><a href="#5-third-party-services">5. Third-party services</a></li>
+<li class="toc-h3"><a href="#6-childrens-privacy">6. Children&#x27;s privacy</a></li>
+<li class="toc-h3"><a href="#7-your-rights">7. Your rights</a></li>
+<li class="toc-h3"><a href="#8-changes-to-this-policy">8. Changes to this policy</a></li>
+<li class="toc-h3"><a href="#9-contact">9. Contact</a></li>
+  </ul>
+</aside>
+  </div>
+</main>
+<footer class="qz-footer">
+  <div class="wrap">
+    <div class="qz-footer-row">
+      <div><span class="qz-footer-brand">轻舟 · Qingzhou</span> <span data-zh="原生 iOS 与 macOS 网络代理客户端" data-en="Native iOS &amp; macOS Proxy Client">原生 iOS 与 macOS 网络代理客户端</span></div>
+      <div class="qz-footer-links">
+        <a href="docs.html" data-zh="文档中心" data-en="Docs">文档中心</a>
+        <a href="ARCHITECTURE.html" data-zh="架构" data-en="Architecture">架构</a>
+        <a href="BUILD.html" data-zh="编译指南" data-en="Build">编译指南</a>
+        <a href="PRIVACY.html" data-zh="隐私政策" data-en="Privacy">隐私政策</a>
+        <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/qingzhou-app/qingzhou/issues" target="_blank" rel="noopener noreferrer" data-zh="问题反馈" data-en="Issues">问题反馈</a>
+      </div>
+    </div>
+    <p class="qz-footer-legal" data-zh="MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。" data-en="MIT Open Source · Powered by xray-core (MPL-2.0), libXray &amp; Yams · Client-only open source; no proxy servers provided.">MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。</p>
+  </div>
+</footer>
+<script src="site/menu.js" defer></script>
+<script src="site/site.js" defer></script>
+</body>
+</html>

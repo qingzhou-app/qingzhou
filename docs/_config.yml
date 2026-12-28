@@ -1,22 +1,22 @@
-# GitHub Pages 的 Jekyll 配置 —— 让 docs/ 目录可以直接当公开站。
+# GitHub Pages 静态发布配置 —— 站点页面由 scripts/build-site.py 从 docs/*.md 单一真源预构建。
 #
 # 启用方式：
 #   GitHub repo → Settings → Pages → Source: Deploy from a branch
 #   Branch: main, folder: /docs → Save
-# 第一次大约等 30 秒~1 分钟,Pages 上线后访问：
-#   https://qingzhou-app.github.io/qingzhou/
+# 访问：https://qingzhou-app.github.io/qingzhou/
 
 title: 轻舟 / Qingzhou
-description: 把你自己的节点用到极致的 iOS / macOS 原生 VPN 客户端 — 静海玻璃 UI、实时流量 DAG、多维打分择优、手机加密遥控 Mac、零数据收集
+description: 把你自己的节点用到极致的原生 iOS / macOS 网络代理客户端 — 实时流量拓扑、经代理延迟四维择优、双出口多跳与手机加密遥控 Mac
 url: "https://qingzhou-app.github.io"
 baseurl: "/qingzhou"
 
-# Cayman 是 GitHub 原生支持的几款主题之一,简洁、无任何外部依赖、中文渲染没问题
-theme: jekyll-theme-cayman
+# 禁用默认 Cayman 主题，直接输出预构建的同构 HTML（/PRIVACY 与 /PRIVACY.html 均兼容）
+plugins: []
 
-# 不要把工程文件与内部交接/计划文档渲染进公开站点
+# 排除工程文件、内部交接/计划文档、已生成对应 HTML 的 Markdown 源与 ROADMAP.md（含内部死链）
 exclude:
   - _config.yml
+  - "*.md"
   - "*.swift"
   - "Package.swift"
   - "project.yml"
@@ -31,6 +31,7 @@ exclude:
   - "handoff/"
   - "fixtures/"
   - "marketing/"
+  - "ROADMAP.md"
   - "ACCEPTANCE.md"
   - "ACCEPTANCE-CHECKLIST-teamwork.md"
   - "HANDOFF-2026-11-25-split-exit.md"
@@ -41,9 +42,3 @@ exclude:
   - "TEST_REPORT.md"
   - "ICON_BRIEF.md"
   - "RELEASE.md"
-
-# Markdown 渲染开启表格 / 删除线 / footnote
-markdown: kramdown
-kramdown:
-  input: GFM
-  hard_wrap: false

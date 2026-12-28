@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>使用指南与库接入 — 轻舟 Qingzhou</title>
+  <meta name="description" content="作为 Swift Package 模块解析节点、拉取订阅、规则匹配与测速调用示例。">
+  <meta name="color-scheme" content="dark light">
+  <link rel="icon" type="image/svg+xml" href="icon/qingzhou-jinghai-blue.svg">
+  <link rel="stylesheet" href="site/font.css">
+  <link rel="stylesheet" href="site/menu.css">
+  <link rel="stylesheet" href="site/site.css">
+</head>
+<body>
+<header class="qz-header">
+  <div class="qz-header-inner">
+    <a class="qz-brand" href="index.html" aria-label="轻舟 Qingzhou 首页">
+      <img src="icon/qingzhou-jinghai-blue.svg" alt="" width="30" height="30">
+      <span>轻舟 <span class="qz-brand-en">Qingzhou</span></span>
+    </a>
+    <nav class="qz-nav" data-ts-menu="导航" aria-label="站点导航">
+      <a href="index.html#showcase" data-zh="实机演示" data-en="Demo">实机演示</a>
+      <a href="index.html#selection" data-zh="测速选路" data-en="Selection">测速选路</a>
+      <a href="index.html#build" data-zh="源码构建" data-en="Build">源码构建</a>
+      <a href="docs.html" aria-current="page" data-zh="文档" data-en="Docs">文档</a>
+      <a href="PRIVACY.html" data-zh="隐私" data-en="Privacy">隐私</a>
+      <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </nav>
+    <div class="qz-tools">
+      <button id="langToggle" class="qz-tool-btn" type="button" aria-label="Switch to English">EN</button>
+      <button id="themeToggle" class="qz-tool-btn" type="button" aria-label="切换到浅色主题" aria-pressed="false">
+        <svg id="themeIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main class="doc-shell">
+  <nav class="doc-breadcrumb" aria-label="路径">
+    <a href="index.html" data-zh="首页" data-en="Home">首页</a>
+    <span aria-hidden="true">/</span>
+    <a href="docs.html" data-zh="文档" data-en="Docs">文档</a>
+    <span aria-hidden="true">/</span>
+    <a href="docs.html#start" data-zh="编译与上手" data-en="Build &amp; Start">编译与上手</a>
+  </nav>
+  <div class="doc-grid">
+    <div class="doc-main">
+      <header class="doc-page-header">
+        <h1 class="doc-page-title" data-zh="使用指南与库接入" data-en="Usage &amp; Library Guide">使用指南与库接入</h1>
+        <p class="doc-page-desc" data-zh="作为 Swift Package 模块解析节点、拉取订阅、规则匹配与测速调用示例。" data-en="Parse nodes, refresh subscriptions, match rules, and probe latency from Swift.">作为 Swift Package 模块解析节点、拉取订阅、规则匹配与测速调用示例。</p>
+        <div class="doc-page-meta">
+          <span class="mono">docs/USAGE.md</span>
+          <a href="https://github.com/qingzhou-app/qingzhou/blob/main/docs/USAGE.md" target="_blank" rel="noopener noreferrer" data-zh="GitHub 源文件" data-en="Source on GitHub">GitHub 源文件</a>
+        </div>
+      </header>
+<details class="doc-toc-mobile">
+  <summary data-zh="章节目录" data-en="On this page">章节目录</summary>
+  <ul class="doc-toc-list" data-doc-markdown="true">
+<li class="toc-h2"><a href="#作为库使用最快上手">作为库使用（最快上手）</a></li>
+<li class="toc-h2"><a href="#作为-app-运行">作为 App 运行</a></li>
+<li class="toc-h2"><a href="#真要让流量走代理">真要让流量走代理</a></li>
+  </ul>
+</details>
+      <article class="doc-prose" data-doc-markdown="true">
+<h1 id="使用方法">使用方法</h1>
+<h2 id="作为库使用最快上手">作为库使用（最快上手）</h2>
+<div class="code-wrap"><div class="code-bar"><span>swift</span><button class="qz-copy-btn" type="button" data-copy-target="code-1">复制</button></div><pre id="code-1"><code class="language-swift">import QingzhouCore
+import QingzhouProtocols
+import QingzhouSubscription
+import QingzhouRules
+import QingzhouSpeedTest
+import QingzhouLogging
+
+// 1. 解析单个节点链接
+let node = try ProxyURLParser.parse(&quot;trojan://pw@example.com:443#HK&quot;)
+print(node.host, node.port, node.protocolType)
+
+// 2. 解析订阅响应体
+let body = &quot;&quot;&quot;
+trojan://pw@a.com:443#A
+ss://YWVzLTEyOC1nY206cHc=@b.com:8388#B
+&quot;&quot;&quot;
+let payload = SubscriptionParser.parse(body: body)
+print(&quot;got \(payload.nodes.count) nodes&quot;)
+
+// 3. 拉取订阅（真实网络）
+let fetcher = SubscriptionFetcher()
+let sub = Subscription(name: &quot;MySub&quot;, url: URL(string: &quot;https://x.com/sub&quot;)!)
+let (updated, refreshed) = try await fetcher.refresh(sub)
+print(&quot;流量 \(updated.usedBytes ?? 0) / \(updated.totalBytes ?? 0)&quot;)
+
+// 4. 规则匹配
+let rules = &quot;&quot;&quot;
+DOMAIN-SUFFIX,google.com,PROXY
+GEOIP,CN,DIRECT
+FINAL,PROXY
+&quot;&quot;&quot;
+let (parsed, _) = RuleParser.parseAll(rules)
+let engine = RuleEngine(rules: parsed)
+let result = engine.match(MatchContext(host: &quot;mail.google.com&quot;))
+print(result.target)   // PROXY
+
+// 5. 测速
+let runner = SpeedTestRunner()
+let report = await runner.runBuiltInTargets()
+for r in report.results {
+    print(&quot;\(r.url.host ?? &quot;&quot;): \(r.latencyMs.map(String.init) ?? &quot;fail&quot;) ms&quot;)
+}
+
+// 6. 节点自动择优
+let selector = NodeSelector()
+let measured = await selector.measure(nodes: refreshed.nodes)
+let best = await selector.pickBest(from: measured)
+print(&quot;最优节点：\(best?.name ?? &quot;无&quot;)&quot;)
+
+// 7. 日志
+let logger = Logger(capacity: 5000, minimumLevel: .debug)
+logger.info(&quot;started&quot;, category: &quot;app&quot;)
+let errors = logger.search(level: .warn, keyword: &quot;&quot;)</code></pre></div>
+<h2 id="作为-app-运行">作为 App 运行</h2>
+<p>见 <a href="https://github.com/qingzhou-app/qingzhou/blob/main/Apps/README.md" target="_blank" rel="noopener noreferrer"><code>../Apps/README.md</code></a>。简版：</p>
+<ol>
+<li>Xcode 新建 iOS / macOS App 项目；</li>
+<li>把本仓库作为 Local Package 加进去；</li>
+<li>入口替换为 <code>VPNiOSApp.swift</code> / <code>VPNMacApp.swift</code> 的内容；</li>
+<li>⌘R 跑起来。</li>
+</ol>
+<p>跑起来后可以做：</p>
+<div class="table-scroll"><table><thead><tr><th>想做的事</th><th>路径</th></tr></thead><tbody><tr><td>添加单个节点链接</td><td>节点页 → 右上「+」→ 粘贴 <code>trojan://...</code>（多行批量也行）</td></tr><tr><td><strong>粘贴 Clash YAML 配置</strong></td><td>节点页 → 右上「+」→ 把整段 YAML（含 <code>proxies:</code> 段）粘进去 → 添加</td></tr><tr><td>iOS 扫码加节点</td><td>节点页 → 右上「+」→ 添加面板里点「扫码」</td></tr><tr><td><strong>查看 / 编辑节点详情</strong></td><td>节点页 → 右键节点 → 「查看详情 / 编辑」（或 iOS 上左滑「详情」）</td></tr><tr><td>添加订阅</td><td>订阅页 → 填名称 + URL → 添加并刷新</td></tr><tr><td>刷新所有订阅</td><td>订阅页 → 每条上的「刷新」；调度器也会每小时自动刷一次</td></tr><tr><td>分享节点 / 订阅二维码</td><td>节点页右键节点 → 「分享二维码」；订阅页点「分享」</td></tr><tr><td>手动测速所有节点</td><td>节点页 → 右上「测速」</td></tr><tr><td>自动择优一次</td><td>节点页 → 右上「择优」</td></tr><tr><td>自动定时择优</td><td>设置页 → 自动化 → 自动择优时机</td></tr><tr><td><strong>订阅自动刷新间隔</strong></td><td>设置页 → 自动化 → 订阅自动刷新（关闭 / 15 分 / 30 分 / 1 时 / 6 时 / 24 时）</td></tr><tr><td>排除节点</td><td>节点页 → 在节点上右键 → 「排除节点」</td></tr><tr><td>删除节点</td><td>节点页 → 右键 → 删除（或 iOS 上左滑）</td></tr><tr><td>测试 Bilibili / Google / Claude 等</td><td>首页 → 网站测试卡 → 开始测试</td></tr><tr><td>查看公网 IP 与 ISP</td><td>首页 → 公网 IP 卡</td></tr><tr><td>切换代理模式</td><td>首页 → VPN 卡片 → 模式 segmented</td></tr><tr><td>修改 HTTP / SOCKS 端口 / 日志级别</td><td>设置页 → 代理</td></tr><tr><td>主题 / 语言</td><td>设置页 → 外观（语言切换会立即影响日期 / 数字 / 相对时间的渲染；UI 字符串翻译走 .xcstrings，社区贡献）</td></tr><tr><td>终端环境变量</td><td>设置页 → 底部 shell 片段（一键复制）</td></tr><tr><td>修改 / 刷新规则源</td><td>规则页 / 设置页 → 规则源 URL</td></tr><tr><td>添加自定义规则</td><td>规则页 → 顶部输入 <code>DOMAIN-SUFFIX,example.com,PROXY</code> → 添加</td></tr><tr><td>搜索规则</td><td>规则页 → 顶部 Search（同时搜自定义和远程）</td></tr><tr><td>看连接</td><td>连接页 → 活跃 / 已关闭 / 全部 segment + Search（演示数据自动注入）</td></tr><tr><td>看日志</td><td>日志页 → 级别 segment + 关键字搜索</td></tr><tr><td>macOS 状态栏开关 VPN / 切节点 / 切模式</td><td>屏幕右上角三角图标</td></tr><tr><td>macOS 开机自启</td><td>设置页 → macOS 集成 → 开机自启 + 「立即应用」</td></tr><tr><td>macOS 设置系统代理</td><td>设置页 → macOS 集成 → 启用系统代理 + 「立即应用」（需 app 不在 sandbox 中）</td></tr></tbody></table></div>
+<h2 id="真要让流量走代理">真要让流量走代理</h2>
+<p>真隧道部分（Packet Tunnel Provider + xray-core 核心，通过 libXray 接入）现已代码完成，仅剩真机跑通验证（见 <a href="https://github.com/qingzhou-app/qingzhou/blob/main/docs/S2-TESTING.md" target="_blank" rel="noopener noreferrer">S2-TESTING.md</a>）。它依赖：</p>
+<ol>
+<li>Apple Developer 账号 + Network Extensions entitlement；</li>
+<li>一个 Network Extension target；</li>
+<li>xray-core / libXray 编出来的 <code>xcframework</code>（<code>Frameworks/LibXray.xcframework</code>）；</li>
+<li>App Group 配置（<code>group.com.sbraveyoung.qingzhou</code>）。</li>
+</ol>
+<p>步骤见 <a href="BUILD.html#启用真正的-vpn-隧道阶段-2-工作">BUILD.md 第 4–7 节</a>。</p>
+      </article>
+      <nav class="doc-pager" aria-label="同组文档导航"><a href="BUILD.html"><span data-zh="← 上一篇" data-en="← Previous">← 上一篇</span><strong>编译与本地签名指南</strong></a><a class="is-next" href="CONTRIBUTING.html"><span data-zh="下一篇 →" data-en="Next →">下一篇 →</span><strong>参与贡献</strong></a></nav>
+    </div>
+<aside class="doc-toc-rail" aria-label="章节目录">
+  <p class="doc-toc-title" data-zh="本页目录" data-en="Contents">本页目录</p>
+  <ul class="doc-toc-list" data-doc-markdown="true">
+<li class="toc-h2"><a href="#作为库使用最快上手">作为库使用（最快上手）</a></li>
+<li class="toc-h2"><a href="#作为-app-运行">作为 App 运行</a></li>
+<li class="toc-h2"><a href="#真要让流量走代理">真要让流量走代理</a></li>
+  </ul>
+</aside>
+  </div>
+</main>
+<footer class="qz-footer">
+  <div class="wrap">
+    <div class="qz-footer-row">
+      <div><span class="qz-footer-brand">轻舟 · Qingzhou</span> <span data-zh="原生 iOS 与 macOS 网络代理客户端" data-en="Native iOS &amp; macOS Proxy Client">原生 iOS 与 macOS 网络代理客户端</span></div>
+      <div class="qz-footer-links">
+        <a href="docs.html" data-zh="文档中心" data-en="Docs">文档中心</a>
+        <a href="ARCHITECTURE.html" data-zh="架构" data-en="Architecture">架构</a>
+        <a href="BUILD.html" data-zh="编译指南" data-en="Build">编译指南</a>
+        <a href="PRIVACY.html" data-zh="隐私政策" data-en="Privacy">隐私政策</a>
+        <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/qingzhou-app/qingzhou/issues" target="_blank" rel="noopener noreferrer" data-zh="问题反馈" data-en="Issues">问题反馈</a>
+      </div>
+    </div>
+    <p class="qz-footer-legal" data-zh="MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。" data-en="MIT Open Source · Powered by xray-core (MPL-2.0), libXray &amp; Yams · Client-only open source; no proxy servers provided.">MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。</p>
+  </div>
+</footer>
+<script src="site/menu.js" defer></script>
+<script src="site/site.js" defer></script>
+</body>
+</html>

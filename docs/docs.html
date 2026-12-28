@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>文档中心 — 轻舟 Qingzhou</title>
+  <meta name="description" content="轻舟公开技术文档、编译签名指南、选路原理解析与中英双语隐私政策总览。">
+  <meta name="color-scheme" content="dark light">
+  <link rel="icon" type="image/svg+xml" href="icon/qingzhou-jinghai-blue.svg">
+  <link rel="stylesheet" href="site/font.css">
+  <link rel="stylesheet" href="site/menu.css">
+  <link rel="stylesheet" href="site/site.css">
+</head>
+<body>
+<header class="qz-header">
+  <div class="qz-header-inner">
+    <a class="qz-brand" href="index.html" aria-label="轻舟 Qingzhou 首页">
+      <img src="icon/qingzhou-jinghai-blue.svg" alt="" width="30" height="30">
+      <span>轻舟 <span class="qz-brand-en">Qingzhou</span></span>
+    </a>
+    <nav class="qz-nav" data-ts-menu="导航" aria-label="站点导航">
+      <a href="index.html#showcase" data-zh="实机演示" data-en="Demo">实机演示</a>
+      <a href="index.html#selection" data-zh="测速选路" data-en="Selection">测速选路</a>
+      <a href="index.html#build" data-zh="源码构建" data-en="Build">源码构建</a>
+      <a href="docs.html" aria-current="page" data-zh="文档" data-en="Docs">文档</a>
+      <a href="PRIVACY.html" data-zh="隐私" data-en="Privacy">隐私</a>
+      <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </nav>
+    <div class="qz-tools">
+      <button id="langToggle" class="qz-tool-btn" type="button" aria-label="Switch to English">EN</button>
+      <button id="themeToggle" class="qz-tool-btn" type="button" aria-label="切换到浅色主题" aria-pressed="false">
+        <svg id="themeIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <section class="docs-hero">
+    <h1 class="ts-title" style="font-size: clamp(2rem, 4.2vw, 3.4rem);" data-zh="轻舟文档中心" data-en="Qingzhou Documentation">轻舟文档中心</h1>
+    <p class="lead-copy" data-zh="覆盖编译签名、经代理延迟原理、双出口多跳、DNS 与 IPv6 边界、真机日志抓取及隐私政策。" data-en="Build guides, proxied-latency notes, split-exit routing, DNS/IPv6 boundaries, diagnostics, and privacy policy.">覆盖编译签名、经代理延迟原理、双出口多跳、DNS 与 IPv6 边界、真机日志抓取及隐私政策。</p>
+    <div class="docs-search-row">
+      <label class="sr-only" for="docsSearch" data-zh="筛选文档" data-en="Filter docs">筛选文档</label>
+      <input id="docsSearch" class="docs-search" type="search" placeholder="输入关键词筛选，如 DNS / 多跳 / 签名" data-zh-ph="输入关键词筛选，如 DNS / 多跳 / 签名" data-en-ph="Filter by keyword, e.g. DNS / split / signing">
+      <span id="docsCount" class="docs-count">共 17 篇</span>
+    </div>
+  </section>
+  <div class="docs-index-layout">
+<section class="docs-group" id="start">
+  <div class="docs-group-head">
+    <h2 data-zh="编译与上手" data-en="Build &amp; Start">编译与上手</h2>
+    <p data-zh="本地签名编译、库接入与参与贡献方式。" data-en="Local signing, Swift package integration, and contributing.">本地签名编译、库接入与参与贡献方式。</p>
+  </div>
+  <ul class="docs-group-list">
+    <li data-search="编译与本地签名指南 Build &amp; Local Signing LibXray 构建、XcodeGen 生成、iOS/macOS 真机签名与隧道扩展配置步骤。 LibXray setup, XcodeGen, device signing, and Packet Tunnel configuration. BUILD.md 编译与上手"><a class="docs-row-link" href="BUILD.html"><span class="docs-row-title" data-zh="编译与本地签名指南" data-en="Build &amp; Local Signing">编译与本地签名指南</span><span class="docs-row-file">BUILD.md</span><span class="docs-row-desc" data-zh="LibXray 构建、XcodeGen 生成、iOS/macOS 真机签名与隧道扩展配置步骤。" data-en="LibXray setup, XcodeGen, device signing, and Packet Tunnel configuration.">LibXray 构建、XcodeGen 生成、iOS/macOS 真机签名与隧道扩展配置步骤。</span></a></li>
+    <li data-search="使用指南与库接入 Usage &amp; Library Guide 作为 Swift Package 模块解析节点、拉取订阅、规则匹配与测速调用示例。 Parse nodes, refresh subscriptions, match rules, and probe latency from Swift. USAGE.md 编译与上手"><a class="docs-row-link" href="USAGE.html"><span class="docs-row-title" data-zh="使用指南与库接入" data-en="Usage &amp; Library Guide">使用指南与库接入</span><span class="docs-row-file">USAGE.md</span><span class="docs-row-desc" data-zh="作为 Swift Package 模块解析节点、拉取订阅、规则匹配与测速调用示例。" data-en="Parse nodes, refresh subscriptions, match rules, and probe latency from Swift.">作为 Swift Package 模块解析节点、拉取订阅、规则匹配与测速调用示例。</span></a></li>
+    <li data-search="参与贡献 Contributing 代码提交规范、测试要求与提交 Pull Request 前的检查清单。 Code conventions, test requirements, and pull request checklist. CONTRIBUTING.md 编译与上手"><a class="docs-row-link" href="CONTRIBUTING.html"><span class="docs-row-title" data-zh="参与贡献" data-en="Contributing">参与贡献</span><span class="docs-row-file">CONTRIBUTING.md</span><span class="docs-row-desc" data-zh="代码提交规范、测试要求与提交 Pull Request 前的检查清单。" data-en="Code conventions, test requirements, and pull request checklist.">代码提交规范、测试要求与提交 Pull Request 前的检查清单。</span></a></li>
+  </ul>
+</section>
+<section class="docs-group" id="selection">
+  <div class="docs-group-head">
+    <h2 data-zh="测速与择优" data-en="Latency &amp; Selection">测速与择优</h2>
+    <p data-zh="经代理延迟原理、四维评分、决策回放与故障切换。" data-en="Proxied latency, 4D scoring, decision replay, and failover.">经代理延迟原理、四维评分、决策回放与故障切换。</p>
+  </div>
+  <ul class="docs-group-list">
+    <li data-search="省流量、稳、顺手：轻舟做了什么 Save Data, Stay Stable, Feel Effortless 倍率成本感知、被动带宽观测与扩展级定时断连背后的工程取舍。 Multiplier-aware scoring, passive bandwidth tracking, and extension timers. why-qingzhou.md 测速与择优"><a class="docs-row-link" href="why-qingzhou.html"><span class="docs-row-title" data-zh="省流量、稳、顺手：轻舟做了什么" data-en="Save Data, Stay Stable, Feel Effortless">省流量、稳、顺手：轻舟做了什么</span><span class="docs-row-file">why-qingzhou.md</span><span class="docs-row-desc" data-zh="倍率成本感知、被动带宽观测与扩展级定时断连背后的工程取舍。" data-en="Multiplier-aware scoring, passive bandwidth tracking, and extension timers.">倍率成本感知、被动带宽观测与扩展级定时断连背后的工程取舍。</span></a></li>
+    <li data-search="经代理延迟：为什么直连测速在骗你 Proxied Latency: Why TCP Ping Lies 对比 TCP 握手延迟与隧道内端到端实测，识别绕路出口与假活节点。 Why direct TCP pings miss detours and dead credentials inside the tunnel. proxied-latency.md 测速与择优"><a class="docs-row-link" href="proxied-latency.html"><span class="docs-row-title" data-zh="经代理延迟：为什么直连测速在骗你" data-en="Proxied Latency: Why TCP Ping Lies">经代理延迟：为什么直连测速在骗你</span><span class="docs-row-file">proxied-latency.md</span><span class="docs-row-desc" data-zh="对比 TCP 握手延迟与隧道内端到端实测，识别绕路出口与假活节点。" data-en="Why direct TCP pings miss detours and dead credentials inside the tunnel.">对比 TCP 握手延迟与隧道内端到端实测，识别绕路出口与假活节点。</span></a></li>
+    <li data-search="四维节点打分与预算设计 4D Node Scoring &amp; Budget 延迟、稳定性、带宽与倍率权重模型，以及定时测速预算边界。 Latency, stability, bandwidth, multiplier weights, and probe budgets. NODE-SCORING.md 测速与择优"><a class="docs-row-link" href="NODE-SCORING.html"><span class="docs-row-title" data-zh="四维节点打分与预算设计" data-en="4D Node Scoring &amp; Budget">四维节点打分与预算设计</span><span class="docs-row-file">NODE-SCORING.md</span><span class="docs-row-desc" data-zh="延迟、稳定性、带宽与倍率权重模型，以及定时测速预算边界。" data-en="Latency, stability, bandwidth, multiplier weights, and probe budgets.">延迟、稳定性、带宽与倍率权重模型，以及定时测速预算边界。</span></a></li>
+    <li data-search="节点选择策略 Node Selection Strategy 三档择优预设、黏性防抖与运行中热切决策说明。 Three scoring presets, hysteresis, and live hot-switching logic. NODE-SELECTION.md 测速与择优"><a class="docs-row-link" href="NODE-SELECTION.html"><span class="docs-row-title" data-zh="节点选择策略" data-en="Node Selection Strategy">节点选择策略</span><span class="docs-row-file">NODE-SELECTION.md</span><span class="docs-row-desc" data-zh="三档择优预设、黏性防抖与运行中热切决策说明。" data-en="Three scoring presets, hysteresis, and live hot-switching logic.">三档择优预设、黏性防抖与运行中热切决策说明。</span></a></li>
+    <li data-search="完整决策场景回放 Selection Decision Replay 使用匿名场景 JSON 回放 App 选路编排并核对恢复间隔与请求成本。 Replay anonymized selection scenarios and inspect recovery and cost. SELECTION-REPLAY.md 测速与择优"><a class="docs-row-link" href="SELECTION-REPLAY.html"><span class="docs-row-title" data-zh="完整决策场景回放" data-en="Selection Decision Replay">完整决策场景回放</span><span class="docs-row-file">SELECTION-REPLAY.md</span><span class="docs-row-desc" data-zh="使用匿名场景 JSON 回放 App 选路编排并核对恢复间隔与请求成本。" data-en="Replay anonymized selection scenarios and inspect recovery and cost.">使用匿名场景 JSON 回放 App 选路编排并核对恢复间隔与请求成本。</span></a></li>
+    <li data-search="断线感知与故障切换 Failover &amp; Recovery 心跳探测、冷却退避与自动切线告警的行为边界。 Heartbeat probing, cooldown backoff, and failover alert behavior. FAILOVER.md 测速与择优"><a class="docs-row-link" href="FAILOVER.html"><span class="docs-row-title" data-zh="断线感知与故障切换" data-en="Failover &amp; Recovery">断线感知与故障切换</span><span class="docs-row-file">FAILOVER.md</span><span class="docs-row-desc" data-zh="心跳探测、冷却退避与自动切线告警的行为边界。" data-en="Heartbeat probing, cooldown backoff, and failover alert behavior.">心跳探测、冷却退避与自动切线告警的行为边界。</span></a></li>
+  </ul>
+</section>
+<section class="docs-group" id="routing">
+  <div class="docs-group-head">
+    <h2 data-zh="架构、路由与分流" data-en="Architecture &amp; Routing">架构、路由与分流</h2>
+    <p data-zh="进程隔离、macOS 双出口多跳、双栈 DNS、IPv6 与 QUIC 边界。" data-en="Process isolation, split-exit multi-hop, DNS, IPv6, and QUIC.">进程隔离、macOS 双出口多跳、双栈 DNS、IPv6 与 QUIC 边界。</p>
+  </div>
+  <ul class="docs-group-list">
+    <li data-search="模块隔离与进程架构 Architecture &amp; Module Isolation 主 App 与 85MB Go 运行时隔离方案及 App Group 跨进程通信结构。 Main app vs Go runtime isolation and App Group IPC boundaries. ARCHITECTURE.md 架构、路由与分流"><a class="docs-row-link" href="ARCHITECTURE.html"><span class="docs-row-title" data-zh="模块隔离与进程架构" data-en="Architecture &amp; Module Isolation">模块隔离与进程架构</span><span class="docs-row-file">ARCHITECTURE.md</span><span class="docs-row-desc" data-zh="主 App 与 85MB Go 运行时隔离方案及 App Group 跨进程通信结构。" data-en="Main app vs Go runtime isolation and App Group IPC boundaries.">主 App 与 85MB Go 运行时隔离方案及 App Group 跨进程通信结构。</span></a></li>
+    <li data-search="macOS 双出口多跳分流 macOS Dual-Exit Multi-Hop 国内直连与海外链式转发架构、pf 防火墙守护及出口时区联动。 Domestic direct vs overseas hop-to-exit chains, pf guard, and timezone sync. SPLIT-EXIT.md 架构、路由与分流"><a class="docs-row-link" href="SPLIT-EXIT.html"><span class="docs-row-title" data-zh="macOS 双出口多跳分流" data-en="macOS Dual-Exit Multi-Hop">macOS 双出口多跳分流</span><span class="docs-row-file">SPLIT-EXIT.md</span><span class="docs-row-desc" data-zh="国内直连与海外链式转发架构、pf 防火墙守护及出口时区联动。" data-en="Domestic direct vs overseas hop-to-exit chains, pf guard, and timezone sync.">国内直连与海外链式转发架构、pf 防火墙守护及出口时区联动。</span></a></li>
+    <li data-search="DNS 与防污染设计 DNS &amp; Leak Prevention 双栈 FakeDNS 分层、按域名分流与公共上游强制直连机制。 Dual-stack FakeDNS layering, domain-split DNS, and direct upstream queries. DNS.md 架构、路由与分流"><a class="docs-row-link" href="DNS.html"><span class="docs-row-title" data-zh="DNS 与防污染设计" data-en="DNS &amp; Leak Prevention">DNS 与防污染设计</span><span class="docs-row-file">DNS.md</span><span class="docs-row-desc" data-zh="双栈 FakeDNS 分层、按域名分流与公共上游强制直连机制。" data-en="Dual-stack FakeDNS layering, domain-split DNS, and direct upstream queries.">双栈 FakeDNS 分层、按域名分流与公共上游强制直连机制。</span></a></li>
+    <li data-search="IPv6 双栈与纯 v6 边界 IPv6 Dual-Stack Boundaries 修改 DNS 或 FakeDNS 前必读的 IPv6 探测与路由兼容边界。 IPv6 probing and routing boundaries to review before changing DNS. IPV6.md 架构、路由与分流"><a class="docs-row-link" href="IPV6.html"><span class="docs-row-title" data-zh="IPv6 双栈与纯 v6 边界" data-en="IPv6 Dual-Stack Boundaries">IPv6 双栈与纯 v6 边界</span><span class="docs-row-file">IPV6.md</span><span class="docs-row-desc" data-zh="修改 DNS 或 FakeDNS 前必读的 IPv6 探测与路由兼容边界。" data-en="IPv6 probing and routing boundaries to review before changing DNS.">修改 DNS 或 FakeDNS 前必读的 IPv6 探测与路由兼容边界。</span></a></li>
+    <li data-search="智能 QUIC 策略 Smart QUIC Policy UDP 443 阻断、Hysteria2 HTTP/3 兼容与三档切换策略。 UDP 443 handling, Hysteria2 HTTP/3 compatibility, and three-tier policy. QUIC.md 架构、路由与分流"><a class="docs-row-link" href="QUIC.html"><span class="docs-row-title" data-zh="智能 QUIC 策略" data-en="Smart QUIC Policy">智能 QUIC 策略</span><span class="docs-row-file">QUIC.md</span><span class="docs-row-desc" data-zh="UDP 443 阻断、Hysteria2 HTTP/3 兼容与三档切换策略。" data-en="UDP 443 handling, Hysteria2 HTTP/3 compatibility, and three-tier policy.">UDP 443 阻断、Hysteria2 HTTP/3 兼容与三档切换策略。</span></a></li>
+    <li data-search="域名流量账本 Domain Traffic Ledger 会话、日度与月度域名流量统计存储结构与裁剪边界。 Session, daily, and monthly domain traffic accounting and pruning. DOMAIN-TRAFFIC.md 架构、路由与分流"><a class="docs-row-link" href="DOMAIN-TRAFFIC.html"><span class="docs-row-title" data-zh="域名流量账本" data-en="Domain Traffic Ledger">域名流量账本</span><span class="docs-row-file">DOMAIN-TRAFFIC.md</span><span class="docs-row-desc" data-zh="会话、日度与月度域名流量统计存储结构与裁剪边界。" data-en="Session, daily, and monthly domain traffic accounting and pruning.">会话、日度与月度域名流量统计存储结构与裁剪边界。</span></a></li>
+  </ul>
+</section>
+<section class="docs-group" id="ops">
+  <div class="docs-group-head">
+    <h2 data-zh="排障与隐私" data-en="Diagnostics &amp; Privacy">排障与隐私</h2>
+    <p data-zh="iOS 真机日志采集方法与中英双语隐私政策。" data-en="Device diagnostics capture and bilingual privacy policy.">iOS 真机日志采集方法与中英双语隐私政策。</p>
+  </div>
+  <ul class="docs-group-list">
+    <li data-search="iOS 真机调试日志抓取 iOS Device Log Capture 开发版验收快照与真机 syslog 诊断日志获取流程。 Debug acceptance snapshots and real-device syslog collection steps. IOS-LOGS.md 排障与隐私"><a class="docs-row-link" href="IOS-LOGS.html"><span class="docs-row-title" data-zh="iOS 真机调试日志抓取" data-en="iOS Device Log Capture">iOS 真机调试日志抓取</span><span class="docs-row-file">IOS-LOGS.md</span><span class="docs-row-desc" data-zh="开发版验收快照与真机 syslog 诊断日志获取流程。" data-en="Debug acceptance snapshots and real-device syslog collection steps.">开发版验收快照与真机 syslog 诊断日志获取流程。</span></a></li>
+    <li data-search="隐私政策（中英双语） Privacy Policy (ZH / EN) 本地数据存储范围、个人 iCloud Drive 配置同步与远程控制加密说明。 Local storage scope, personal iCloud Drive sync, and remote control encryption. PRIVACY.md 排障与隐私"><a class="docs-row-link" href="PRIVACY.html"><span class="docs-row-title" data-zh="隐私政策（中英双语）" data-en="Privacy Policy (ZH / EN)">隐私政策（中英双语）</span><span class="docs-row-file">PRIVACY.md</span><span class="docs-row-desc" data-zh="本地数据存储范围、个人 iCloud Drive 配置同步与远程控制加密说明。" data-en="Local storage scope, personal iCloud Drive sync, and remote control encryption.">本地数据存储范围、个人 iCloud Drive 配置同步与远程控制加密说明。</span></a></li>
+  </ul>
+</section>
+    <p id="docsEmpty" class="docs-empty" hidden data-zh="没有匹配的文档，请换一个关键词。" data-en="No matching documents found. Try another keyword.">没有匹配的文档，请换一个关键词。</p>
+  </div>
+</main>
+<footer class="qz-footer">
+  <div class="wrap">
+    <div class="qz-footer-row">
+      <div><span class="qz-footer-brand">轻舟 · Qingzhou</span> <span data-zh="原生 iOS 与 macOS 网络代理客户端" data-en="Native iOS &amp; macOS Proxy Client">原生 iOS 与 macOS 网络代理客户端</span></div>
+      <div class="qz-footer-links">
+        <a href="docs.html" data-zh="文档中心" data-en="Docs">文档中心</a>
+        <a href="ARCHITECTURE.html" data-zh="架构" data-en="Architecture">架构</a>
+        <a href="BUILD.html" data-zh="编译指南" data-en="Build">编译指南</a>
+        <a href="PRIVACY.html" data-zh="隐私政策" data-en="Privacy">隐私政策</a>
+        <a href="https://github.com/qingzhou-app/qingzhou" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/qingzhou-app/qingzhou/issues" target="_blank" rel="noopener noreferrer" data-zh="问题反馈" data-en="Issues">问题反馈</a>
+      </div>
+    </div>
+    <p class="qz-footer-legal" data-zh="MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。" data-en="MIT Open Source · Powered by xray-core (MPL-2.0), libXray &amp; Yams · Client-only open source; no proxy servers provided.">MIT 开源 · Powered by xray-core (MPL-2.0)、libXray &amp; Yams · 客户端开源代码，不提供节点服务。</p>
+  </div>
+</footer>
+<script src="site/menu.js" defer></script>
+<script src="site/site.js" defer></script>
+</body>
+</html>
